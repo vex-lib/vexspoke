@@ -3,6 +3,7 @@
 #include "oop/vexspoke_type.h"
 
 #include "security/argon2.h"
+#include "security/argon2_internal.h"
 #include "security/blake2b.h"
 
 ;;DEFINITION
@@ -46,42 +47,66 @@
 
 
 ;;GETTER
-static inline u32 Argon2Params_lanes(const Argon2Params *s) { return (*s).lanes; }
+static inline u32 Argon2Params_lanes(const Argon2Params *s)
+{
+    return (*s).lanes;
+}
 ;;GETTER
-static inline u32 Argon2Params_memoryKiB(const Argon2Params *s) { return (*s).memoryKiB; }
+static inline u32 Argon2Params_memoryKiB(const Argon2Params *s)
+{
+    return (*s).memoryKiB;
+}
 ;;GETTER
-static inline u32 Argon2Params_passes(const Argon2Params *s) { return (*s).passes; }
+static inline u32 Argon2Params_passes(const Argon2Params *s)
+{
+    return (*s).passes;
+}
 ;;GETTER
-static inline u32 Argon2Params_tagBytes(const Argon2Params *s) { return (*s).tagBytes; }
+static inline u32 Argon2Params_tagBytes(const Argon2Params *s)
+{
+    return (*s).tagBytes;
+}
 
 #define ARGON2_ADDRESSES_IN_BLOCK 128u
 #define ARGON2_BLOCK_WORDS        128u
 
-typedef struct Argon2Instance {
-    u32 lanes;
-    u32 passes;
-    u32 memoryBlocks;  // m'
-    u32 segmentLength; // q
-    u32 laneLength;    // 4q
-    u32 type;
-    u32 version;
-    u64 *memory;       // memoryBlocks * 128 words
-} Argon2Instance;
+
 
 ;;GETTER
-static inline u32 Argon2Instance_laneLength(const Argon2Instance *s) { return (*s).laneLength; }
+static inline u32 Argon2Instance_laneLength(const Argon2Instance *s)
+{
+    return (*s).laneLength;
+}
 ;;GETTER
-static inline u32 Argon2Instance_lanes(const Argon2Instance *s) { return (*s).lanes; }
+static inline u32 Argon2Instance_lanes(const Argon2Instance *s)
+{
+    return (*s).lanes;
+}
 ;;GETTER
-static inline u64 * Argon2Instance_memory(const Argon2Instance *s) { return (*s).memory; }
+static inline u64 * Argon2Instance_memory(const Argon2Instance *s)
+{
+    return (*s).memory;
+}
 ;;GETTER
-static inline u32 Argon2Instance_memoryBlocks(const Argon2Instance *s) { return (*s).memoryBlocks; }
+static inline u32 Argon2Instance_memoryBlocks(const Argon2Instance *s)
+{
+    return (*s).memoryBlocks;
+}
 ;;GETTER
-static inline u32 Argon2Instance_passes(const Argon2Instance *s) { return (*s).passes; }
+static inline u32 Argon2Instance_passes(const Argon2Instance *s)
+{
+    return (*s).passes;
+}
 ;;GETTER
-static inline u32 Argon2Instance_segmentLength(const Argon2Instance *s) { return (*s).segmentLength; }
+static inline u32 Argon2Instance_segmentLength(const Argon2Instance *s)
+{
+    return (*s).segmentLength;
+}
 ;;GETTER
-static inline u32 Argon2Instance_type(const Argon2Instance *s) { return (*s).type; }
+static inline u32 Argon2Instance_type(const Argon2Instance *s)
+{
+    return (*s).type;
+}
 
 
 static fn storeLE32(u8 *p, u32 v) {
@@ -136,9 +161,6 @@ static fn fillBlock(const u64 *prev, const u64 *ref, u64 *next,
     if (withXor)
         for (u32 i = 0; i < ARGON2_BLOCK_WORDS; ++i)
             tmp[i] ^= next[i];
-    // The rounds are applied to R (the pre-XOR value); `tmp` is the value that
-    // gets XORed back over the permutation's result. Applying the rounds to
-    // `tmp` instead is the bug that only shows up from pass 1 onward.
     for (u32 i = 0; i < 8u; ++i)
         roundP(&r[16u * i]);
     for (u32 j = 0; j < 8u; ++j) {
@@ -325,11 +347,8 @@ bool Argon2id_derive(const Argon2Params *params,
     u32 laneLength = segmentLength * ARGON2_SYNC_POINTS;
 
     bytes memoryBytes = (bytes) memoryBlocks * ARGON2_BLOCK_BYTES;
-    // Work memory is call-scoped and large. It owns a private arena so a derive
-    // gives every byte back when it returns; the shared master arena's bump
-    // region never reclaims, and a second verification would not fit.
     bytes arenaBytes = MemoryArena_capacityFor(memoryBytes);
-    MemoryArena *work = arenaBytes == 0 ? nullptr : MemoryArena_create(arenaBytes);
+    MemoryArena *work = arenaBytes == 0 ? nullptr : MemoryArena(arenaBytes);
     u64 *memory = work == nullptr
         ? nullptr
         : (u64*) MemoryArena_alloc(work, TYPE_ARGON2, memoryBytes);

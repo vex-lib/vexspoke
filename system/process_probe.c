@@ -17,7 +17,7 @@
  * The concurrency-free "what is running now" primitive: enumerates the live
  * process table via darwin libproc and matches executable basenames
  * (case-insensitive), or scans a plugin directory for a loaded driver.
- * Pure C (libproc + POSIX dirent) — no ObjC, no fork/exec, no permission
+ * Pure C (libproc + POSIX dirent), no ObjC, no fork/exec, no permission
  * prompts. Stateless singleton with a bounded 4096-pid stack scan; non-Apple
  * builds answer false by contract.
  * ============================================================================
@@ -31,19 +31,19 @@
  * The concurrency-free "what is running now" primitive: enumerates the
  * live process table via libproc and matches executable basenames
  * (case-insensitive), or scans a plugin directory for a loaded driver.
- * Pure C (darwin libproc + POSIX dirent) — no ObjC, no fork/exec, no
+ * Pure C (darwin libproc + POSIX dirent), no ObjC, no fork/exec, no
  * permission prompts: macOS allows other users' executable paths to be
  * read without screen-recording entitlements.
  *
- * STRUCT FIELDS (Mirroring system/process_probe.h — exactly this file's
+ * STRUCT FIELDS (Mirroring system/process_probe.h, exactly this file's
  * class):
  * ----------------------------------------------------------------------------
  *   u32 reserved;  // singleton marker; no mutable state
  *
- * PRIVATE HELPERS (static pure functions, no state — documented here per
+ * PRIVATE HELPERS (static pure functions, no state, documented here per
  * Rule 3 so the file reads from the overview alone):
  * ----------------------------------------------------------------------------
- *   processMatches(pid, wanted)  // pid_t + const char* — true when the
+ *   processMatches(pid, wanted)  // pid_t + const utf8*, true when the
  *                                // pid's executable basename equals
  *                                // wanted (case-insensitive)
  *
@@ -56,38 +56,38 @@
  *   - ProcessProbe_isDriverLoaded(self, dirPath, prefix)
  * ============================================================================
  */
-;;INTENTION("darwin-only probe: non-Apple builds answer false — the engine is Apple Silicon native (Rule 13); a Linux procfs port is a later cycle")
+;;INTENTION("darwin-only probe: non-Apple builds answer false, the engine is Apple Silicon native (Rule 13); a Linux procfs port is a later cycle")
 ;;INTENTION("basename compare is intentionally loose (no bundle-id verification): enough to answer 'is OBS alive'; false positives are documented per-row in the registries that consume this probe")
 
-// Applies to macOS — darwin/Apple Silicon native engine (Rule 13).
+/** Applies to macOS, darwin/Apple Silicon native engine (Rule 13). */
 #if defined(VEX_PLATFORM_APPLE)
 
-enum { kPidScanCap = 4096 }; // bounded stack scan; see PRIVATE HELPERS note
+enum { kPidScanCap = 4096 }; /** bounded stack scan; see PRIVATE HELPERS note */
 
-static bool processMatches(pid_t pid, const char *wanted) {
-    char path[PROC_PIDPATHINFO_MAXSIZE];
+static bool processMatches(pid_t pid, const utf8 *wanted) {
+    utf8 path[PROC_PIDPATHINFO_MAXSIZE];
     i32 len = proc_pidpath(pid, path, sizeof(path));
     if (len <= 0)
         return false;
-    const char *base = strrchr(path, '/');
+    const utf8 *base = strrchr(path, '/');
     base = base ? base + 1 : path;
     return strcasecmp(base, wanted) == 0;
 }
 
 #endif
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
-// Returns the address of the process-wide zero-initialized probe instance.
+/** Returns the address of the process-wide zero-initialized probe instance. */
 ProcessProbe *ProcessProbe_shared() {
-    static ProcessProbe sProbeShared; // zero-init singleton
+    static ProcessProbe sProbeShared;
     return &sProbeShared;
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
-// Checks for a matching executable basename; unsupported platforms return false.
-bool ProcessProbe_isRunning(const ProcessProbe *self, const char *procName) {
+/** Checks for a matching executable basename; unsupported platforms return false. */
+bool ProcessProbe_isRunning(const ProcessProbe *self, const utf8 *procName) {
     if (!self || !procName || (*procName) == '\0')
         return false;
 #if defined(VEX_PLATFORM_APPLE)
@@ -111,9 +111,9 @@ bool ProcessProbe_isRunning(const ProcessProbe *self, const char *procName) {
 #endif
 }
 
-// Checks whether dirPath contains an entry whose name starts with prefix.
+/** Checks whether dirPath contains an entry whose name starts with prefix. */
 bool ProcessProbe_isDriverLoaded(const ProcessProbe *self,
-                                 const char *dirPath, const char *prefix) {
+                                 const utf8 *dirPath, const utf8 *prefix) {
     if (!self || !dirPath || !prefix || (*prefix) == '\0')
         return false;
     DIR *dir = opendir(dirPath);

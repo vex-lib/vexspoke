@@ -1,7 +1,9 @@
-// src/security/touchid_cocoa.m — macOS LocalAuthentication bridge for TouchID.
-//
-// Bridges the C11 token-based TouchID API to Apple's LocalAuthentication framework
-// (LAContext). Evaluates biometric policy (TouchID) with passcode fallback if configured.
+/**
+ * src/security/touchid_cocoa.m, macOS LocalAuthentication bridge for TouchID.
+ *
+ * Bridges the C11 token-based TouchID API to Apple's LocalAuthentication framework
+ * (LAContext). Evaluates biometric policy (TouchID) with passcode fallback if configured.
+ */
 
 
 /* Foundation's NSURLCredential needs the Security identity/trust types, and the
@@ -60,20 +62,20 @@
 
 ;;PLATFORM_EXCLUSIVE("Mac")
 
-// Active single-use token tracking
-static TouchIDToken s_active_token = { .magic = {0, 0}, .consumed = true };
+/** Active single-use token tracking */
+static TouchIDToken s_active_token = { {0, 0}, true };
 static bool s_token_valid = false;
 
-TouchIDToken TouchID_authenticate(const char *reason) {
-    TouchIDToken null_token = { .magic = {0, 0}, .consumed = true };
+TouchIDToken TouchID_authenticate(const utf8 *reason) {
+    TouchIDToken null_token;
+    null_token.magic[0] = 0;
+    null_token.magic[1] = 0;
+    null_token.consumed = true;
 
     @autoreleasepool {
         LAContext *context = [[LAContext alloc] init];
         NSError *error = nil;
 
-        // LAPolicyDeviceOwnerAuthentication presents TouchID (biometrics) first
-        // and seamlessly flips to the system password sheet if the user chooses
-        // "Use Password...", or if TouchID is not enrolled/locked _out.
         LAPolicy policy = LAPolicyDeviceOwnerAuthentication;
         if (![context canEvaluatePolicy:policy error:&error]) {
             if (error) {
@@ -100,12 +102,9 @@ TouchIDToken TouchID_authenticate(const char *reason) {
             dispatch_semaphore_signal(sema);
         }];
 
-        // Wait synchronously for biometric scan, password verification, or dismissal
         dispatch_semaphore_wait(sema, DISPATCH_TIME_FOREVER);
 
         if (!authSuccess) {
-            // Normal user actions (Cancel, Fallback, System sleep/switch) return clean null token.
-            // Only log fatal/unexpected system errors.
             if (authErrorCode != 0 &&
                 authErrorCode != LAErrorUserCancel &&
                 authErrorCode != LAErrorUserFallback &&
@@ -116,7 +115,6 @@ TouchIDToken TouchID_authenticate(const char *reason) {
             return null_token;
         }
 
-        // Generate cryptographically secure single-use token
         TouchIDToken tok;
         arc4random_buf(tok.magic, sizeof(tok.magic));
         tok.consumed = false;
@@ -136,7 +134,6 @@ bool TouchID_verify(TouchIDToken tok) {
     if (tok.magic[0] == s_active_token.magic[0] &&
         tok.magic[1] == s_active_token.magic[1] &&
         !s_active_token.consumed) {
-        // Token is valid: consume immediately (single-use)
         s_active_token.consumed = true;
         s_token_valid = false;
         return true;

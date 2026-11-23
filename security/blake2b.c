@@ -10,7 +10,7 @@
  *
  * It is a streaming digest with a fixed digest length chosen at init, and an
  * optional key that turns it into a MAC. The whole state is 128 bytes of
- * buffer, a 128-bit byte counter, eight 64-bit words and two lengths — no heap,
+ * buffer, a 128-bit byte counter, eight 64-bit words and two lengths, no heap,
  * no allocation, no logging. Correctness is not asserted here; it is proven
  * against the RFC 7693 vector and the official BLAKE2 KATs by the owner test,
  * because a wrong BLAKE2b still returns 64 plausible bytes. */
@@ -41,19 +41,40 @@
 
 
 ;;GETTER
-static inline u8 *Blake2b_bufMut(Blake2b *s) { return (*s).buf; }
+static inline u8 *Blake2b_bufMut(Blake2b *s)
+{
+    return (*s).buf;
+}
 ;;GETTER
-static inline u64 *Blake2b_hMut(Blake2b *s) { return (*s).h; }
+static inline u64 *Blake2b_hMut(Blake2b *s)
+{
+    return (*s).h;
+}
 ;;GETTER
-static inline bytes Blake2b_outlen(const Blake2b *s) { return (*s).outlen; }
+static inline bytes Blake2b_outlen(const Blake2b *s)
+{
+    return (*s).outlen;
+}
 ;;SETTER
-static inline fn Blake2b_setOutlen(Blake2b *s, bytes v) { (*s).outlen = v; }
+static inline fn Blake2b_setOutlen(Blake2b *s, bytes v)
+{
+    (*s).outlen = v;
+}
 ;;GETTER
-static inline u64 *Blake2b_tMut(Blake2b *s) { return (*s).t; }
+static inline u64 *Blake2b_tMut(Blake2b *s)
+{
+    return (*s).t;
+}
 ;;GETTER
-static inline bytes Blake2b_used(const Blake2b *s) { return (*s).used; }
+static inline bytes Blake2b_used(const Blake2b *s)
+{
+    return (*s).used;
+}
 ;;SETTER
-static inline fn Blake2b_setUsed(Blake2b *s, bytes v) { (*s).used = v; }
+static inline fn Blake2b_setUsed(Blake2b *s, bytes v)
+{
+    (*s).used = v;
+}
 
 static constexpr u64 BLAKE2B_IV[8] = {
     0x6a09e667f3bcc908ULL, 0xbb67ae8584caa73bULL,

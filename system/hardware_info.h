@@ -3,19 +3,19 @@
 
 #include "vex.h"
 
-// system/hardware_info.h — host hardware information query (Legacy: system/HardwareInfo.java)
+/** system/hardware_info.h, host hardware information query (Legacy: system/HardwareInfo.java) */
 
-const char *HardwareInfo_getOperatingSystem();
-fn        HardwareInfo_setOperatingSystem(const char *val);
+const utf8 *HardwareInfo_getOperatingSystem();
+fn        HardwareInfo_setOperatingSystem(const utf8 *val);
 
-const char *HardwareInfo_getSystemArchitecture();
-fn        HardwareInfo_setSystemArchitecture(const char *val);
+const utf8 *HardwareInfo_getSystemArchitecture();
+fn        HardwareInfo_setSystemArchitecture(const utf8 *val);
 
-const char *HardwareInfo_getDeviceModel();
-fn        HardwareInfo_setDeviceModel(const char *val);
+const utf8 *HardwareInfo_getDeviceModel();
+fn        HardwareInfo_setDeviceModel(const utf8 *val);
 
-const char *HardwareInfo_getCpuBrand();
-fn        HardwareInfo_setCpuBrand(const char *val);
+const utf8 *HardwareInfo_getCpuBrand();
+fn        HardwareInfo_setCpuBrand(const utf8 *val);
 
 i32     HardwareInfo_getCpuCoreCount();
 fn        HardwareInfo_setCpuCoreCount(i32 val);
@@ -41,7 +41,7 @@ fn        HardwareInfo_setHasBattery(bool val);
 f32       HardwareInfo_getBatteryLevel();
 fn        HardwareInfo_setBatteryLevel(f32 val);
 
-const char *HardwareInfo_getBatteryStatus();
-fn        HardwareInfo_setBatteryStatus(const char *val);
+const utf8 *HardwareInfo_getBatteryStatus();
+fn        HardwareInfo_setBatteryStatus(const utf8 *val);
 
 #endif

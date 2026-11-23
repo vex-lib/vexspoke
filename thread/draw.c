@@ -1,5 +1,6 @@
 #include "vex.h"
 #include "thread/draw.h"
+#include "thread/draw_internal.h"
 #include "thread/compute.h"
 
 #include "oop/vexspoke_type.h"
@@ -13,7 +14,7 @@
  * binding a DRAW_ROLE_* tag to a supervised Thread worker. invokeRole lazily
  * spawns the first free slot for a role (core roles get a core-affine
  * thread); submitTo routes a task to the role's worker; stopAll/freeAll tear
- * the pool down in order. The renderer backend is still INCOMPLETE — role
+ * the pool down in order. The renderer backend is still INCOMPLETE, role
  * dispatch receives tasks but has no renderer to record into yet; queue
  * plumbing and role routing are fully live.
  * ============================================================================
@@ -44,18 +45,15 @@
  */
 
 
-// thread/draw.c — rendering worker pool (Legacy: DrawThread.java).
+/** thread/draw.c, rendering worker pool (Legacy: DrawThread.java). */
 
-;;INCOMPLETE // Render backend port: role dispatch receives tasks but has no
-;;INCOMPLETE // renderer to record into (legacy UserRole.record / gradient
-;;INCOMPLETE // scene). Queue plumbing and role routing are fully live.
+;;INCOMPLETE /** Render backend port: role dispatch receives tasks but has no */
+;;INCOMPLETE /** renderer to record into (legacy UserRole.record / gradient */
+;;INCOMPLETE /** scene). Queue plumbing and role routing are fully live. */
 
 #define DRAW_ROLE_SLOTS 8
 
-typedef struct RoleSlot {
-    i32 role;
-    Thread *worker;
-} RoleSlot;
+
 
 static RoleSlot s_roles[DRAW_ROLE_SLOTS];
 
@@ -69,10 +67,10 @@ static Thread *roleWorker(i32 role) {
 
 static fn draw_job(Thread *self, any task) {
     (discard)self;
-    if (ComputeJob_run(task)) return;   // a generic job handed to this role
+    if (ComputeJob_run(task))
+        return;
     if (!task)
         return;
-    // TODO(draw): route by slot role into the renderer once it lands.
 }
 
 Thread *DrawThread_invokeRole(i32 role) {

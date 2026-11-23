@@ -4,7 +4,7 @@
 #include "vex.h"
 
 /*
- * TouchID token — opaque to the C core.
+ * TouchID token, opaque to the C core.
  *
  * Design rationale (why a bare "if (TouchID()) ..." is unsafe):
  *   - The auth result is a single-use, time-bound token, not a boolean.
@@ -15,7 +15,7 @@
  *   - If the operation involves keys, SecAccessControl + TouchIDCurrentSet
  *     ensures the key never leaves the Secure Enclave.
  *
- * API pattern (challenge–response):
+ * API pattern (challenge--response):
  *   1. Token  = TouchID_authenticate("reason string");
  *   2. if (TouchID_verify(token)) { perform the operation; }
  *   3. TouchID_discard(token);   // explicit cleanup, or auto via scope
@@ -28,8 +28,8 @@
  */
 
 typedef struct {
-    u64 magic[2];   // randomness, never written by C core... oo00oo00ohh *magic*
-    bool     consumed;   // set true by verify / discard
+    u64 magic[2]; /** randomness, never written by C core... oo00oo00ohh *magic* */
+    bool     consumed; /** set true by verify / discard */
 } TouchIDToken;
 
 /* Start a fresh authentication session.
@@ -37,7 +37,7 @@ typedef struct {
  * Returns a token that the C core must verify exactly once.
  * The underlying ObjC bridge (touchid_cocoa.m) presents an LAContext;
  * in a stub build the auth succeeds immediately. */
-TouchIDToken TouchID_authenticate(const char *reason);
+TouchIDToken TouchID_authenticate(const utf8 *reason);
 
 /* Consume a token granted by TouchID_authenticate.
  * Returns true iff the token has not been consumed yet and is still valid.
@@ -59,7 +59,7 @@ fn TouchID_discard(TouchIDToken tok);
  *   }
  *
  * Returns true iff authentication succeeded and the single-use token verified. */
-static inline bool TouchID_prompt(const char *reason) {
+static inline bool TouchID_prompt(const utf8 *reason) {
     TouchIDToken tok = TouchID_authenticate(reason);
     bool ok = TouchID_verify(tok);
     TouchID_discard(tok);

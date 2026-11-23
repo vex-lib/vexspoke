@@ -5,6 +5,7 @@
 #include "struct/stride.h"
 #include "oop/vexspoke_type.h"
 #include "struct/exhaustion.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -74,42 +75,96 @@
 
 
 ;;GETTER
-static inline u32 Collection_activeCountRaw(const Collection *s) { return (*s).activeCount; }
+static inline u32 Collection_activeCountRaw(const Collection *s)
+{
+    return (*s).activeCount;
+}
 ;;SETTER
-static inline fn Collection_setActiveCountRaw(Collection *s, u32 v) { (*s).activeCount = v; }
+static inline fn Collection_setActiveCountRaw(Collection *s, u32 v)
+{
+    (*s).activeCount = v;
+}
 ;;SETTER
-static inline fn Collection_setCapacityRaw(Collection *s, u32 v) { (*s).capacity = v; }
+static inline fn Collection_setCapacityRaw(Collection *s, u32 v)
+{
+    (*s).capacity = v;
+}
 ;;GETTER
-static inline u8 * Collection_dataRaw(const Collection *s) { return (*s).data; }
+static inline u8 * Collection_dataRaw(const Collection *s)
+{
+    return (*s).data;
+}
 ;;SETTER
-static inline fn Collection_setDataRaw(Collection *s, u8 * v) { (*s).data = v; }
+static inline fn Collection_setDataRaw(Collection *s, u8 * v)
+{
+    (*s).data = v;
+}
 ;;SETTER
-static inline fn Collection_setElementClassRaw(Collection *s, u32 v) { (*s).elementClass = v; }
+static inline fn Collection_setElementClassRaw(Collection *s, u32 v)
+{
+    (*s).elementClass = v;
+}
 ;;SETTER
-static inline fn Collection_setExhaustionCountRaw(Collection *s, u64 v) { (*s).exhaustionCount = v; }
+static inline fn Collection_setExhaustionCountRaw(Collection *s, u64 v)
+{
+    (*s).exhaustionCount = v;
+}
 ;;SETTER
-static inline fn Collection_setExhaustionReportedRaw(Collection *s, bool v) { (*s).exhaustionReported = v; }
+static inline fn Collection_setExhaustionReportedRaw(Collection *s, bool v)
+{
+    (*s).exhaustionReported = v;
+}
 ;;SETTER
-static inline fn Collection_setHeadRaw(Collection *s, u32 v) { (*s).head = v; }
+static inline fn Collection_setHeadRaw(Collection *s, u32 v)
+{
+    (*s).head = v;
+}
 ;;GETTER
-static inline u32 Collection_strideRaw(const Collection *s) { return (*s).stride; }
+static inline u32 Collection_strideRaw(const Collection *s)
+{
+    return (*s).stride;
+}
 ;;SETTER
-static inline fn Collection_setStrideRaw(Collection *s, u32 v) { (*s).stride = v; }
+static inline fn Collection_setStrideRaw(Collection *s, u32 v)
+{
+    (*s).stride = v;
+}
 ;;SETTER
-static inline fn Collection_setTypeIdRaw(Collection *s, u64 v) { (*s).typeId = v; }
+static inline fn Collection_setTypeIdRaw(Collection *s, u64 v)
+{
+    (*s).typeId = v;
+}
 
 ;;GETTER
-static inline const Collection *SphereArray_collectionConst(const SphereArray *s) { return &(*s).collection; }
+static inline const Collection *SphereArray_collectionConst(const SphereArray *s)
+{
+    return &(*s).collection;
+}
 ;;GETTER
-static inline Collection *SphereArray_collectionMut(SphereArray *s) { return &(*s).collection; }
+static inline Collection *SphereArray_collectionMut(SphereArray *s)
+{
+    return &(*s).collection;
+}
 ;;GETTER
-static inline i32 SphereArray_diameterRaw(const SphereArray *s) { return (*s).diameter; }
+static inline i32 SphereArray_diameterRaw(const SphereArray *s)
+{
+    return (*s).diameter;
+}
 ;;SETTER
-static inline fn SphereArray_setDiameter(SphereArray *s, i32 v) { (*s).diameter = v; }
+static inline fn SphereArray_setDiameter(SphereArray *s, i32 v)
+{
+    (*s).diameter = v;
+}
 ;;GETTER
-static inline i32 SphereArray_radiusRaw(const SphereArray *s) { return (*s).radius; }
+static inline i32 SphereArray_radiusRaw(const SphereArray *s)
+{
+    return (*s).radius;
+}
 ;;SETTER
-static inline fn SphereArray_setRadius(SphereArray *s, i32 v) { (*s).radius = v; }
+static inline fn SphereArray_setRadius(SphereArray *s, i32 v)
+{
+    (*s).radius = v;
+}
 
 SphereArray *SphereArray_3(i32 radius, u32 elementClass, bytes stride) {
     if (radius < 0) {
@@ -119,13 +174,13 @@ SphereArray *SphereArray_3(i32 radius, u32 elementClass, bytes stride) {
     bytes totalVoxels = (bytes) diameter * (bytes) diameter * (bytes) diameter;
     bytes dataBytes = totalVoxels * stride;
 
-    SphereArray *self = (SphereArray*) Memory_alloc(TYPE_SPHERE_ARRAY, sizeof(SphereArray));
+    SphereArray *self = (SphereArray*) Memory_alloc(TYPE_SPHERE_ARRAY, Vexspoke_arena(), sizeof(SphereArray));
     if (self == nullptr) {
         (discard) Struct_reportConstructionExhaustion("sphere_array", sizeof(SphereArray));
         return nullptr;
     }
 
-    u8 *data = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, dataBytes);
+    u8 *data = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), dataBytes);
     if (data == nullptr) {
         (discard) Struct_reportConstructionExhaustion("sphere_array", dataBytes);
         Memory_free(self);
@@ -145,7 +200,6 @@ SphereArray *SphereArray_3(i32 radius, u32 elementClass, bytes stride) {
     SphereArray_setRadius(self, radius);
     SphereArray_setDiameter(self, diameter);
 
-    // Precalculate active count of voxels satisfying dx^2 + dy^2 + dz^2 <= r^2
     i64 rSq = (i64) radius * (i64) radius;
     u32 active = 0;
     for (i32 gz = 0; gz < diameter; gz++) {
@@ -154,7 +208,8 @@ SphereArray *SphereArray_3(i32 radius, u32 elementClass, bytes stride) {
         for (i32 gy = 0; gy < diameter; gy++) {
             i64 dy = (i64) gy - (i64) radius;
             i64 dyzSq = dzSq + dy * dy;
-            if (dyzSq > rSq) continue;
+            if (dyzSq > rSq)
+                continue;
             for (i32 gx = 0; gx < diameter; gx++) {
                 i64 dx = (i64) gx - (i64) radius;
                 if (dyzSq + dx * dx <= rSq) {
@@ -189,17 +244,20 @@ fn SphereArray_free(SphereArray *self) {
 }
 
 i32 SphereArray_radius(const SphereArray *self) {
-    if (self == nullptr) return 0;
+    if (self == nullptr)
+        return 0;
     return SphereArray_radiusRaw(self);
 }
 
 i32 SphereArray_diameter(const SphereArray *self) {
-    if (self == nullptr) return 0;
+    if (self == nullptr)
+        return 0;
     return SphereArray_diameterRaw(self);
 }
 
 bytes SphereArray_validVoxelCount(const SphereArray *self) {
-    if (self == nullptr) return 0;
+    if (self == nullptr)
+        return 0;
     const Collection *coll = SphereArray_collectionConst(self);
     return (bytes) Collection_activeCountRaw(coll);
 }
@@ -212,7 +270,8 @@ i64 SphereArray_distanceSquaredOffset(i32 dx, i32 dy, i32 dz) {
 }
 
 i64 SphereArray_distanceSquaredGrid(const SphereArray *self, i32 gx, i32 gy, i32 gz) {
-    if (self == nullptr) return -1;
+    if (self == nullptr)
+        return -1;
     i64 dx = (i64) gx - (i64) SphereArray_radius(self);
     i64 dy = (i64) gy - (i64) SphereArray_radius(self);
     i64 dz = (i64) gz - (i64) SphereArray_radius(self);
@@ -220,7 +279,8 @@ i64 SphereArray_distanceSquaredGrid(const SphereArray *self, i32 gx, i32 gy, i32
 }
 
 bool SphereArray_containsOffset(const SphereArray *self, i32 dx, i32 dy, i32 dz) {
-    if (self == nullptr) return false;
+    if (self == nullptr)
+        return false;
     i32 r = SphereArray_radius(self);
     if (dx < -r || dx > r || dy < -r || dy > r || dz < -r || dz > r) {
         return false;
@@ -231,7 +291,8 @@ bool SphereArray_containsOffset(const SphereArray *self, i32 dx, i32 dy, i32 dz)
 }
 
 bool SphereArray_containsGrid(const SphereArray *self, i32 gx, i32 gy, i32 gz) {
-    if (self == nullptr) return false;
+    if (self == nullptr)
+        return false;
     i32 d = SphereArray_diameter(self);
     if (gx < 0 || gx >= d || gy < 0 || gy >= d || gz < 0 || gz >= d) {
         return false;
@@ -256,7 +317,8 @@ u8 *SphereArray_slotGrid(SphereArray *self, i32 gx, i32 gy, i32 gz) {
 }
 
 u8 *SphereArray_slotOffset(SphereArray *self, i32 dx, i32 dy, i32 dz) {
-    if (self == nullptr) return nullptr;
+    if (self == nullptr)
+        return nullptr;
     i32 gx = dx + SphereArray_radius(self);
     i32 gy = dy + SphereArray_radius(self);
     i32 gz = dz + SphereArray_radius(self);
@@ -264,7 +326,8 @@ u8 *SphereArray_slotOffset(SphereArray *self, i32 dx, i32 dy, i32 dz) {
 }
 
 bool SphereArray_getGrid(any dest, const SphereArray *self, i32 gx, i32 gy, i32 gz) {
-    if (self == nullptr || dest == nullptr) return false;
+    if (self == nullptr || dest == nullptr)
+        return false;
     if (!SphereArray_containsGrid(self, gx, gy, gz)) {
         return false;
     }
@@ -277,7 +340,8 @@ bool SphereArray_getGrid(any dest, const SphereArray *self, i32 gx, i32 gy, i32 
 }
 
 bool SphereArray_setGrid(SphereArray *self, i32 gx, i32 gy, i32 gz, const_any src) {
-    if (self == nullptr || src == nullptr) return false;
+    if (self == nullptr || src == nullptr)
+        return false;
     if (!SphereArray_containsGrid(self, gx, gy, gz)) {
         return false;
     }
@@ -290,7 +354,8 @@ bool SphereArray_setGrid(SphereArray *self, i32 gx, i32 gy, i32 gz, const_any sr
 }
 
 bool SphereArray_getOffset(any dest, const SphereArray *self, i32 dx, i32 dy, i32 dz) {
-    if (self == nullptr) return false;
+    if (self == nullptr)
+        return false;
     i32 gx = dx + SphereArray_radius(self);
     i32 gy = dy + SphereArray_radius(self);
     i32 gz = dz + SphereArray_radius(self);
@@ -298,7 +363,8 @@ bool SphereArray_getOffset(any dest, const SphereArray *self, i32 dx, i32 dy, i3
 }
 
 bool SphereArray_setOffset(SphereArray *self, i32 dx, i32 dy, i32 dz, const_any src) {
-    if (self == nullptr) return false;
+    if (self == nullptr)
+        return false;
     i32 gx = dx + SphereArray_radius(self);
     i32 gy = dy + SphereArray_radius(self);
     i32 gz = dz + SphereArray_radius(self);
@@ -306,7 +372,8 @@ bool SphereArray_setOffset(SphereArray *self, i32 dx, i32 dy, i32 dz, const_any 
 }
 
 fn SphereArray_forEach(const SphereArray *self, SphereArrayVoxelFn callback, any userData) {
-    if (self == nullptr || callback == nullptr) return;
+    if (self == nullptr || callback == nullptr)
+        return;
     i32 r = SphereArray_radius(self);
     i32 d = SphereArray_diameter(self);
     i64 rSq = (i64) r * (i64) r;
@@ -318,7 +385,8 @@ fn SphereArray_forEach(const SphereArray *self, SphereArrayVoxelFn callback, any
         for (i32 gy = 0; gy < d; gy++) {
             i32 dy = gy - r;
             i64 dyzSq = dzSq + ((i64) dy * (i64) dy);
-            if (dyzSq > rSq) continue;
+            if (dyzSq > rSq)
+                continue;
             for (i32 gx = 0; gx < d; gx++) {
                 i32 dx = gx - r;
                 if (dyzSq + ((i64) dx * (i64) dx) <= rSq) {

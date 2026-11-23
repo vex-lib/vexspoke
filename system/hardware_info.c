@@ -24,7 +24,7 @@
  * ============================================================================
  * host hardware information query (Legacy: system/HardwareInfo.java)
  *
- * STRUCT FIELDS: none — procedural (operates on hardware query state)
+ * STRUCT FIELDS: none, procedural (operates on hardware query state)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -61,10 +61,10 @@
  */
 
 
-static char     s_operatingSystem[64] = "macOS";
-static char     s_systemArchitecture[64] = "arm64";
-static char     s_deviceModel[64] = "";
-static char     s_cpuBrand[128] = "";
+static utf8     s_operatingSystem[64] = "macOS";
+static utf8     s_systemArchitecture[64] = "arm64";
+static utf8     s_deviceModel[64] = "";
+static utf8     s_cpuBrand[128] = "";
 static i32  s_cpuCoreCount = 0;
 static i32  s_cpuThreadCount = 0;
 static u64 s_ramTotal = 0;
@@ -73,7 +73,7 @@ static u64 s_storageTotalSpace = 0;
 static u64 s_storageAvailableSpace = 0;
 static f32    s_batteryLevel = -1.0f;
 static bool     s_hasBattery = false;
-static char     s_batteryStatus[32] = "None";
+static utf8     s_batteryStatus[32] = "None";
 
 static inline fn ensureDiscovered() {
     SystemDiscovery_bootstrap();
@@ -88,48 +88,48 @@ fn HardwareInfo_setHasBattery(bool val) {
     s_hasBattery = val;
 }
 
-const char *HardwareInfo_getOperatingSystem() {
+const utf8 *HardwareInfo_getOperatingSystem() {
     ensureDiscovered();
     return s_operatingSystem;
 }
 
-fn HardwareInfo_setOperatingSystem(const char *val) {
+fn HardwareInfo_setOperatingSystem(const utf8 *val) {
     if (val) {
         strncpy(s_operatingSystem, val, sizeof(s_operatingSystem) - 1);
         s_operatingSystem[sizeof(s_operatingSystem) - 1] = '\0';
     }
 }
 
-const char *HardwareInfo_getSystemArchitecture() {
+const utf8 *HardwareInfo_getSystemArchitecture() {
     ensureDiscovered();
     return s_systemArchitecture;
 }
 
-fn HardwareInfo_setSystemArchitecture(const char *val) {
+fn HardwareInfo_setSystemArchitecture(const utf8 *val) {
     if (val) {
         strncpy(s_systemArchitecture, val, sizeof(s_systemArchitecture) - 1);
         s_systemArchitecture[sizeof(s_systemArchitecture) - 1] = '\0';
     }
 }
 
-const char *HardwareInfo_getDeviceModel() {
+const utf8 *HardwareInfo_getDeviceModel() {
     ensureDiscovered();
     return s_deviceModel;
 }
 
-fn HardwareInfo_setDeviceModel(const char *val) {
+fn HardwareInfo_setDeviceModel(const utf8 *val) {
     if (val) {
         strncpy(s_deviceModel, val, sizeof(s_deviceModel) - 1);
         s_deviceModel[sizeof(s_deviceModel) - 1] = '\0';
     }
 }
 
-const char *HardwareInfo_getCpuBrand() {
+const utf8 *HardwareInfo_getCpuBrand() {
     ensureDiscovered();
     return s_cpuBrand;
 }
 
-fn HardwareInfo_setCpuBrand(const char *val) {
+fn HardwareInfo_setCpuBrand(const utf8 *val) {
     if (val) {
         strncpy(s_cpuBrand, val, sizeof(s_cpuBrand) - 1);
         s_cpuBrand[sizeof(s_cpuBrand) - 1] = '\0';
@@ -199,12 +199,12 @@ fn HardwareInfo_setBatteryLevel(f32 val) {
     s_batteryLevel = val;
 }
 
-const char *HardwareInfo_getBatteryStatus() {
+const utf8 *HardwareInfo_getBatteryStatus() {
     ensureDiscovered();
     return s_batteryStatus;
 }
 
-fn HardwareInfo_setBatteryStatus(const char *val) {
+fn HardwareInfo_setBatteryStatus(const utf8 *val) {
     if (val) {
         strncpy(s_batteryStatus, val, sizeof(s_batteryStatus) - 1);
         s_batteryStatus[sizeof(s_batteryStatus) - 1] = '\0';

@@ -75,7 +75,7 @@ bool Totp_verify(const u8 *secret, bytes secretLen, u32 code, u64 unixTime,
             continue;
         if (ioLastAcceptedStep != nullptr) {
             if (candidate <= *ioLastAcceptedStep)
-                return false;   // replay: this code was already accepted
+                return false;
             *ioLastAcceptedStep = candidate;
         }
         return true;

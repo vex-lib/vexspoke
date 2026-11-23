@@ -15,7 +15,7 @@
  * FUNCTION REGISTRY (exports)
  *   Hmac_sha1(key, keyLen, data, dataLen, out[20])
  *   Hmac_sha256(key, keyLen, data, dataLen, out[32])
- * PRIVATE HELPERS: hmacSha1Block/hmacSha256Block — the shared ipad/opad body
+ * PRIVATE HELPERS: hmacSha1Block/hmacSha256Block, the shared ipad/opad body
  * CONTRACT: null key/data with nonzero length rejects through THROW; a key longer
  * than the block is hashed first; key pads and inner digests are zeroed before
  * return; no allocation, no logging on success.

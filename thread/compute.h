@@ -4,27 +4,29 @@
 #include "vex.h"
 #include "thread/thread.h"
 
-// thread/compute.h — the heavy-work job system (the parking lot).
-//
-// A ComputeJob is a self-describing task: run(ctx) does the compute, then the
-// optional onDone(ctx) runs on the same worker. The job carries COMPUTE_JOB_TAG
-// so ANY established thread can recognize and run one it is handed — the one-line
-// convention that turns every role (event/draw/ui/scripting/networking) into a
-// possible compute thread without teaching it what the job means.
-//
-// The reactive thread hands heavy or blocking work here and RETURNS. A job that
-// must publish a result sets a reactive, which wakes back onto the reactive
-// thread. Never submit-and-wait: the reactive thread must not block.
+/**
+ * thread/compute.h, the heavy-work job system (the parking lot).
+ *
+ * A ComputeJob is a self-describing task: run(ctx) does the compute, then the
+ * optional onDone(ctx) runs on the same worker. The job carries COMPUTE_JOB_TAG
+ * so ANY established thread can recognize and run one it is handed, the one-line
+ * convention that turns every role (event/draw/ui/scripting/networking) into a
+ * possible compute thread without teaching it what the job means.
+ *
+ * The reactive thread hands heavy or blocking work here and RETURNS. A job that
+ * must publish a result sets a reactive, which wakes back onto the reactive
+ * thread. Never submit-and-wait: the reactive thread must not block.
+ */
 
-#define COMPUTE_JOB_TAG 0x434F4D50554A4F42ull   // "COMPUJOB"
+#define COMPUTE_JOB_TAG 0x434F4D50554A4F42ull /** "COMPUJOB" */
 
 typedef fn (*ComputeJobFn)(any ctx);
 
 typedef struct ComputeJob {
-    u64 tag;        // COMPUTE_JOB_TAG — recognition for any role thread
-    ComputeJobFn run;    // the heavy/blocking body (runs on a worker)
-    any ctx;           // its argument (caller-owned; keep alive until run)
-    ComputeJobFn onDone; // optional completion (runs on the same worker)
+    u64 tag;
+    ComputeJobFn run;
+    any ctx;
+    ComputeJobFn onDone;
 } ComputeJob;
 
 static inline ComputeJob ComputeJob_3(ComputeJobFn run, any context,
@@ -35,35 +37,40 @@ static inline ComputeJob ComputeJob_3(ComputeJobFn run, any context,
 #define ComputeJob(...) CONSTRUCTOR_DISPATCH(ComputeJob, __VA_ARGS__)
 ;;SETTER
 static inline fn ComputeJob_setRun(ComputeJob *job, ComputeJobFn run) {
-    if (job) (*job).run = run;
+    if (job)
+        (*job).run = run;
 }
 ;;SETTER
 static inline fn ComputeJob_setContext(ComputeJob *job, any context) {
-    if (job) (*job).ctx = context;
+    if (job)
+        (*job).ctx = context;
 }
 ;;SETTER
 static inline fn ComputeJob_setOnDone(ComputeJob *job, ComputeJobFn onDone) {
-    if (job) (*job).onDone = onDone;
+    if (job)
+        (*job).onDone = onDone;
 }
 
-// Recognise / execute a task as a ComputeJob. A role's job calls isJob first;
-// when true it runs the job and returns, so generic work may be dispatched to
-// any established thread (the one-line convention per role).
+/**
+ * Recognise / execute a task as a ComputeJob. A role's job calls isJob first;
+ * when true it runs the job and returns, so generic work may be dispatched to
+ * any established thread (the one-line convention per role).
+ */
 bool ComputeJob_isJob(const_any task);
-bool ComputeJob_run(any task);             // true when handled as a job
+bool ComputeJob_run(any task); /** true when handled as a job */
 
-// A private compute worker (caller owns the handle), created running.
+/** A private compute worker (caller owns the handle), created running. */
 Thread *ComputeThread_invoke();
 
-// The shared pool: lazily starts `count` workers (idempotent; clamped 1..8).
+/** The shared pool: lazily starts `count` workers (idempotent; clamped 1..8). */
 bool ComputeThread_start(bytes count);
-// Round-robin submit into the pool. False when the pool has no free worker.
+/** Round-robin submit into the pool. False when the pool has no free worker. */
 bool ComputeThread_submit(ComputeJob *job);
-// Submit to a specific established worker (any role).
+/** Submit to a specific established worker (any role). */
 bool ComputeThread_submitTo(Thread *worker, ComputeJob *job);
 
 fn ComputeThread_stop();
 fn ComputeThread_free();
 bytes ComputeThread_count();
 
-#endif // THREAD_COMPUTE_H
+#endif /** THREAD_COMPUTE_H */

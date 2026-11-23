@@ -11,7 +11,7 @@
  * DEFINITION: Networking
  * ============================================================================
  * Networking worker thread (Legacy: NetworkingThread.java): a supervised
- * Thread whose job currently drops batches until net/PollRequest lands — the
+ * Thread whose job currently drops batches until net/PollRequest lands, the
  * queue, lifecycle, and core guard are fully live, the payload execution is
  * the marked INCOMPLETE seam. NetworkingThread_core caches one singleton
  * worker that NetworkingThread_free refuses to free. Lives at R2 as a leaf
@@ -26,7 +26,7 @@
  * ============================================================================
  * the networking worker (Legacy: NetworkingThread.java).
  *
- * STRUCT FIELDS: none — procedural (operates on Thread pool (networking role workers))
+ * STRUCT FIELDS: none, procedural (operates on Thread pool (networking role workers))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -40,18 +40,19 @@
  */
 
 
-// thread/networking.c — networking worker (Legacy: NetworkingThread.java).
+/** thread/networking.c, networking worker (Legacy: NetworkingThread.java). */
 
-;;INCOMPLETE // PollRequest port: batches are received and dropped until
-;;INCOMPLETE // net/PollRequest lands. The queue, lifecycle, and core guard
-;;INCOMPLETE // are fully live.
+;;INCOMPLETE /** PollRequest port: batches are received and dropped until */
+;;INCOMPLETE /** net/PollRequest lands. The queue, lifecycle, and core guard */
+;;INCOMPLETE /** are fully live. */
 
 static Thread *s_core = nullptr;
 
 static fn networking_job(Thread *self, any task) {
     (discard)self;
-    if (ComputeJob_run(task)) return;   // a generic job handed to this role
-    (discard)task; // TODO(net): PollRequest_executeAll(batch) once ported.
+    if (ComputeJob_run(task))
+        return;
+    (discard)task;
 }
 
 Thread *NetworkingThread_invoke() {

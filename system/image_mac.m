@@ -13,7 +13,7 @@
  * Native image-decode OS shim. Decodes a PNG or JPG from memory into a raw
  * RGBA8 pixel buffer using CoreGraphics and ImageIO, auto-detecting the
  * format from the source. Returns a malloc'd byte array the caller must
- * free(); width and height are written dest-last into outW/outH. Procedural —
+ * free(); width and height are written dest-last into outW/outH. Procedural,
  * no own state, no struct.
  * ============================================================================
  */
@@ -25,7 +25,7 @@
  * ============================================================================
  * detect format (PNG, JPEG, etc)
  *
- * STRUCT FIELDS: none — procedural (operates on caller-owned encoded image
+ * STRUCT FIELDS: none, procedural (operates on caller-owned encoded image
  * Bytes; returns a malloc'd RGBA8 buffer the caller frees)
  *
  * FUNCTION REGISTRY:
@@ -37,21 +37,24 @@
 
 
 any ImageMac_decode(const_any fileData, bytes fileSize, bytes *outW, bytes *outH) {
-    if (!fileData || fileSize == 0) return nullptr;
+    if (!fileData || fileSize == 0)
+        return nullptr;
 
     CGDataProviderRef provider = CGDataProviderCreateWithData(nullptr, fileData, fileSize, nullptr);
-    if (!provider) return nullptr;
+    if (!provider)
+        return nullptr;
 
-    // Create image source to auto-detect format (PNG, JPEG, etc)
     CGImageSourceRef source = CGImageSourceCreateWithDataProvider(provider, nullptr);
     CGDataProviderRelease(provider);
     
-    if (!source) return nullptr;
+    if (!source)
+        return nullptr;
 
     CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
     CFRelease(source);
 
-    if (!image) return nullptr;
+    if (!image)
+        return nullptr;
 
     bytes width = CGImageGetWidth(image);
     bytes height = CGImageGetHeight(image);
@@ -78,8 +81,10 @@ any ImageMac_decode(const_any fileData, bytes fileSize, bytes *outW, bytes *outH
     CGImageRelease(image);
 
     if (rgbaData) {
-        if (outW) *outW = width;
-        if (outH) *outH = height;
+        if (outW)
+            *outW = width;
+        if (outH)
+            *outH = height;
     }
     
     return rgbaData;

@@ -9,7 +9,7 @@
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
-extern char **environ;
+extern utf8 **environ;
 #endif
 
 ;;DEFINITION
@@ -19,7 +19,7 @@ extern char **environ;
  * ============================================================================
  * The system browser launcher: navigates to external URLs using the operating
  * system's registered default web browser. Pure platform invocation via
- * posix_spawnp (open on macOS, xdg-open on Linux) or ShellExecute on Windows —
+ * posix_spawnp (open on macOS, xdg-open on Linux) or ShellExecute on Windows,
  * never invokes a shell (preventing command injection), never blocks the UI
  * event loop, and performs zero heap allocation.
  * ============================================================================
@@ -51,7 +51,7 @@ Browser *Browser_shared() {
     return &gSharedBrowser;
 }
 
-bool Browser_openUrl(const Browser *self, const char *url) {
+bool Browser_openUrl(const Browser *self, const utf8 *url) {
     if (self == nullptr || url == nullptr || *url == '\0')
         return false;
 
@@ -59,16 +59,16 @@ bool Browser_openUrl(const Browser *self, const char *url) {
     HINSTANCE instance = ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
     return (pointer) instance > 32u;
 #else
-    const char *program =
+    const utf8 *program =
 #if defined(VEX_PLATFORM_APPLE)
         "open";
 #else
         "xdg-open";
 #endif
 
-    char *const arguments[] = {
-        (char*) program,
-        (char*) url,
+    utf8 *const arguments[] = {
+        (utf8*) program,
+        (utf8*) url,
         nullptr
     };
 
@@ -85,6 +85,6 @@ bool Browser_openUrl(const Browser *self, const char *url) {
 #endif
 }
 
-bool Browser_open(const char *url) {
+bool Browser_open(const utf8 *url) {
     return Browser_openUrl(Browser_shared(), url);
 }

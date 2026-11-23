@@ -1,8 +1,10 @@
-// time/datetime.c — UTC date/time breakdown (Legacy: time/DateTime.java port).
-//
-// setEpochMillis carries the legacy math verbatim: floor-division chains for
-// the h/m/s/ms fields, then Hinnant's era-based civil-from-days conversion.
-// All integer, all branches, zero allocation.
+/**
+ * time/datetime.c, UTC date/time breakdown (Legacy: time/DateTime.java port).
+ *
+ * setEpochMillis carries the legacy math verbatim: floor-division chains for
+ * the h/m/s/ms fields, then Hinnant's era-based civil-from-days conversion.
+ * All integer, all branches, zero allocation.
+ */
 
 #include "vex.h"
 #include "time/datetime.h"
@@ -15,7 +17,7 @@
  * DEFINITION: DateTime
  * ============================================================================
  * UTC date/time breakdown (Legacy: time/DateTime.java): setEpochMillis
- * carries the legacy math verbatim — floor-division chains for the
+ * carries the legacy math verbatim, floor-division chains for the
  * h/m/s/ms fields, then Hinnant's era-based civil-from-days conversion for
  * the calendar fields, all integer, all branches, zero allocation. The
  * DateTime struct is caller-owned; DateTime_set snapshots CLOCK_REALTIME.
@@ -66,43 +68,97 @@
 
 
 ;;GETTER
-static inline i32 DateTime_dayRaw(const DateTime *s) { return (*s).day; }
+static inline i32 DateTime_dayRaw(const DateTime *s)
+{
+    return (*s).day;
+}
 ;;SETTER
-static inline fn DateTime_setDay(DateTime *s, i32 v) { (*s).day = v; }
+static inline fn DateTime_setDay(DateTime *s, i32 v)
+{
+    (*s).day = v;
+}
 ;;GETTER
-static inline i32 DateTime_dayOfWeekRaw(const DateTime *s) { return (*s).dayOfWeek; }
+static inline i32 DateTime_dayOfWeekRaw(const DateTime *s)
+{
+    return (*s).dayOfWeek;
+}
 ;;SETTER
-static inline fn DateTime_setDayOfWeek(DateTime *s, i32 v) { (*s).dayOfWeek = v; }
+static inline fn DateTime_setDayOfWeek(DateTime *s, i32 v)
+{
+    (*s).dayOfWeek = v;
+}
 ;;GETTER
-static inline i64 DateTime_epochMillisRaw(const DateTime *s) { return (*s).epochMillis; }
+static inline i64 DateTime_epochMillisRaw(const DateTime *s)
+{
+    return (*s).epochMillis;
+}
 ;;SETTER
-static inline fn DateTime_setEpochMillis(DateTime *s, i64 v) { (*s).epochMillis = v; }
+static inline fn DateTime_setEpochMillis(DateTime *s, i64 v)
+{
+    (*s).epochMillis = v;
+}
 ;;GETTER
-static inline i32 DateTime_hourRaw(const DateTime *s) { return (*s).hour; }
+static inline i32 DateTime_hourRaw(const DateTime *s)
+{
+    return (*s).hour;
+}
 ;;SETTER
-static inline fn DateTime_setHour(DateTime *s, i32 v) { (*s).hour = v; }
+static inline fn DateTime_setHour(DateTime *s, i32 v)
+{
+    (*s).hour = v;
+}
 ;;GETTER
-static inline i32 DateTime_millisecondRaw(const DateTime *s) { return (*s).millisecond; }
+static inline i32 DateTime_millisecondRaw(const DateTime *s)
+{
+    return (*s).millisecond;
+}
 ;;SETTER
-static inline fn DateTime_setMillisecond(DateTime *s, i32 v) { (*s).millisecond = v; }
+static inline fn DateTime_setMillisecond(DateTime *s, i32 v)
+{
+    (*s).millisecond = v;
+}
 ;;GETTER
-static inline i32 DateTime_minuteRaw(const DateTime *s) { return (*s).minute; }
+static inline i32 DateTime_minuteRaw(const DateTime *s)
+{
+    return (*s).minute;
+}
 ;;SETTER
-static inline fn DateTime_setMinute(DateTime *s, i32 v) { (*s).minute = v; }
+static inline fn DateTime_setMinute(DateTime *s, i32 v)
+{
+    (*s).minute = v;
+}
 ;;GETTER
-static inline i32 DateTime_monthRaw(const DateTime *s) { return (*s).month; }
+static inline i32 DateTime_monthRaw(const DateTime *s)
+{
+    return (*s).month;
+}
 ;;SETTER
-static inline fn DateTime_setMonth(DateTime *s, i32 v) { (*s).month = v; }
+static inline fn DateTime_setMonth(DateTime *s, i32 v)
+{
+    (*s).month = v;
+}
 ;;GETTER
-static inline i32 DateTime_secondRaw(const DateTime *s) { return (*s).second; }
+static inline i32 DateTime_secondRaw(const DateTime *s)
+{
+    return (*s).second;
+}
 ;;SETTER
-static inline fn DateTime_setSecond(DateTime *s, i32 v) { (*s).second = v; }
+static inline fn DateTime_setSecond(DateTime *s, i32 v)
+{
+    (*s).second = v;
+}
 ;;GETTER
-static inline i32 DateTime_yearRaw(const DateTime *s) { return (*s).year; }
+static inline i32 DateTime_yearRaw(const DateTime *s)
+{
+    return (*s).year;
+}
 ;;SETTER
-static inline fn DateTime_setYear(DateTime *s, i32 v) { (*s).year = v; }
+static inline fn DateTime_setYear(DateTime *s, i32 v)
+{
+    (*s).year = v;
+}
 
-// Stores epoch milliseconds and derives the corresponding UTC calendar fields.
+/** Stores epoch milliseconds and derives the corresponding UTC calendar fields. */
 fn setEpochMillis(DateTime *dt, i64 epochMillis) {
     DateTime_setEpochMillis(dt, epochMillis);
 
@@ -134,13 +190,11 @@ fn setEpochMillis(DateTime *dt, i64 epochMillis) {
         totalDays--;
     }
 
-    // Day of week: 1970-01-01 was Thursday (=4); shift into ISO 1=Mon..7=Sun.
     i32 dayOfWeek = (i32)((totalDays + 3) % 7);
     if (dayOfWeek < 0)
         dayOfWeek += 7;
     dayOfWeek += 1;
 
-    // Howard Hinnant's civil-from-days algorithm.
     i64 z = totalDays + 719468;
     i64 era = (z >= 0 ? z : z - 146096) / 146097;
     i32 doe = (i32)(z - era * 146097);
@@ -162,54 +216,54 @@ fn setEpochMillis(DateTime *dt, i64 epochMillis) {
     DateTime_setDayOfWeek(dt, dayOfWeek);
 }
 
-// Captures the current realtime clock and decomposes it into UTC fields.
+/** Captures the current realtime clock and decomposes it into UTC fields. */
 fn DateTime_set(DateTime *dt) {
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
     setEpochMillis(dt, (i64)ts.tv_sec * 1000 + ts.tv_nsec / 1000000);
 }
 
-// Returns the stored Unix epoch timestamp in milliseconds.
+/** Returns the stored Unix epoch timestamp in milliseconds. */
 i64 DateTime_epochMillis(const DateTime *dt) {
     return DateTime_epochMillisRaw(dt);
 }
 
-// Returns the UTC calendar year.
+/** Returns the UTC calendar year. */
 i32 DateTime_year(const DateTime *dt) {
     return DateTime_yearRaw(dt);
 }
 
-// Returns the UTC month number from 1 through 12.
+/** Returns the UTC month number from 1 through 12. */
 i32 DateTime_month(const DateTime *dt) {
     return DateTime_monthRaw(dt);
 }
 
-// Returns the UTC day of the month.
+/** Returns the UTC day of the month. */
 i32 DateTime_day(const DateTime *dt) {
     return DateTime_dayRaw(dt);
 }
 
-// Returns the UTC hour from 0 through 23.
+/** Returns the UTC hour from 0 through 23. */
 i32 DateTime_hour(const DateTime *dt) {
     return DateTime_hourRaw(dt);
 }
 
-// Returns the UTC minute from 0 through 59.
+/** Returns the UTC minute from 0 through 59. */
 i32 DateTime_minute(const DateTime *dt) {
     return DateTime_minuteRaw(dt);
 }
 
-// Returns the UTC second from 0 through 59.
+/** Returns the UTC second from 0 through 59. */
 i32 DateTime_second(const DateTime *dt) {
     return DateTime_secondRaw(dt);
 }
 
-// Returns the millisecond component from 0 through 999.
+/** Returns the millisecond component from 0 through 999. */
 i32 DateTime_millisecond(const DateTime *dt) {
     return DateTime_millisecondRaw(dt);
 }
 
-// Returns the ISO weekday number from 1 (Monday) through 7 (Sunday).
+/** Returns the ISO weekday number from 1 (Monday) through 7 (Sunday). */
 i32 DateTime_dayOfWeek(const DateTime *dt) {
     return DateTime_dayOfWeekRaw(dt);
 }

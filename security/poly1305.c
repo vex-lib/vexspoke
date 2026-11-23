@@ -37,21 +37,45 @@
 
 
 ;;GETTER
-static inline u8 *Poly1305_bufferMut(Poly1305 *s) { return (*s).buffer; }
+static inline u8 *Poly1305_bufferMut(Poly1305 *s)
+{
+    return (*s).buffer;
+}
 ;;GETTER
-static inline bool Poly1305_finalRaw(const Poly1305 *s) { return (*s).final; }
+static inline bool Poly1305_finalRaw(const Poly1305 *s)
+{
+    return (*s).final;
+}
 ;;SETTER
-static inline fn Poly1305_setFinal(Poly1305 *s, bool v) { (*s).final = v; }
+static inline fn Poly1305_setFinal(Poly1305 *s, bool v)
+{
+    (*s).final = v;
+}
 ;;GETTER
-static inline u32 *Poly1305_hMut(Poly1305 *s) { return (*s).h; }
+static inline u32 *Poly1305_hMut(Poly1305 *s)
+{
+    return (*s).h;
+}
 ;;GETTER
-static inline bytes Poly1305_leftover(const Poly1305 *s) { return (*s).leftover; }
+static inline bytes Poly1305_leftover(const Poly1305 *s)
+{
+    return (*s).leftover;
+}
 ;;SETTER
-static inline fn Poly1305_setLeftover(Poly1305 *s, bytes v) { (*s).leftover = v; }
+static inline fn Poly1305_setLeftover(Poly1305 *s, bytes v)
+{
+    (*s).leftover = v;
+}
 ;;GETTER
-static inline u32 *Poly1305_padMut(Poly1305 *s) { return (*s).pad; }
+static inline u32 *Poly1305_padMut(Poly1305 *s)
+{
+    return (*s).pad;
+}
 ;;GETTER
-static inline u32 *Poly1305_rMut(Poly1305 *s) { return (*s).r; }
+static inline u32 *Poly1305_rMut(Poly1305 *s)
+{
+    return (*s).r;
+}
 
 static u32 load32le(const u8 *p) {
     return (u32) p[0] | ((u32) p[1] << 8) |

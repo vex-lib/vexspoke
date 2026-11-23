@@ -1,9 +1,11 @@
-// time/nanotime.c — the monotonic clock (Legacy: time/NanoTime.java).
-//
-// CLOCK_MONOTONIC_RAW is the raw hardware counter, unslewed by NTP — the
-// closest thing to System.nanoTime(). The epoch is captured once; every
-// consumer derives "time since engine start" from the same anchor so
-// timestamps from different threads stay comparable.
+/**
+ * time/nanotime.c, the monotonic clock (Legacy: time/NanoTime.java).
+ *
+ * CLOCK_MONOTONIC_RAW is the raw hardware counter, unslewed by NTP, the
+ * closest thing to System.nanoTime(). The epoch is captured once; every
+ * consumer derives "time since engine start" from the same anchor so
+ * timestamps from different threads stay comparable.
+ */
 
 #include "vex.h"
 #include "time/nanotime.h"
@@ -16,7 +18,7 @@
  * DEFINITION: Nanotime
  * ============================================================================
  * The monotonic clock (Legacy: time/NanoTime.java). CLOCK_MONOTONIC_RAW is
- * the raw hardware counter, unslewed by NTP — the closest thing to
+ * the raw hardware counter, unslewed by NTP, the closest thing to
  * System.nanoTime(). The epoch is captured once by NanoTime_init; every
  * consumer derives "time since engine start" from the same anchor so
  * timestamps from different threads stay comparable. NanoTimer is a
@@ -63,27 +65,57 @@
 
 
 ;;GETTER
-static inline u64 NanoTimer_currentNanos(const NanoTimer *s) { return (*s).currentNanos; }
+static inline u64 NanoTimer_currentNanos(const NanoTimer *s)
+{
+    return (*s).currentNanos;
+}
 ;;SETTER
-static inline fn NanoTimer_setCurrentNanos(NanoTimer *s, u64 v) { (*s).currentNanos = v; }
+static inline fn NanoTimer_setCurrentNanos(NanoTimer *s, u64 v)
+{
+    (*s).currentNanos = v;
+}
 ;;GETTER
-static inline d64 NanoTimer_deltaTimeRaw(const NanoTimer *s) { return (*s).deltaTime; }
+static inline d64 NanoTimer_deltaTimeRaw(const NanoTimer *s)
+{
+    return (*s).deltaTime;
+}
 ;;SETTER
-static inline fn NanoTimer_setDeltaTime(NanoTimer *s, d64 v) { (*s).deltaTime = v; }
+static inline fn NanoTimer_setDeltaTime(NanoTimer *s, d64 v)
+{
+    (*s).deltaTime = v;
+}
 ;;GETTER
-static inline u64 NanoTimer_lastNanos(const NanoTimer *s) { return (*s).lastNanos; }
+static inline u64 NanoTimer_lastNanos(const NanoTimer *s)
+{
+    return (*s).lastNanos;
+}
 ;;SETTER
-static inline fn NanoTimer_setLastNanos(NanoTimer *s, u64 v) { (*s).lastNanos = v; }
+static inline fn NanoTimer_setLastNanos(NanoTimer *s, u64 v)
+{
+    (*s).lastNanos = v;
+}
 ;;GETTER
-static inline u64 NanoTimer_startNanos(const NanoTimer *s) { return (*s).startNanos; }
+static inline u64 NanoTimer_startNanos(const NanoTimer *s)
+{
+    return (*s).startNanos;
+}
 ;;SETTER
-static inline fn NanoTimer_setStartNanos(NanoTimer *s, u64 v) { (*s).startNanos = v; }
+static inline fn NanoTimer_setStartNanos(NanoTimer *s, u64 v)
+{
+    (*s).startNanos = v;
+}
 ;;GETTER
-static inline d64 NanoTimer_totalTimeRaw(const NanoTimer *s) { return (*s).totalTime; }
+static inline d64 NanoTimer_totalTimeRaw(const NanoTimer *s)
+{
+    return (*s).totalTime;
+}
 ;;SETTER
-static inline fn NanoTimer_setTotalTime(NanoTimer *s, d64 v) { (*s).totalTime = v; }
+static inline fn NanoTimer_setTotalTime(NanoTimer *s, d64 v)
+{
+    (*s).totalTime = v;
+}
 
-// little conflicted.. would need this to be localthread variable to ensure thread safety
+/** little conflicted.. would need this to be localthread variable to ensure thread safety */
 static u64 s_startNanos = 0;
 static i32 s_started = 0;
 
@@ -94,7 +126,8 @@ static u64 nanoTime() {
 }
 
 fn NanoTime_init() {
-    if (s_started) return;
+    if (s_started)
+        return;
     s_startNanos = nanoTime();
     s_started = 1;
 }
@@ -103,8 +136,10 @@ u64 NanoTime_startNanos() {
     return s_startNanos;
 }
 
-// Raw reading only — pure function of the clock, no shared state involved
-// (the init-race concern lives in the epoch accessors below, not here).
+/**
+ * Raw reading only, pure function of the clock, no shared state involved
+ * (the init-race concern lives in the epoch accessors below, not here).
+ */
 u64 NanoTime_now() {
     return nanoTime();
 }
@@ -115,7 +150,7 @@ u64 NanoTime_elapsedNanos() {
     return nanoTime() - s_startNanos;
 }
 
-// --- Tickable timer (Legacy: NanoTime.allocate/tick) ---
+/** --- Tickable timer (Legacy: NanoTime.allocate/tick) --- */
 
 fn NanoTimer_reset(NanoTimer *timer) {
     u64 now = nanoTime();

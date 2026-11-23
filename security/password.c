@@ -32,28 +32,55 @@
 
 
 ;;GETTER
-static inline u32 PasswordVerifier_code(const PasswordVerifier *s) { return (*s).code; }
+static inline u32 PasswordVerifier_code(const PasswordVerifier *s)
+{
+    return (*s).code;
+}
 ;;GETTER
-static inline const u8 *PasswordVerifier_hash(const PasswordVerifier *s) { return (*s).hash; }
+static inline const u8 *PasswordVerifier_hash(const PasswordVerifier *s)
+{
+    return (*s).hash;
+}
 ;;GETTER
-static inline u32 PasswordVerifier_hashLength(const PasswordVerifier *s) { return (*s).hashLength; }
+static inline u32 PasswordVerifier_hashLength(const PasswordVerifier *s)
+{
+    return (*s).hashLength;
+}
 ;;GETTER
-static inline u32 PasswordVerifier_iterations(const PasswordVerifier *s) { return (*s).iterations; }
+static inline u32 PasswordVerifier_iterations(const PasswordVerifier *s)
+{
+    return (*s).iterations;
+}
 ;;GETTER
-static inline u32 PasswordVerifier_kdf(const PasswordVerifier *s) { return (*s).kdf; }
+static inline u32 PasswordVerifier_kdf(const PasswordVerifier *s)
+{
+    return (*s).kdf;
+}
 ;;GETTER
-static inline u32 PasswordVerifier_lanes(const PasswordVerifier *s) { return (*s).lanes; }
+static inline u32 PasswordVerifier_lanes(const PasswordVerifier *s)
+{
+    return (*s).lanes;
+}
 ;;GETTER
-static inline u32 PasswordVerifier_memoryKiB(const PasswordVerifier *s) { return (*s).memoryKiB; }
+static inline u32 PasswordVerifier_memoryKiB(const PasswordVerifier *s)
+{
+    return (*s).memoryKiB;
+}
 ;;GETTER
-static inline const u8 *PasswordVerifier_salt(const PasswordVerifier *s) { return (*s).salt; }
+static inline const u8 *PasswordVerifier_salt(const PasswordVerifier *s)
+{
+    return (*s).salt;
+}
 ;;GETTER
-static inline u32 PasswordVerifier_saltLength(const PasswordVerifier *s) { return (*s).saltLength; }
+static inline u32 PasswordVerifier_saltLength(const PasswordVerifier *s)
+{
+    return (*s).saltLength;
+}
 
 typedef fn (*PasswordPrf)(const u8 *key, bytes keyLen, const u8 *data,
                             bytes dataLen, u8 *out);
 
-static bool derive(PasswordPrf prf, bytes digestSize, const char *password, bytes passwordLen,
+static bool derive(PasswordPrf prf, bytes digestSize, const utf8 *password, bytes passwordLen,
                    const u8 *salt, bytes saltLen, u32 iterations,
                    u8 *outKey, bytes keyLen) {
     if (prf == nullptr || password == nullptr || passwordLen == 0u || salt == nullptr ||
@@ -62,9 +89,6 @@ static bool derive(PasswordPrf prf, bytes digestSize, const char *password, byte
         return false;
     }
     if (saltLen == 0u || saltLen > PASSWORD_SALT_MAX) {
-        // The ALGORITHM accepts any salt; the POLICY minimum applies when a salt is
-        // generated (Password_generateSalt). Refusing a i16 salt here would make
-        // PBKDF2 untestable against its own published vectors.
         THROW("Password_derive: salt length out of range");
         return false;
     }
@@ -103,19 +127,19 @@ static bool derive(PasswordPrf prf, bytes digestSize, const char *password, byte
     return true;
 }
 
-bool Password_deriveSha1(const char *password, const u8 *salt, bytes saltLen,
+bool Password_deriveSha1(const utf8 *password, const u8 *salt, bytes saltLen,
                          u32 iterations, u8 *outKey, bytes keyLen) {
     bytes len = password == nullptr ? 0u : __builtin_strlen(password);
     return derive(Hmac_sha1, HMAC_SHA1_DIGEST_SIZE, password, len, salt, saltLen, iterations, outKey, keyLen);
 }
 
-bool Password_deriveSha256(const char *password, const u8 *salt, bytes saltLen,
+bool Password_deriveSha256(const utf8 *password, const u8 *salt, bytes saltLen,
                            u32 iterations, u8 *outKey, bytes keyLen) {
     bytes len = password == nullptr ? 0u : __builtin_strlen(password);
     return derive(Hmac_sha256, HMAC_SHA256_DIGEST_SIZE, password, len, salt, saltLen, iterations, outKey, keyLen);
 }
 
-bool Password_verifySha256(const char *password, const u8 *salt, bytes saltLen,
+bool Password_verifySha256(const utf8 *password, const u8 *salt, bytes saltLen,
                            u32 iterations, const u8 *expected, bytes expectedLen) {
     if (expected == nullptr || expectedLen == 0u || expectedLen > 32u) {
         THROW("Password_verifySha256: invalid stored key");
@@ -143,7 +167,7 @@ bool Password_generateSalt(u8 *dest, bytes len) {
     return ok;
 }
 
-PasswordVerifier Password_createVerifier(PasswordKdf kdf, const char *password) {
+PasswordVerifier Password_createVerifier(PasswordKdf kdf, const utf8 *password) {
     PasswordVerifier verifier = {0};
     verifier.code = PASSWORD_CODE_INVALID;
     if (password == nullptr || password[0] == '\0') {
@@ -208,7 +232,7 @@ bool PasswordVerifier_isValid(const PasswordVerifier *self) {
     return false;
 }
 
-bool PasswordVerifier_verify(const PasswordVerifier *self, const char *password) {
+bool PasswordVerifier_verify(const PasswordVerifier *self, const utf8 *password) {
     if (!PasswordVerifier_isValid(self) || password == nullptr || password[0] == '\0') {
         THROW("PasswordVerifier_verify: invalid verifier or password");
         return false;

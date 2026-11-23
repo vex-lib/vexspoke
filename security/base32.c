@@ -14,12 +14,12 @@
  *   Base32_encodedLength(byteLen) / Base32_decodedLength(charLen)
  *   Base32_encode(bytes, len, dest, cap, outTruncated)   dest-last, truncation-flagged
  *   Base32_decode(text, len, dest, cap, outLen)
- * PRIVATE HELPERS: decodeChar(c) — one alphabet character to 5 bits (-1 invalid)
+ * PRIVATE HELPERS: decodeChar(c), one alphabet character to 5 bits (-1 invalid)
  * CONTRACT: null input rejects through THROW; a too-small destination reports
  * truncation (encode) or rejects (decode); no allocation, no logging on success.
  * ======================================================================== */
 
-static const char ALPHABET[] = BASE32_ALPHABET;
+static const utf8 ALPHABET[] = BASE32_ALPHABET;
 
 bytes Base32_encodedLength(bytes byteLen) {
     return ((byteLen + 4u) / 5u) * 8u;
@@ -29,7 +29,7 @@ bytes Base32_decodedLength(bytes charLen) {
     return charLen * 5u / 8u;
 }
 
-static i32 decodeChar(char c) {
+static i32 decodeChar(utf8 c) {
     if (c >= 'A' && c <= 'Z')
         return c - 'A';
     if (c >= 'a' && c <= 'z')
@@ -39,7 +39,7 @@ static i32 decodeChar(char c) {
     return -1;
 }
 
-bool Base32_encode(const u8 *data, bytes len, char *dest, bytes cap, bool *outTruncated) {
+bool Base32_encode(const u8 *data, bytes len, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated != nullptr)
         *outTruncated = false;
     if ((data == nullptr && len != 0u) || dest == nullptr) {
@@ -69,7 +69,7 @@ bool Base32_encode(const u8 *data, bytes len, char *dest, bytes cap, bool *outTr
     return true;
 }
 
-bool Base32_decode(const char *text, bytes len, u8 *dest, bytes cap, bytes *outLen) {
+bool Base32_decode(const utf8 *text, bytes len, u8 *dest, bytes cap, bytes *outLen) {
     if (outLen != nullptr)
         *outLen = 0u;
     if (text == nullptr || dest == nullptr) {
@@ -80,7 +80,7 @@ bool Base32_decode(const char *text, bytes len, u8 *dest, bytes cap, bytes *outL
     u32 acc = 0u;
     u32 bits = 0u;
     for (bytes i = 0; i < len; ++i) {
-        char c = text[i];
+        utf8 c = text[i];
         if (c == '=')
             break;
         if (c == ' ' || c == '-' || c == '\n' || c == '\r' || c == '\t')

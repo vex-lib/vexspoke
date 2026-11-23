@@ -17,26 +17,47 @@
  * FUNCTION REGISTRY (exports)
  *   Crypto_sha1Init(ctx) / Update(ctx, data, len) / Final(ctx, outDigest)
  *   Crypto_sha1(data, len, outDigest)   one-shot
- * PRIVATE HELPERS: sha1Compress(ctx, block) — the 80-round compression
+ * PRIVATE HELPERS: sha1Compress(ctx, block), the 80-round compression
  * CONTRACT: null ctx/data no-ops or rejects; Final zeroes the context;
  * no allocation, no logging.
  * ======================================================================== */
 
 
 ;;GETTER
-static inline u8 *CryptoSha1_blockMut(CryptoSha1 *s) { return (*s).block; }
+static inline u8 *CryptoSha1_blockMut(CryptoSha1 *s)
+{
+    return (*s).block;
+}
 ;;GETTER
-static inline u32 *CryptoSha1_stateMut(CryptoSha1 *s) { return (*s).state; }
+static inline u32 *CryptoSha1_stateMut(CryptoSha1 *s)
+{
+    return (*s).state;
+}
 ;;GETTER
-static inline u64 CryptoSha1_total(const CryptoSha1 *s) { return (*s).total; }
+static inline u64 CryptoSha1_total(const CryptoSha1 *s)
+{
+    return (*s).total;
+}
 ;;SETTER
-static inline fn CryptoSha1_setTotal(CryptoSha1 *s, u64 v) { (*s).total = v; }
+static inline fn CryptoSha1_setTotal(CryptoSha1 *s, u64 v)
+{
+    (*s).total = v;
+}
 ;;GETTER
-static inline bytes CryptoSha1_used(const CryptoSha1 *s) { return (*s).used; }
+static inline bytes CryptoSha1_used(const CryptoSha1 *s)
+{
+    return (*s).used;
+}
 ;;SETTER
-static inline fn CryptoSha1_setUsed(CryptoSha1 *s, bytes v) { (*s).used = v; }
+static inline fn CryptoSha1_setUsed(CryptoSha1 *s, bytes v)
+{
+    (*s).used = v;
+}
 
-static u32 rotr(u32 v, u32 bits) { return (v >> bits) | (v << (32u - bits)); }
+static u32 rotr(u32 v, u32 bits)
+{
+    return (v >> bits) | (v << (32u - bits));
+}
 
 static fn sha1Compress(CryptoSha1 *ctx, const u8 *block) {
     u32 w[80];

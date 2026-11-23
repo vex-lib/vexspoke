@@ -13,7 +13,7 @@
  * getter call, then serves cached monitor list, primary monitor, resolution
  * (monitor/point/native), refresh rate, HDR, and density state through
  * symmetric getters/setters. The registry is a fixed 16-slot array of
- * DisplayMonitor pointers — a bounded hardware reality, not a workload
+ * DisplayMonitor pointers, a bounded hardware reality, not a workload
  * ceiling. Setters are cold-path test seams; getters return safe defaults.
  * ============================================================================
  */
@@ -25,7 +25,7 @@
  * ============================================================================
  * global display subsystem query (Legacy: system/DisplayInfo.java)
  *
- * STRUCT FIELDS: none — procedural (operates on DisplayMonitor registry (primary + list))
+ * STRUCT FIELDS: none, procedural (operates on DisplayMonitor registry (primary + list))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------

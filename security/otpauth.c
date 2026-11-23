@@ -5,7 +5,7 @@
 ;;DEFINITION
 /** The `otpauth://` setup URI: the one artifact that makes a darkbase account work
  * in an authenticator app. Because no vendor is involved, this file is the entire
- * integration surface — every app reads the same string. Names are percent-encoded
+ * integration surface, every app reads the same string. Names are percent-encoded
  * so a colon, space or ampersand in an issuer cannot silently rewrite the query
  * parameters, which is the kind of defect that would hand a scanned QR to the
  * wrong `secret=`. */
@@ -23,12 +23,12 @@
  * 6..8 or a zero step reject through THROW; a too-small buffer reports truncation.
  * ======================================================================== */
 
-static bool isUnreserved(char c) {
+static bool isUnreserved(utf8 c) {
     return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
            c == '-' || c == '.' || c == '_' || c == '~';
 }
 
-static bool appendLiteral(char *dest, bytes cap, bytes *used, const char *text) {
+static bool appendLiteral(utf8 *dest, bytes cap, bytes *used, const utf8 *text) {
     for (bytes i = 0; text[i] != '\0'; ++i) {
         if (*used + 2u > cap)
             return false;
@@ -38,10 +38,10 @@ static bool appendLiteral(char *dest, bytes cap, bytes *used, const char *text) 
     return true;
 }
 
-static bool appendEncoded(char *dest, bytes cap, bytes *used, const char *text) {
-    static const char HEX[] = "0123456789ABCDEF";
+static bool appendEncoded(utf8 *dest, bytes cap, bytes *used, const utf8 *text) {
+    static const utf8 HEX[] = "0123456789ABCDEF";
     for (bytes i = 0; text[i] != '\0'; ++i) {
-        char c = text[i];
+        utf8 c = text[i];
         if (isUnreserved(c)) {
             if (*used + 2u > cap)
                 return false;
@@ -58,10 +58,10 @@ static bool appendEncoded(char *dest, bytes cap, bytes *used, const char *text) 
     return true;
 }
 
-bool OtpAuth_buildUri(const char *issuer, const char *account,
+bool OtpAuth_buildUri(const utf8 *issuer, const utf8 *account,
                       const u8 *secret, bytes secretLen,
                       u32 digits, u32 stepSeconds,
-                      char *dest, bytes cap, bool *outTruncated) {
+                      utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated != nullptr)
         *outTruncated = false;
     if (issuer == nullptr || account == nullptr || secret == nullptr || secretLen == 0u ||
@@ -70,12 +70,12 @@ bool OtpAuth_buildUri(const char *issuer, const char *account,
         return false;
     }
     bytes used = 0u;
-    char encoded[512];
+    utf8 encoded[512];
     if (!Base32_encode(secret, secretLen, encoded, sizeof encoded, nullptr)) {
         THROW("OtpAuth_buildUri: secret too large to encode");
         return false;
     }
-    char number[64];
+    utf8 number[64];
     bool ok = appendLiteral(dest, cap, &used, "otpauth://totp/");
     if (ok)
         ok = appendEncoded(dest, cap, &used, issuer);
@@ -92,8 +92,6 @@ bool OtpAuth_buildUri(const char *issuer, const char *account,
     if (ok)
         ok = appendEncoded(dest, cap, &used, issuer);
     if (ok) {
-        // Checked, never cast away: a truncated query would silently drop the
-        // digits or the period and hand the user a QR their app reads wrongly.
         i32 written = snprintf(number, sizeof number, "&algorithm=SHA1&digits=%u&period=%u",
                                digits, stepSeconds);
         if (written < 0 || (bytes) written >= sizeof number) {

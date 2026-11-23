@@ -13,7 +13,7 @@
  * DEFINITION: Event
  * ============================================================================
  * The event dispatcher worker (Legacy: EventThread.java): a dedicated Thread
- * whose job, when no packet is submitted, pumps the input subsystem —
+ * whose job, when no packet is submitted, pumps the input subsystem,
  * dispatching Key, Mouse, and Touch events on the worker thread so the frame
  * loop never blocks on input. EventThread_submit is reserved for off-heap
  * custom event packet dispatch (legacy dispatch()); the current job ignores
@@ -29,7 +29,7 @@
  * ============================================================================
  * the event dispatcher worker (Legacy: EventThread.java).
  *
- * STRUCT FIELDS: none — procedural (operates on Thread pool (event role workers))
+ * STRUCT FIELDS: none, procedural (operates on Thread pool (event role workers))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -42,18 +42,18 @@
  */
 
 
-// thread/event.c — event dispatcher worker (Legacy: EventThread.java).
+/** thread/event.c, event dispatcher worker (Legacy: EventThread.java). */
 
 static fn event_job(Thread *self, any task) {
     (discard)self;
-    if (ComputeJob_run(task)) return;   // a generic job handed to this role
+    if (ComputeJob_run(task))
+        return;
     if (!task) {
         Key_dispatchEvents();
         Mouse_dispatchEvents();
         Touch_dispatchEvents();
         return;
     }
-    // Reserved for off-heap custom event packet dispatchers (legacy dispatch()).
 }
 
 Thread *EventThread_invoke() {

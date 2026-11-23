@@ -13,7 +13,7 @@
  * pool that creates a UI-role worker (TYPE_THREAD_UI_SINGLETON) and forwards
  * submit/stop/free to the underlying Thread class. Packet drain and lifecycle
  * are fully live; component ticks (caret blink, scroll inertia) are marked
- * ;;INCOMPLETE until UI components land. Procedural — owns no struct.
+ * ;;INCOMPLETE until UI components land. Procedural, owns no struct.
  * ============================================================================
  */
 
@@ -24,7 +24,7 @@
  * ============================================================================
  * the UI worker (Legacy: UIThread.java).
  *
- * STRUCT FIELDS: none — procedural (operates on Thread pool (UI role workers))
+ * STRUCT FIELDS: none, procedural (operates on Thread pool (UI role workers))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -37,18 +37,18 @@
  */
 
 
-// thread/ui.c — UI worker (Legacy: UIThread.java).
+/** thread/ui.c, UI worker (Legacy: UIThread.java). */
 
-;;INCOMPLETE // Component ticks port: idle passes are received but nothing to
-;;INCOMPLETE // tick yet (legacy tickComponents — caret blink, scroll inertia).
-;;INCOMPLETE // Packet drain and lifecycle are fully live.
+;;INCOMPLETE /** Component ticks port: idle passes are received but nothing to */
+;;INCOMPLETE /** tick yet (legacy tickComponents, caret blink, scroll inertia). */
+;;INCOMPLETE /** Packet drain and lifecycle are fully live. */
 
 static fn ui_job(Thread *self, any task) {
     (discard)self;
-    if (ComputeJob_run(task)) return;   // a generic job handed to this role
+    if (ComputeJob_run(task))
+        return;
     if (!task)
-        return; // TODO(ui): tickComponents(self) once UI components land.
-    // TODO(ui): dispatch(packet) for queued UI packets.
+        return;
 }
 
 Thread *UIThread_invoke() {

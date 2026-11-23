@@ -45,15 +45,27 @@
 
 
 ;;GETTER
-static inline any ComputeJob_ctx(const ComputeJob *s) { return (*s).ctx; }
+static inline any ComputeJob_ctx(const ComputeJob *s)
+{
+    return (*s).ctx;
+}
 ;;GETTER
-static inline ComputeJobFn ComputeJob_onDone(const ComputeJob *s) { return (*s).onDone; }
+static inline ComputeJobFn ComputeJob_onDone(const ComputeJob *s)
+{
+    return (*s).onDone;
+}
 ;;GETTER
-static inline ComputeJobFn ComputeJob_runRaw(const ComputeJob *s) { return (*s).run; }
+static inline ComputeJobFn ComputeJob_runRaw(const ComputeJob *s)
+{
+    return (*s).run;
+}
 ;;GETTER
-static inline u64 ComputeJob_tag(const ComputeJob *s) { return (*s).tag; }
+static inline u64 ComputeJob_tag(const ComputeJob *s)
+{
+    return (*s).tag;
+}
 
-// thread/compute.c — heavy-work job pool.
+/** thread/compute.c, heavy-work job pool. */
 
 #define COMPUTE_POOL_MAX 8
 
@@ -61,10 +73,10 @@ static Thread *s_pool[COMPUTE_POOL_MAX];
 static bytes s_poolCount = 0;
 static _Atomic bytes s_rr = 0;
 
-// The one body every compute worker runs: a popped task is a ComputeJob.
+/** The one body every compute worker runs: a popped task is a ComputeJob. */
 static fn compute_job(Thread *self, any task) {
     (discard) self;
-    ComputeJob_run(task);                    // ignores non-jobs (nullptr, foreign packets)
+    ComputeJob_run(task);
 }
 
 bool ComputeJob_isJob(const_any task) {
@@ -79,7 +91,7 @@ bool ComputeJob_run(any task) {
     if (ComputeJob_runRaw(job) != nullptr)
         ComputeJob_runRaw(job)(ComputeJob_ctx(job));
     if (ComputeJob_onDone(job) != nullptr)
-        ComputeJob_onDone(job)(ComputeJob_ctx(job));               // fire-and-forget; same worker
+        ComputeJob_onDone(job)(ComputeJob_ctx(job));
     return true;
 }
 
@@ -97,7 +109,7 @@ bool ComputeThread_start(bytes count) {
         count = COMPUTE_POOL_MAX;
     for (bytes i = 0; i < count; i++) {
         if (s_pool[i] != nullptr)
-            continue;                        // idempotent: keep the existing worker
+            continue;
         Thread *worker = ComputeThread_invoke();
         if (worker == nullptr)
             return false;

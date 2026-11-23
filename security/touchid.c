@@ -1,5 +1,5 @@
 /*
- * src/security/touchid.c — Portable fallback / stub implementation.
+ * src/security/touchid.c, Portable fallback / stub implementation.
  *
  * ============================================================================
  * TouchID Architecture & Dialog Customization Documentation
@@ -43,7 +43,7 @@
  *
  * 3. C Code Usage Patterns:
  *
- *    Pattern A — 1-Line Convenience (Recommended for general actions):
+ *    Pattern A, 1-Line Convenience (Recommended for general actions):
  *    ```c
  *    #include "security/touchid.h"
  *
@@ -54,13 +54,13 @@
  *    }
  *    ```
  *
- *    Pattern B — Explicit Challenge–Response Token (For multi-step flows):
+ *    Pattern B, Explicit Challenge--Response Token (For multi-step flows):
  *    ```c
  *    #include "security/touchid.h"
  *
  *    TouchIDToken tok = TouchID_authenticate("Authorize cryptographic key release");
  *    if (TouchID_verify(tok)) {
- *        // Token verified and consumed — perform operation
+ *        // Token verified and consumed, perform operation
  *    }
  *    TouchID_discard(tok);
  *    ```
@@ -83,7 +83,7 @@
  * live LAContext bridge lives in touchid_cocoa.m, and this file fails closed
  * so no biometric path ever silently succeeds off macOS. authenticate()
  * returns a consumed token (magic zeroed), verify() returns false unless the
- * ALLOW_INSECURE_STUB build flag is set, and discard() is a by-value no-op —
+ * ALLOW_INSECURE_STUB build flag is set, and discard() is a by-value no-op,
  * the single-use guarantee is enforced by verify consuming the token.
  * ============================================================================
  */
@@ -113,8 +113,8 @@
  */
 
 
-TouchIDToken TouchID_authenticate(const char *reason) {
-    (discard)reason; // Stub must fail closed: no biometrics off Apple platforms.
+TouchIDToken TouchID_authenticate(const utf8 *reason) {
+    (discard)reason;
     TouchIDToken tok = {
         .magic = { 0ULL, 0ULL },
         .consumed = true
@@ -132,5 +132,5 @@ bool TouchID_verify(TouchIDToken tok) {
 }
 
 fn TouchID_discard(TouchIDToken tok) {
-    (discard)tok; // by-value token: nothing to consume here; verify already gates.
+    (discard)tok;
 }

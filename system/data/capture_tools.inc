@@ -1,6 +1,6 @@
 // ============================================================================
-// CAPTURE TOOLS: known capture-capable apps — src/system/data/capture_tools.inc
-// Hand-curated (small, stable) — edit directly. Included ONLY by
+// CAPTURE TOOLS: known capture-capable apps, src/system/data/capture_tools.inc
+// Hand-curated (small, stable), edit directly. Included ONLY by
 // capture_tool.c (Rule 3 slot-record co-location).
 //
 // 15 CaptureSlot rows: (slug, displayName, procKey, driverDir, kind, note).

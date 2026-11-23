@@ -11,6 +11,7 @@
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
 #include "re/hash/hash.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -26,7 +27,7 @@
  * against weight/total, or binary-searches a ProbableObjects cumulative column;
  * totalWeight 0 falls back to uniform index selection.
  *
- * For secrets, tokens, or keys use security/SecureRandom — never this class:
+ * For secrets, tokens, or keys use security/SecureRandom, never this class:
  * this one is seedable and therefore predictable by design.
  * ============================================================================
  */
@@ -74,34 +75,67 @@
 
 
 ;;GETTER
-static inline pointer Probable_objectRaw(const Probable *s) { return (*s).object; }
+static inline pointer Probable_objectRaw(const Probable *s)
+{
+    return (*s).object;
+}
 ;;GETTER
-static inline u32 Probable_totalRaw(const Probable *s) { return (*s).total; }
+static inline u32 Probable_totalRaw(const Probable *s)
+{
+    return (*s).total;
+}
 ;;GETTER
-static inline u32 Probable_weightRaw(const Probable *s) { return (*s).weight; }
+static inline u32 Probable_weightRaw(const Probable *s)
+{
+    return (*s).weight;
+}
 
 ;;GETTER
-static inline u32 Random_counter(const Random *s) { return (*s).counter; }
+static inline u32 Random_counter(const Random *s)
+{
+    return (*s).counter;
+}
 ;;SETTER
-static inline fn Random_setCounter(Random *s, u32 v) { (*s).counter = v; }
+static inline fn Random_setCounter(Random *s, u32 v)
+{
+    (*s).counter = v;
+}
 ;;GETTER
-static inline RandomEngine Random_engineRaw(const Random *s) { return (*s).engine; }
+static inline RandomEngine Random_engineRaw(const Random *s)
+{
+    return (*s).engine;
+}
 ;;SETTER
-static inline fn Random_setEngine(Random *s, RandomEngine v) { (*s).engine = v; }
+static inline fn Random_setEngine(Random *s, RandomEngine v)
+{
+    (*s).engine = v;
+}
 ;;GETTER
-static inline u64 Random_inc(const Random *s) { return (*s).inc; }
+static inline u64 Random_inc(const Random *s)
+{
+    return (*s).inc;
+}
 ;;SETTER
-static inline fn Random_setInc(Random *s, u64 v) { (*s).inc = v; }
+static inline fn Random_setInc(Random *s, u64 v)
+{
+    (*s).inc = v;
+}
 ;;GETTER
-static inline u64 Random_seed(const Random *s) { return (*s).seed; }
+static inline u64 Random_seed(const Random *s)
+{
+    return (*s).seed;
+}
 ;;SETTER
-static inline fn Random_setSeed(Random *s, u64 v) { (*s).seed = v; }
+static inline fn Random_setSeed(Random *s, u64 v)
+{
+    (*s).seed = v;
+}
 
-// random.c — Random port (Legacy: util/Random.java).
+/** random.c, Random port (Legacy: util/Random.java). */
 
 static const u64 GOLDEN_RATIO_64 = 0x9e3779b97f4a7c15ull;
 
-// PCG64 (XSH-RR): a 128-bit LCG multiplier and an odd increment.
+/** PCG64 (XSH-RR): a 128-bit LCG multiplier and an odd increment. */
 static const __uint128_t PCG64_MULT =
     (((__uint128_t) 0x2360ED051FC65DA4ULL) << 64) | (__uint128_t) 0x4385DF649FCCF645ULL;
 #define PCG64_INC ((__uint128_t) 1442695040888963407ULL)
@@ -116,12 +150,10 @@ static u64 systemSeed() {
     clock_gettime(CLOCK_MONOTONIC, &ts);
     u64 ticks = (u64) ts.tv_sec * 1000000000ULL + (u64) ts.tv_nsec;
 #endif
-    // Mix (never just shift): a shift would throw the good high bits away.
-    // Fold in the stream address so two streams made in the same tick diverge.
     return Hash_murmur3Mix64(ticks) ^ Hash_murmur3Mix64((u64)(pointer) &system_rng);
 }
 
-// --- Engines: one step yields one uniform uint64 ---
+/** --- Engines: one step yields one uniform uint64 --- */
 
 static u64 murmurStep(Random *r) {
     u64 mixed = Random_seed(r) ^ ((u64)Random_counter(r) * GOLDEN_RATIO_64);
@@ -151,9 +183,11 @@ static u64 pcg64Step(Random *r) {
     return (xored >> rot) | (xored << ((64u - rot) & 63u));
 }
 
-// The engine choice is a PURE function of the seed: identical seeds must give
-// identical streams (the Deterministic Calculation Law forbids dependence on
-// time, address, or allocation order).
+/**
+ * The engine choice is a PURE function of the seed: identical seeds must give
+ * identical streams (the Deterministic Calculation Law forbids dependence on
+ * time, address, or allocation order).
+ */
 static RandomEngine pickEngine(u64 seed) {
     return (RandomEngine)(Hash_murmur3Mix64(seed) % (u64) RANDOM_ENGINE_COUNT);
 }
@@ -164,7 +198,6 @@ static fn initState(Random *r, u64 seed, RandomEngine engine) {
     Random_setInc(r, 0);
     switch (engine) {
         case RANDOM_ENGINE_XORSHIFT:
-            // 0 is xorshift's fixed point; remap it to a nonzero constant.
             Random_setSeed(r, (seed != 0) ? seed : 0x9E3779B97F4A7C15ULL);
             break;
         case RANDOM_ENGINE_PCG:
@@ -181,7 +214,7 @@ static fn initState(Random *r, u64 seed, RandomEngine engine) {
 Random *Random_2(u64 seed, RandomEngine engine) {
     if ((i32) engine < 0 || engine >= RANDOM_ENGINE_COUNT)
         engine = RANDOM_ENGINE_MURMUR;
-    Random *r = (Random*) Memory_alloc(TYPE_RANDOM, sizeof(Random));
+    Random *r = (Random*) Memory_alloc(TYPE_RANDOM, Vexspoke_arena(), sizeof(Random));
     if (!r)
         return nullptr;
     initState(r, seed, engine);
@@ -211,7 +244,8 @@ Random *Random_system() {
 }
 
 u64 Random_nextLong(Random *r) {
-    if (!r) return 0;
+    if (!r)
+        return 0;
     switch (Random_engine(r)) {
         case RANDOM_ENGINE_XORSHIFT: return xorshift64StarStep(r);
         case RANDOM_ENGINE_PCG:      return pcg64Step(r);
@@ -236,31 +270,38 @@ f32 Random_nextNDCFloat(Random *r) {
     return (f32)(((Random_nextLong(r) & 0xFFFFFF) / 8388608.0) - 1.0);
 }
 
-char Random_nextChar(Random *r) {
+utf8 Random_nextChar(Random *r) {
     i64 v = (i64)Random_nextLong(r);
-    return (char)(32 + (llabs(v) % 95));
+    return (utf8)(32 + (llabs(v) % 95));
 }
 
 bool Random_getWeight(Random *r, u32 weight, u32 total) {
-    if (!r) return false;
-    if (total == 0) return false;
-    if (weight >= total) return true;
-    if (weight == 0) return false;
+    if (!r)
+        return false;
+    if (total == 0)
+        return false;
+    if (weight >= total)
+        return true;
+    if (weight == 0)
+        return false;
     u64 val = Random_nextLong(r) & 0x7FFFFFFFFFFFFFFFull;
     return (val % total) < weight;
 }
 
 pointer Random_sample(Random *r, const Probable *probable) {
-    if (!probable) return 0;
+    if (!probable)
+        return 0;
     if (Random_getWeight(r, Probable_weightRaw(probable), Probable_totalRaw(probable)))
         return Probable_objectRaw(probable);
     return 0;
 }
 
 pointer Random_probablePool(Random *r, const ProbableObjects *pool) {
-    if (!pool) return 0;
+    if (!pool)
+        return 0;
     bytes count = ProbableObjects_size((ProbableObjects*) pool);
-    if (count == 0) return 0;
+    if (count == 0)
+        return 0;
 
     u32 total_weight = ProbableObjects_totalWeight((ProbableObjects*) pool);
     u64 val = Random_nextLong(r) & 0x7FFFFFFFFFFFFFFFull;
@@ -276,8 +317,6 @@ pointer Random_probablePool(Random *r, const ProbableObjects *pool) {
     while (low < high) {
         bytes mid = (low + high) / 2;
         u32 cumulative = ProbableObjects_cumulativeAt((ProbableObjects*) pool, mid);
-        // target is zero-based: a slot owns [previous cumulative, cumulative).
-        // A zero-weight slot owns no target, including target zero.
         if (cumulative <= target)
             low = mid + 1;
         else

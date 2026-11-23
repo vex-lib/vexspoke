@@ -1,10 +1,11 @@
 #include "vex.h"
-#include <stdlib.h> // arc4random_buf on Apple/BSD
+#include <stdlib.h> /** arc4random_buf on Apple/BSD */
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
 
 #include "security/secure_random.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -12,7 +13,7 @@
  * DEFINITION: SecureRandom
  * ============================================================================
  * The OS-backed cryptographically secure random source. It holds no algorithmic
- * state of its own — every draw is delegated to the host's CSPRNG (Apple/BSD
+ * state of its own, every draw is delegated to the host's CSPRNG (Apple/BSD
  * arc4random_buf, Linux getrandom, Windows BCryptGenRandom, or /dev/urandom).
  * Delegating rather than rolling a DRBG is deliberate: the OS already implements
  * a seeded, reseeded, forward-secret CSPRNG, so there is nothing to get wrong.
@@ -56,7 +57,7 @@
  * ============================================================================
  */
 
-// --- OS CSPRNG backends -----------------------------------------------------
+/** --- OS CSPRNG backends ----------------------------------------------------- */
 #if defined(VEX_PLATFORM_APPLE)
     #define SR_BACKEND_ARC4RANDOM 1
 #elif defined(VEX_PLATFORM_LINUX)
@@ -76,7 +77,7 @@
 #endif
 
 #if defined(SR_BACKEND_GETRANDOM) || defined(SR_BACKEND_URANDOM)
-// POSIX fallback: bounded read loop over /dev/urandom.
+/** POSIX fallback: bounded read loop over /dev/urandom. */
 static bool fillFromUrandom(any dest, bytes len) {
     i32 fd = open("/dev/urandom", O_RDONLY);
     if (fd < 0)
@@ -84,7 +85,7 @@ static bool fillFromUrandom(any dest, bytes len) {
     u8 *p = (u8*) dest;
     bytes got = 0;
     while (got < len) {
-        ssize_t n = read(fd, p + got, len - got);
+        i64 n = read(fd, p + got, len - got);
         if (n <= 0) {
             close(fd);
             return false;
@@ -109,7 +110,7 @@ static bool osFill(any dest, bytes len) {
     u8 *p = (u8*) dest;
     bytes got = 0;
     while (got < len) {
-        ssize_t n = getrandom(p + got, len - got, 0);
+        i64 n = getrandom(p + got, len - got, 0);
         if (n < 0) {
             if (errno == EINTR)
                 continue;
@@ -127,19 +128,25 @@ static bool osFill(any dest, bytes len) {
 #endif
 }
 
-// --- Public API -------------------------------------------------------------
+/** --- Public API ------------------------------------------------------------- */
 struct SecureRandom {
-    u64 draws; // count of draws issued (telemetry)
+    u64 draws; /** count of draws issued (telemetry) */
 };
 
 ;;GETTER
-static inline u64 SecureRandom_drawsRaw(const SecureRandom *s) { return (*s).draws; }
+static inline u64 SecureRandom_drawsRaw(const SecureRandom *s)
+{
+    return (*s).draws;
+}
 ;;SETTER
-static inline fn SecureRandom_setDraws(SecureRandom *s, u64 v) { (*s).draws = v; }
+static inline fn SecureRandom_setDraws(SecureRandom *s, u64 v)
+{
+    (*s).draws = v;
+}
 
 
 SecureRandom *SecureRandom_0() {
-    SecureRandom *self = (SecureRandom*) Memory_alloc(TYPE_SECURE_RANDOM_SINGLETON, sizeof(SecureRandom));
+    SecureRandom *self = (SecureRandom*) Memory_alloc(TYPE_SECURE_RANDOM_SINGLETON, Vexspoke_arena(), sizeof(SecureRandom));
     if (self == nullptr)
         return nullptr;
     SecureRandom_setDraws(self, 0u);

@@ -12,7 +12,7 @@
 ;;DEFINITION
 /** The OS credential store behind one seam. Only the Apple backend is built: the
  * Windows and secret-service backends are an explicit, documented gap rather than
- * a fake — this host cannot compile or prove them, and a backend that has never
+ * a fake, this host cannot compile or prove them, and a backend that has never
  * run is not a backend. Where no backend exists the calls report UNSUPPORTED, so a
  * caller learns at the call site that the secret has nowhere safe to live; the one
  * thing this file will never do is quietly write the secret to disk instead. */
@@ -33,7 +33,7 @@
  * no allocation of our own; secret bytes are never logged.
  * ======================================================================== */
 
-const char *Keychain_codeName(KeychainCode code) {
+const utf8 *Keychain_codeName(KeychainCode code) {
     switch (code) {
         case KEYCHAIN_OK:          return "ok";
         case KEYCHAIN_ABSENT:      return "absent";
@@ -48,7 +48,7 @@ const char *Keychain_codeName(KeychainCode code) {
 
 #if defined(VEX_PLATFORM_APPLE)
 
-static bool keysValid(const char *service, const char *account) {
+static bool keysValid(const utf8 *service, const utf8 *account) {
     if (service == nullptr || account == nullptr)
         return false;
     bytes serviceLen = strlen(service);
@@ -73,9 +73,12 @@ static KeychainCode codeFor(OSStatus status) {
     }
 }
 
-bool Keychain_isAvailable() { return true; }
+bool Keychain_isAvailable()
+{
+    return true;
+}
 
-KeychainCode Keychain_store(const char *service, const char *account,
+KeychainCode Keychain_store(const utf8 *service, const utf8 *account,
                             const u8 *secret, bytes len) {
     if (!keysValid(service, account) || (secret == nullptr && len != 0u) || len > KEYCHAIN_SECRET_MAX) {
         THROW("Keychain_store: invalid argument");
@@ -85,9 +88,12 @@ KeychainCode Keychain_store(const char *service, const char *account,
     CFStringRef acct = CFStringCreateWithCString(nullptr, account, kCFStringEncodingUTF8);
     CFDataRef data = CFDataCreate(nullptr, secret, (CFIndex) len);
     if (svc == nullptr || acct == nullptr || data == nullptr) {
-        if (svc != nullptr) CFRelease(svc);
-        if (acct != nullptr) CFRelease(acct);
-        if (data != nullptr) CFRelease(data);
+        if (svc != nullptr)
+            CFRelease(svc);
+        if (acct != nullptr)
+            CFRelease(acct);
+        if (data != nullptr)
+            CFRelease(data);
         THROW("Keychain_store: could not build the query");
         return KEYCHAIN_FULL;
     }
@@ -98,7 +104,6 @@ KeychainCode Keychain_store(const char *service, const char *account,
                                               &kCFTypeDictionaryValueCallBacks);
     KeychainCode result = KEYCHAIN_FULL;
     if (query != nullptr) {
-        // Idempotent: replace any existing item rather than failing as a duplicate.
         SecItemDelete(query);
         OSStatus status = SecItemAdd(query, nullptr);
         result = codeFor(status);
@@ -112,7 +117,7 @@ KeychainCode Keychain_store(const char *service, const char *account,
     return result;
 }
 
-KeychainCode Keychain_load(const char *service, const char *account,
+KeychainCode Keychain_load(const utf8 *service, const utf8 *account,
                            u8 *dest, bytes cap, bytes *outLen) {
     if (outLen != nullptr)
         *outLen = 0u;
@@ -123,8 +128,10 @@ KeychainCode Keychain_load(const char *service, const char *account,
     CFStringRef svc = CFStringCreateWithCString(nullptr, service, kCFStringEncodingUTF8);
     CFStringRef acct = CFStringCreateWithCString(nullptr, account, kCFStringEncodingUTF8);
     if (svc == nullptr || acct == nullptr) {
-        if (svc != nullptr) CFRelease(svc);
-        if (acct != nullptr) CFRelease(acct);
+        if (svc != nullptr)
+            CFRelease(svc);
+        if (acct != nullptr)
+            CFRelease(acct);
         return KEYCHAIN_FULL;
     }
     const_any keys[] = { kSecClass, kSecAttrService, kSecAttrAccount, kSecReturnData, kSecMatchLimit };
@@ -140,7 +147,7 @@ KeychainCode Keychain_load(const char *service, const char *account,
         if (result == KEYCHAIN_OK && item != nullptr) {
             bytes length = (bytes) CFDataGetLength((CFDataRef) item);
             if (length > cap) {
-                result = KEYCHAIN_TOO_SMALL;   // dest untouched
+                result = KEYCHAIN_TOO_SMALL;
             } else {
                 memcpy(dest, CFDataGetBytePtr((CFDataRef) item), length);
                 if (outLen != nullptr)
@@ -156,7 +163,7 @@ KeychainCode Keychain_load(const char *service, const char *account,
     return result;
 }
 
-KeychainCode Keychain_remove(const char *service, const char *account) {
+KeychainCode Keychain_remove(const utf8 *service, const utf8 *account) {
     if (!keysValid(service, account)) {
         THROW("Keychain_remove: invalid argument");
         return KEYCHAIN_INVALID;
@@ -164,8 +171,10 @@ KeychainCode Keychain_remove(const char *service, const char *account) {
     CFStringRef svc = CFStringCreateWithCString(nullptr, service, kCFStringEncodingUTF8);
     CFStringRef acct = CFStringCreateWithCString(nullptr, account, kCFStringEncodingUTF8);
     if (svc == nullptr || acct == nullptr) {
-        if (svc != nullptr) CFRelease(svc);
-        if (acct != nullptr) CFRelease(acct);
+        if (svc != nullptr)
+            CFRelease(svc);
+        if (acct != nullptr)
+            CFRelease(acct);
         return KEYCHAIN_FULL;
     }
     const_any keys[] = { kSecClass, kSecAttrService, kSecAttrAccount };
@@ -185,18 +194,23 @@ KeychainCode Keychain_remove(const char *service, const char *account) {
 
 #else
 
-// No backend on this host, and no fallback: the caller must know the secret has
-// nowhere safe to live rather than discover a plaintext copy later.
-bool Keychain_isAvailable() { return false; }
+/**
+ * No backend on this host, and no fallback: the caller must know the secret has
+ * nowhere safe to live rather than discover a plaintext copy later.
+ */
+bool Keychain_isAvailable()
+{
+    return false;
+}
 
-KeychainCode Keychain_store(const char *service, const char *account,
+KeychainCode Keychain_store(const utf8 *service, const utf8 *account,
                             const u8 *secret, bytes len) {
     (discard) service; (discard) account; (discard) secret; (discard) len;
     THROW("Keychain_store: no keychain backend on this host");
     return KEYCHAIN_UNSUPPORTED;
 }
 
-KeychainCode Keychain_load(const char *service, const char *account,
+KeychainCode Keychain_load(const utf8 *service, const utf8 *account,
                            u8 *dest, bytes cap, bytes *outLen) {
     (discard) service; (discard) account; (discard) dest; (discard) cap;
     if (outLen != nullptr)
@@ -205,7 +219,7 @@ KeychainCode Keychain_load(const char *service, const char *account,
     return KEYCHAIN_UNSUPPORTED;
 }
 
-KeychainCode Keychain_remove(const char *service, const char *account) {
+KeychainCode Keychain_remove(const utf8 *service, const utf8 *account) {
     (discard) service; (discard) account;
     THROW("Keychain_remove: no keychain backend on this host");
     return KEYCHAIN_UNSUPPORTED;

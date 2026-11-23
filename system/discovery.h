@@ -3,7 +3,7 @@
 
 #include "vex.h"
 
-// system/discovery.h — native hardware, display, and GPU probe (Legacy: system/SystemDiscovery.java)
+/** system/discovery.h, native hardware, display, and GPU probe (Legacy: system/SystemDiscovery.java) */
 
 fn SystemDiscovery_bootstrap();
 fn SystemDiscovery_refresh();

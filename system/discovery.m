@@ -19,7 +19,7 @@
  * Bootstraps exactly once under an atomic flag, then writes sysctl hardware
  * facts, IOKit battery state, the Metal device, and CoreGraphics display
  * modes into the HardwareInfo / DisplayInfo / GraphicsInfo singletons.
- * Procedural: no own struct — the only state is the static atomic
+ * Procedural: no own struct, the only state is the static atomic
  * s_bootstrapped flag; refresh clears it and re-runs the probe.
  * ============================================================================
  */
@@ -31,7 +31,7 @@
  * ============================================================================
  * native hardware, display, and GPU probe (Legacy: system/SystemDiscovery.java)
  *
- * STRUCT FIELDS: none — procedural (operates on HardwareInfo/DisplayInfo/
+ * STRUCT FIELDS: none, procedural (operates on HardwareInfo/DisplayInfo/
  * GraphicsInfo singletons; only state is the static atomic s_bootstrapped flag)
  *
  * FUNCTION REGISTRY:
@@ -65,11 +65,10 @@ fn SystemDiscovery_refresh() {
 fn SystemDiscovery_bootstrap() {
     bool expected = false;
     if (!atomic_compare_exchange_strong(&s_bootstrapped, &expected, true))
-        return; // already bootstrapped
+        return;
 
 #if defined(VEX_PLATFORM_APPLE)
     @autoreleasepool {
-        // --- 1. Hardware Discovery (sysctl) ---
         u64 memsize = 0;
         bytes len = sizeof(memsize);
         if (sysctlbyname("hw.memsize", &memsize, &len, nullptr, 0) == 0) {
@@ -89,13 +88,13 @@ fn SystemDiscovery_bootstrap() {
             HardwareInfo_setCpuCoreCount(cpuCores);
         }
 
-        char model[128] = {0};
+        utf8 model[128] = {0};
         len = sizeof(model) - 1;
         if (sysctlbyname("hw.model", model, &len, nullptr, 0) == 0) {
             HardwareInfo_setDeviceModel(model);
         }
 
-        char brand[128] = {0};
+        utf8 brand[128] = {0};
         len = sizeof(brand) - 1;
         if (sysctlbyname("machdep.cpu.brand_string", brand, &len, nullptr, 0) == 0) {
             HardwareInfo_setCpuBrand(brand);
@@ -103,7 +102,6 @@ fn SystemDiscovery_bootstrap() {
             HardwareInfo_setCpuBrand(model);
         }
 
-        // --- 1b. Battery Discovery (IOKit Power Sources) ---
         CFTypeRef psInfo = IOPSCopyPowerSourcesInfo();
         if (psInfo) {
             CFArrayRef psList = IOPSCopyPowerSourcesList(psInfo);
@@ -116,8 +114,8 @@ fn SystemDiscovery_bootstrap() {
                     NSString *state = (__bridge NSString*) CFDictionaryGetValue(desc, CFSTR(kIOPSPowerSourceStateKey));
                     NSNumber *charging = (__bridge NSNumber*) CFDictionaryGetValue(desc, CFSTR(kIOPSIsChargingKey));
 
-                    if (curCap && maxCap && [maxCap f32Value] > 0.0f) {
-                        HardwareInfo_setBatteryLevel([curCap f32Value] / [maxCap f32Value]);
+                    if (curCap && maxCap && [maxCap floatValue] > 0.0f) {
+                        HardwareInfo_setBatteryLevel([curCap floatValue] / [maxCap floatValue]);
                     }
                     if ([charging boolValue]) {
                         HardwareInfo_setBatteryStatus("Charging");
@@ -129,11 +127,11 @@ fn SystemDiscovery_bootstrap() {
                 }
                 CFRelease(psList);
             } else {
-                // Desktop machine (Mac mini, Mac Studio, Mac Pro, iMac, Desktop PC)
                 HardwareInfo_setHasBattery(false);
                 HardwareInfo_setBatteryLevel(-1.0f);
                 HardwareInfo_setBatteryStatus("None (Desktop / AC)");
-                if (psList) CFRelease(psList);
+                if (psList)
+                    CFRelease(psList);
             }
             CFRelease(psInfo);
         } else {
@@ -142,7 +140,6 @@ fn SystemDiscovery_bootstrap() {
             HardwareInfo_setBatteryStatus("None (Desktop / AC)");
         }
 
-        // --- 2. Graphics Discovery (Metal / Apple Silicon) ---
         id<MTLDevice> defaultDevice = MTLCreateSystemDefaultDevice();
         if (defaultDevice) {
             GraphicsInfo_setGpuName([[defaultDevice name] UTF8String]);
@@ -151,7 +148,6 @@ fn SystemDiscovery_bootstrap() {
             GraphicsInfo_setPrimaryGraphicsApi("Metal 3 / Vulkan 1.3");
         }
 
-        // --- 3. Display Discovery (CoreGraphics Displays) ---
         CGDirectDisplayID displayList[16];
         u32 displayCount = 0;
         if (CGGetActiveDisplayList(16, displayList, &displayCount) == kCGErrorSuccess && displayCount > 0) {
@@ -162,11 +158,11 @@ fn SystemDiscovery_bootstrap() {
             for (u32 i = 0; i < displayCount; i++) {
                 CGDirectDisplayID dId = displayList[i];
                 DisplayMonitor *m = DisplayMonitor();
-                if (!m) continue;
+                if (!m)
+                    continue;
 
                 DisplayMonitor_setId(m, (u32)dId);
 
-                // Current Display Mode
                 CGDisplayModeRef mode = CGDisplayCopyDisplayMode(dId);
                 i32 curPixelW = 0, curPixelH = 0;
                 i32 curPointW = 0, curPointH = 0;
@@ -178,7 +174,8 @@ fn SystemDiscovery_bootstrap() {
                     curPointW = (i32)CGDisplayModeGetWidth(mode);
                     curPointH = (i32)CGDisplayModeGetHeight(mode);
                     d64 hz = CGDisplayModeGetRefreshRate(mode);
-                    if (hz > 0.0) refreshHz = (i32)hz;
+                    if (hz > 0.0)
+                        refreshHz = (i32)hz;
                     CGDisplayModeRelease(mode);
                 }
 
@@ -193,7 +190,6 @@ fn SystemDiscovery_bootstrap() {
                                     : 1.0f;
                 DisplayMonitor_setDpi(m, density);
 
-                // Native Hardware Panel Resolution (look for kDisplayModeNativeFlag = 0x02000000)
                 CFArrayRef allModes = CGDisplayCopyAllDisplayModes(dId, nullptr);
                 i32 nativeW = curPixelW;
                 i32 nativeH = curPixelH;
@@ -207,7 +203,6 @@ fn SystemDiscovery_bootstrap() {
                         i32 mw = (i32)CGDisplayModeGetPixelWidth(mRef);
                         i32 mh = (i32)CGDisplayModeGetPixelHeight(mRef);
 
-                        // 0x02000000 is kDisplayModeNativeFlag in IOKit/CoreGraphics
                         if ((flags & 0x02000000) != 0) {
                             nativeW = mw;
                             nativeH = mh;
@@ -216,7 +211,6 @@ fn SystemDiscovery_bootstrap() {
                         }
                     }
 
-                    // Fallback: look for default mode or max resolution
                     if (!foundNative) {
                         for (CFIndex mIdx = 0; mIdx < modeCount; mIdx++) {
                             CGDisplayModeRef mRef = (CGDisplayModeRef)CFArrayGetValueAtIndex(allModes, mIdx);
@@ -235,8 +229,7 @@ fn SystemDiscovery_bootstrap() {
                 DisplayMonitor_setNativeWidth(m, nativeW);
                 DisplayMonitor_setNativeHeight(m, nativeH);
 
-                // Name & Built-in detection
-                char nameBuf[128];
+                utf8 nameBuf[128];
                 if (CGDisplayIsBuiltin(dId)) {
                     snprintf(nameBuf, sizeof(nameBuf), "Built-in Retina Display");
                 } else {
@@ -244,7 +237,6 @@ fn SystemDiscovery_bootstrap() {
                 }
                 DisplayMonitor_setName(m, nameBuf);
 
-                // HDR Support check
                 bool hdr = false;
                 for (NSScreen *screen in [NSScreen screens]) {
                     NSDictionary *deviceDesc = [screen deviceDescription];
@@ -287,7 +279,6 @@ fn SystemDiscovery_bootstrap() {
         }
     }
 #else
-    // Portable fallback
     HardwareInfo_setCpuCoreCount(4);
     HardwareInfo_setCpuThreadCount(8);
     HardwareInfo_setRamTotal(8ULL * 1024 * 1024 * 1024);

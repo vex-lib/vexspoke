@@ -3,7 +3,9 @@
 
 #include "struct/sparseset.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
+;;FINAL
 ;;DEFINITION
 /**
  * ============================================================================
@@ -14,7 +16,7 @@
  * optional stride-strided data buffer carries per-entity components. add
  * returns the component slot (or a non-nullptr presence sentinel when stride
  * is 0); remove is swap-remove, moving the last dense entry into the hole in
- * O(1). All three arenas are allocated at construction and freed together —
+ * O(1). All three arenas are allocated at construction and freed together,
  * no steady-state allocation on the hot add/remove/contains path.
  * ============================================================================
  */
@@ -62,52 +64,109 @@
 
 
 ;;GETTER
-static inline i32 SparseSet_capacityRaw(const SparseSet *s) { return (*s).capacity; }
+static inline i32 SparseSet_capacityRaw(const SparseSet *s)
+{
+    return (*s).capacity;
+}
 ;;SETTER
-static inline fn SparseSet_setCapacity(SparseSet *s, i32 v) { (*s).capacity = v; }
+static inline fn SparseSet_setCapacity(SparseSet *s, i32 v)
+{
+    (*s).capacity = v;
+}
 ;;GETTER
-static inline i32 SparseSet_countRaw(const SparseSet *s) { return (*s).count; }
+static inline i32 SparseSet_countRaw(const SparseSet *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn SparseSet_setCount(SparseSet *s, i32 v) { (*s).count = v; }
+static inline fn SparseSet_setCount(SparseSet *s, i32 v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline u8 * SparseSet_data(const SparseSet *s) { return (*s).data; }
+static inline u8 * SparseSet_data(const SparseSet *s)
+{
+    return (*s).data;
+}
 ;;SETTER
-static inline fn SparseSet_setData(SparseSet *s, u8 * v) { (*s).data = v; }
+static inline fn SparseSet_setData(SparseSet *s, u8 * v)
+{
+    (*s).data = v;
+}
 ;;GETTER
-static inline i32 * SparseSet_dense(const SparseSet *s) { return (*s).dense; }
+static inline i32 * SparseSet_dense(const SparseSet *s)
+{
+    return (*s).dense;
+}
 ;;SETTER
-static inline fn SparseSet_setDense(SparseSet *s, i32 * v) { (*s).dense = v; }
+static inline fn SparseSet_setDense(SparseSet *s, i32 * v)
+{
+    (*s).dense = v;
+}
 ;;GETTER
-static inline const u64 *SparseSet_exhaustionCountPtr(const SparseSet *s) { return &(*s).exhaustionCount; }
+static inline const u64 *SparseSet_exhaustionCountPtr(const SparseSet *s)
+{
+    return &(*s).exhaustionCount;
+}
 ;;GETTER
-static inline u64 *SparseSet_exhaustionCountMut(SparseSet *s) { return &(*s).exhaustionCount; }
+static inline u64 *SparseSet_exhaustionCountMut(SparseSet *s)
+{
+    return &(*s).exhaustionCount;
+}
 ;;SETTER
-static inline fn SparseSet_setExhaustionCount(SparseSet *s, u64 v) { (*s).exhaustionCount = v; }
+static inline fn SparseSet_setExhaustionCount(SparseSet *s, u64 v)
+{
+    (*s).exhaustionCount = v;
+}
 ;;GETTER
-static inline bool *SparseSet_exhaustionReportedMut(SparseSet *s) { return &(*s).exhaustionReported; }
+static inline bool *SparseSet_exhaustionReportedMut(SparseSet *s)
+{
+    return &(*s).exhaustionReported;
+}
 ;;SETTER
-static inline fn SparseSet_setExhaustionReported(SparseSet *s, bool v) { (*s).exhaustionReported = v; }
+static inline fn SparseSet_setExhaustionReported(SparseSet *s, bool v)
+{
+    (*s).exhaustionReported = v;
+}
 ;;GETTER
-static inline i32 SparseSet_maxEntitiesRaw(const SparseSet *s) { return (*s).maxEntities; }
+static inline i32 SparseSet_maxEntitiesRaw(const SparseSet *s)
+{
+    return (*s).maxEntities;
+}
 ;;SETTER
-static inline fn SparseSet_setMaxEntities(SparseSet *s, i32 v) { (*s).maxEntities = v; }
+static inline fn SparseSet_setMaxEntities(SparseSet *s, i32 v)
+{
+    (*s).maxEntities = v;
+}
 ;;GETTER
-static inline i32 * SparseSet_sparse(const SparseSet *s) { return (*s).sparse; }
+static inline i32 * SparseSet_sparse(const SparseSet *s)
+{
+    return (*s).sparse;
+}
 ;;SETTER
-static inline fn SparseSet_setSparse(SparseSet *s, i32 * v) { (*s).sparse = v; }
+static inline fn SparseSet_setSparse(SparseSet *s, i32 * v)
+{
+    (*s).sparse = v;
+}
 ;;GETTER
-static inline i32 SparseSet_stride(const SparseSet *s) { return (*s).stride; }
+static inline i32 SparseSet_stride(const SparseSet *s)
+{
+    return (*s).stride;
+}
 ;;SETTER
-static inline fn SparseSet_setStride(SparseSet *s, i32 v) { (*s).stride = v; }
+static inline fn SparseSet_setStride(SparseSet *s, i32 v)
+{
+    (*s).stride = v;
+}
 
-// sparseset.c — SparseSet port (Legacy: struct/SparseSet.java).
+/** sparseset.c, SparseSet port (Legacy: struct/SparseSet.java). */
 
 static i32 *allocateInts(bytes count) {
-    return (i32*) Memory_alloc(TYPE_INT_ARRAY, count * sizeof(i32));
+    return (i32*) Memory_alloc(TYPE_INT_ARRAY, Vexspoke_arena(), count * sizeof(i32));
 }
 
 SparseSet *SparseSet_3(bytes capacity, bytes maxEntities, bytes stride) {
-    SparseSet *set = (SparseSet*) Memory_alloc(Type_make(PROJ_VEXSPOKE, FORM_SINGLETON, ID_SPARSE_SET), sizeof(SparseSet));
+    SparseSet *set = (SparseSet*) Memory_alloc(Type_make(PROJ_VEXSPOKE, FORM_SINGLETON, ID_SPARSE_SET), Vexspoke_arena(), sizeof(SparseSet));
     if (!set) {
         (discard) Struct_reportConstructionExhaustion("sparseset", sizeof(SparseSet));
         return nullptr;
@@ -140,7 +199,7 @@ SparseSet *SparseSet_3(bytes capacity, bytes maxEntities, bytes stride) {
     if (stride > 0) {
         bytes Bytes = capacity * stride;
         u64 bufType = Type_make(PROJ_VEXSPOKE, FORM_ARRAY, ID_SPARSE_SET);
-        SparseSet_setData(set, (u8*) Memory_alloc(bufType, Bytes));
+        SparseSet_setData(set, (u8*) Memory_alloc(bufType, Vexspoke_arena(), Bytes));
         if (!SparseSet_data(set)) {
             (discard) Struct_reportConstructionExhaustion("sparseset", Bytes);
             Memory_free(SparseSet_dense(set));
@@ -155,7 +214,8 @@ SparseSet *SparseSet_3(bytes capacity, bytes maxEntities, bytes stride) {
 }
 
 fn SparseSet_free(SparseSet *set) {
-    if (!set) return;
+    if (!set)
+        return;
     Memory_free(SparseSet_dense(set));
     Memory_free(SparseSet_sparse(set));
     Memory_free(SparseSet_data(set));
@@ -163,7 +223,8 @@ fn SparseSet_free(SparseSet *set) {
 }
 
 bytes SparseSet_count(SparseSet *set) {
-    if (!set) return 0;
+    if (!set)
+        return 0;
     return (bytes)SparseSet_countRaw(set);
 }
 
@@ -173,24 +234,28 @@ u64 SparseSet_exhaustionCount(const SparseSet *set) {
 }
 
 bytes SparseSet_capacity(SparseSet *set) {
-    if (!set) return 0;
+    if (!set)
+        return 0;
     return (bytes)SparseSet_capacityRaw(set);
 }
 
 bytes SparseSet_maxEntities(SparseSet *set) {
-    if (!set) return 0;
+    if (!set)
+        return 0;
     return (bytes)SparseSet_maxEntitiesRaw(set);
 }
 
 bool SparseSet_contains(SparseSet *set, i32 entityId) {
-    if (!set) return false;
+    if (!set)
+        return false;
     if (entityId < 0 || entityId >= SparseSet_maxEntitiesRaw(set))
         return false;
     return SparseSet_sparse(set)[entityId] != -1;
 }
 
 u8 *SparseSet_add(SparseSet *set, i32 entityId) {
-    if (!set) return nullptr;
+    if (!set)
+        return nullptr;
     if (entityId < 0 || entityId >= SparseSet_maxEntitiesRaw(set))
         return nullptr;
 
@@ -202,7 +267,6 @@ u8 *SparseSet_add(SparseSet *set, i32 entityId) {
     }
 
     if (SparseSet_count(set) >= SparseSet_capacity(set)) {
-        // The dense capacity is full: a refusal, reported (once per epoch).
         (discard) Struct_reportExhaustion(SparseSet_exhaustionCountMut(set), SparseSet_exhaustionReportedMut(set),
                                        "sparseset", (bytes) SparseSet_capacity(set), (bytes) SparseSet_capacity(set));
         return nullptr;
@@ -219,7 +283,8 @@ u8 *SparseSet_add(SparseSet *set, i32 entityId) {
 }
 
 fn SparseSet_remove(SparseSet *set, i32 entityId) {
-    if (!set) return;
+    if (!set)
+        return;
     if (entityId < 0 || entityId >= SparseSet_maxEntitiesRaw(set))
         return;
 
@@ -245,7 +310,8 @@ fn SparseSet_remove(SparseSet *set, i32 entityId) {
 }
 
 u8 *SparseSet_get(SparseSet *set, i32 entityId) {
-    if (!set) return nullptr;
+    if (!set)
+        return nullptr;
     if (entityId < 0 || entityId >= SparseSet_maxEntitiesRaw(set))
         return nullptr;
 
@@ -253,17 +319,19 @@ u8 *SparseSet_get(SparseSet *set, i32 entityId) {
     if (denseIndex == -1)
         return nullptr;
     if (SparseSet_stride(set) == 0)
-        return (u8*) set; // non-nullptr presence sentinel (legacy returns ptr)
+        return (u8*) set;
 
     return SparseSet_data(set) + (bytes)denseIndex * (bytes)SparseSet_stride(set);
 }
 
 const i32 *SparseSet_denseEntities(SparseSet *set) {
-    if (!set) return nullptr;
+    if (!set)
+        return nullptr;
     return SparseSet_dense(set);
 }
 
 const u8 *SparseSet_denseData(SparseSet *set) {
-    if (!set) return nullptr;
+    if (!set)
+        return nullptr;
     return SparseSet_data(set);
 }

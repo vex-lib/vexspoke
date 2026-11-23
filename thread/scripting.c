@@ -24,7 +24,7 @@
  * ============================================================================
  * the scripting worker (Legacy: ScriptingThread.java).
  *
- * STRUCT FIELDS: none — procedural (operates on Thread pool (scripting role workers))
+ * STRUCT FIELDS: none, procedural (operates on Thread pool (scripting role workers))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -37,15 +37,16 @@
  */
 
 
-// thread/scripting.c — scripting worker (Legacy: ScriptingThread.java).
+/** thread/scripting.c, scripting worker (Legacy: ScriptingThread.java). */
 
-;;INCOMPLETE // Script executor port: tasks are dequeued and dropped until the
-;;INCOMPLETE // scripting surface lands. Queue and lifecycle are fully live.
+;;INCOMPLETE /** Script executor port: tasks are dequeued and dropped until the */
+;;INCOMPLETE /** scripting surface lands. Queue and lifecycle are fully live. */
 
 static fn scripting_job(Thread *self, any task) {
     (discard)self;
-    if (ComputeJob_run(task)) return;   // a generic job handed to this role
-    (discard)task; // TODO(lang): execute(task) once the script surface lands.
+    if (ComputeJob_run(task))
+        return;
+    (discard)task;
 }
 
 Thread *ScriptingThread_invoke() {

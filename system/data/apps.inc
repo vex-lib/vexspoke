@@ -1,6 +1,6 @@
 // ============================================================================
-// APPS: known developer tools — src/system/data/apps.inc
-// Hand-curated (small, stable) — edit directly, unlike ai/data .inc files
+// APPS: known developer tools, src/system/data/apps.inc
+// Hand-curated (small, stable), edit directly, unlike ai/data .inc files
 // which are generator-owned. Included ONLY by app_detect.c.
 //
 // 14 AppSlot rows: (name, altProcs, displayName, note).

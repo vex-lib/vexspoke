@@ -3,6 +3,7 @@
 
 #include "struct/minheap.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -55,34 +56,75 @@
 
 
 ;;GETTER
-static inline i32 MinHeap_capacityRaw(const MinHeap *s) { return (*s).capacity; }
+static inline i32 MinHeap_capacityRaw(const MinHeap *s)
+{
+    return (*s).capacity;
+}
 ;;SETTER
-static inline fn MinHeap_setCapacity(MinHeap *s, i32 v) { (*s).capacity = v; }
+static inline fn MinHeap_setCapacity(MinHeap *s, i32 v)
+{
+    (*s).capacity = v;
+}
 ;;GETTER
-static inline const u64 *MinHeap_exhaustionCountPtr(const MinHeap *s) { return &(*s).exhaustionCount; }
+static inline const u64 *MinHeap_exhaustionCountPtr(const MinHeap *s)
+{
+    return &(*s).exhaustionCount;
+}
 ;;GETTER
-static inline u64 *MinHeap_exhaustionCountMut(MinHeap *s) { return &(*s).exhaustionCount; }
+static inline u64 *MinHeap_exhaustionCountMut(MinHeap *s)
+{
+    return &(*s).exhaustionCount;
+}
 ;;SETTER
-static inline fn MinHeap_setExhaustionCount(MinHeap *s, u64 v) { (*s).exhaustionCount = v; }
+static inline fn MinHeap_setExhaustionCount(MinHeap *s, u64 v)
+{
+    (*s).exhaustionCount = v;
+}
 ;;GETTER
-static inline bool *MinHeap_exhaustionReportedMut(MinHeap *s) { return &(*s).exhaustionReported; }
+static inline bool *MinHeap_exhaustionReportedMut(MinHeap *s)
+{
+    return &(*s).exhaustionReported;
+}
 ;;SETTER
-static inline fn MinHeap_setExhaustionReported(MinHeap *s, bool v) { (*s).exhaustionReported = v; }
+static inline fn MinHeap_setExhaustionReported(MinHeap *s, bool v)
+{
+    (*s).exhaustionReported = v;
+}
 ;;GETTER
-static inline i32 * MinHeap_items(const MinHeap *s) { return (*s).items; }
+static inline i32 * MinHeap_items(const MinHeap *s)
+{
+    return (*s).items;
+}
 ;;SETTER
-static inline fn MinHeap_setItems(MinHeap *s, i32 * v) { (*s).items = v; }
+static inline fn MinHeap_setItems(MinHeap *s, i32 * v)
+{
+    (*s).items = v;
+}
 ;;GETTER
-static inline f32 * MinHeap_priorities(const MinHeap *s) { return (*s).priorities; }
+static inline f32 * MinHeap_priorities(const MinHeap *s)
+{
+    return (*s).priorities;
+}
 ;;SETTER
-static inline fn MinHeap_setPriorities(MinHeap *s, f32 * v) { (*s).priorities = v; }
+static inline fn MinHeap_setPriorities(MinHeap *s, f32 * v)
+{
+    (*s).priorities = v;
+}
 ;;GETTER
-static inline i32 MinHeap_sizeRaw(const MinHeap *s) { return (*s).size; }
+static inline i32 MinHeap_sizeRaw(const MinHeap *s)
+{
+    return (*s).size;
+}
 ;;SETTER
-static inline fn MinHeap_setSize(MinHeap *s, i32 v) { (*s).size = v; }
+static inline fn MinHeap_setSize(MinHeap *s, i32 v)
+{
+    (*s).size = v;
+}
 
-// minheap.c — MinHeap port (Legacy: struct/MinHeap.java). 1-based array, sift
-// up on push, sift down on pop, strictly lower priority rises to the root.
+/**
+ * minheap.c, MinHeap port (Legacy: struct/MinHeap.java). 1-based array, sift
+ * up on push, sift down on pop, strictly lower priority rises to the root.
+ */
 
 static fn sift_up(MinHeap *heap, bytes index) {
     i32 item = MinHeap_items(heap)[index];
@@ -130,7 +172,7 @@ static fn sift_down(MinHeap *heap, bytes index) {
 
 MinHeap *MinHeap_1(bytes capacity) {
     bytes slots = capacity + 1;
-    MinHeap *heap = (MinHeap*) Memory_alloc(TYPE_MIN_HEAP, sizeof(MinHeap));
+    MinHeap *heap = (MinHeap*) Memory_alloc(TYPE_MIN_HEAP, Vexspoke_arena(), sizeof(MinHeap));
     if (!heap) {
         (discard) Struct_reportConstructionExhaustion("minheap", sizeof(MinHeap));
         return nullptr;
@@ -140,8 +182,8 @@ MinHeap *MinHeap_1(bytes capacity) {
     MinHeap_setCapacity(heap, (i32)capacity);
     MinHeap_setExhaustionCount(heap, 0);
     MinHeap_setExhaustionReported(heap, false);
-    MinHeap_setItems(heap, (i32*) Memory_alloc(TYPE_INT_ARRAY, slots * sizeof(i32)));
-    MinHeap_setPriorities(heap, (f32*) Memory_alloc(TYPE_FLOAT_ARRAY, slots * sizeof(f32)));
+    MinHeap_setItems(heap, (i32*) Memory_alloc(TYPE_INT_ARRAY, Vexspoke_arena(), slots * sizeof(i32)));
+    MinHeap_setPriorities(heap, (f32*) Memory_alloc(TYPE_FLOAT_ARRAY, Vexspoke_arena(), slots * sizeof(f32)));
     if (!MinHeap_items(heap) || !MinHeap_priorities(heap)) {
         Memory_free(MinHeap_items(heap));
         Memory_free(MinHeap_priorities(heap));
@@ -152,19 +194,22 @@ MinHeap *MinHeap_1(bytes capacity) {
 }
 
 fn MinHeap_free(MinHeap *heap) {
-    if (!heap) return;
+    if (!heap)
+        return;
     Memory_free(MinHeap_items(heap));
     Memory_free(MinHeap_priorities(heap));
     Memory_free(heap);
 }
 
 bytes MinHeap_size(MinHeap *heap) {
-    if (!heap) return 0;
+    if (!heap)
+        return 0;
     return (bytes)MinHeap_sizeRaw(heap);
 }
 
 bytes MinHeap_capacity(MinHeap *heap) {
-    if (!heap) return 0;
+    if (!heap)
+        return 0;
     return (bytes)MinHeap_capacityRaw(heap);
 }
 
@@ -178,9 +223,9 @@ u64 MinHeap_exhaustionCount(const MinHeap *heap) {
 }
 
 i32 MinHeap_push(MinHeap *heap, i32 item, f32 priority) {
-    if (!heap) return 0;
+    if (!heap)
+        return 0;
     if (MinHeap_size(heap) >= MinHeap_capacity(heap)) {
-        // A full fixed-capacity heap is a refusal, not a silent no-op.
         (discard) Struct_reportExhaustion(MinHeap_exhaustionCountMut(heap), MinHeap_exhaustionReportedMut(heap),
                                        "minheap", sizeof(i32) * 2u, (bytes) MinHeap_capacity(heap));
         return 0;
@@ -194,7 +239,8 @@ i32 MinHeap_push(MinHeap *heap, i32 item, f32 priority) {
 }
 
 i32 MinHeap_popItem(MinHeap *heap) {
-    if (!heap) return 0;
+    if (!heap)
+        return 0;
     if (MinHeap_size(heap) == 0)
         return 0;
     i32 result = MinHeap_items(heap)[1];
@@ -208,7 +254,8 @@ i32 MinHeap_popItem(MinHeap *heap) {
 }
 
 i32 MinHeap_peekItem(MinHeap *heap) {
-    if (!heap) return 0;
+    if (!heap)
+        return 0;
     if (MinHeap_size(heap) == 0)
         return 0;
     return MinHeap_items(heap)[1];

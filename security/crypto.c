@@ -10,7 +10,7 @@
  * (init/update/final plus one-shot and hex forms), constant-time equality
  * immune to timing attacks, FNV-1a + avalanche relational hash mixers, and
  * an XorShift128+ PRNG with a seeded global default. Every function operates
- * on caller-owned state (CryptoSha256, CryptoRng) or stack buffers — no
+ * on caller-owned state (CryptoSha256, CryptoRng) or stack buffers, no
  * allocation, no globals except the default RNG. All digests and hex output
  * are dest-last per the Dest-Last Law.
  * ============================================================================
@@ -65,20 +65,37 @@
 
 
 ;;GETTER
-static inline u8 *CryptoSha256_bufferMut(CryptoSha256 *s) { return (*s).buffer; }
+static inline u8 *CryptoSha256_bufferMut(CryptoSha256 *s)
+{
+    return (*s).buffer;
+}
 ;;GETTER
-static inline u64 CryptoSha256_count(const CryptoSha256 *s) { return (*s).count; }
+static inline u64 CryptoSha256_count(const CryptoSha256 *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn CryptoSha256_setCount(CryptoSha256 *s, u64 v) { (*s).count = v; }
+static inline fn CryptoSha256_setCount(CryptoSha256 *s, u64 v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline u32 *CryptoSha256_stateMut(CryptoSha256 *s) { return (*s).state; }
+static inline u32 *CryptoSha256_stateMut(CryptoSha256 *s)
+{
+    return (*s).state;
+}
 
 ;;GETTER
-static inline u64 *CryptoRng_sMut(CryptoRng *s) { return (*s).s; }
+static inline u64 *CryptoRng_sMut(CryptoRng *s)
+{
+    return (*s).s;
+}
 
-// ============================================================================
-// SHA-256 (NIST FIPS 180-4) Implementation
-// ============================================================================
+/**
+ * ============================================================================
+ * SHA-256 (NIST FIPS 180-4) Implementation
+ * ============================================================================
+ */
 
 static inline u32 Crypto_rotr(u32 x, u32 n) {
     return (x >> n) | (x << (32 - n));
@@ -155,7 +172,8 @@ static fn Crypto_sha256Transform(CryptoSha256 *ctx, const u8 data[64]) {
 }
 
 fn Crypto_sha256Init(CryptoSha256 *ctx) {
-    if (ctx == nullptr) return;
+    if (ctx == nullptr)
+        return;
     CryptoSha256_setCount(ctx, 0);
     CryptoSha256_stateMut(ctx)[0] = 0x6a09e667u;
     CryptoSha256_stateMut(ctx)[1] = 0xbb67ae85u;
@@ -168,13 +186,13 @@ fn Crypto_sha256Init(CryptoSha256 *ctx) {
 }
 
 fn Crypto_sha256Update(CryptoSha256 *ctx, const_any data, bytes len) {
-    if (ctx == nullptr || data == nullptr || len == 0) return;
+    if (ctx == nullptr || data == nullptr || len == 0)
+        return;
 
     const u8 *p = (const u8*) data;
     bytes bufIdx = (bytes) (CryptoSha256_count(ctx) & 0x3F);
     CryptoSha256_setCount(ctx, CryptoSha256_count(ctx) + ((u64) len));
 
-    // Fill buffer if partially full
     if (bufIdx > 0) {
         bytes needed = 64 - bufIdx;
         if (len < needed) {
@@ -187,30 +205,27 @@ fn Crypto_sha256Update(CryptoSha256 *ctx, const_any data, bytes len) {
         len -= needed;
     }
 
-    // Process full 64-byte blocks
     while (len >= 64) {
         Crypto_sha256Transform(ctx, p);
         p += 64;
         len -= 64;
     }
 
-    // Store trailing remainder
     if (len > 0) {
         memcpy(CryptoSha256_bufferMut(ctx), p, len);
     }
 }
 
 fn Crypto_sha256Final(CryptoSha256 *ctx, u8 outDigest[CRYPTO_SHA256_DIGEST_SIZE]) {
-    if (ctx == nullptr || outDigest == nullptr) return;
+    if (ctx == nullptr || outDigest == nullptr)
+        return;
 
     u64 bitCount = CryptoSha256_count(ctx) * 8ULL;
     bytes bufIdx = (bytes) (CryptoSha256_count(ctx) & 0x3F);
 
-    // Append 0x80 bit
     CryptoSha256_bufferMut(ctx)[bufIdx++] = 0x80;
 
     if (bufIdx > 56) {
-        // Not enough room for 8-byte length in this block
         memset(CryptoSha256_bufferMut(ctx) + bufIdx, 0, 64 - bufIdx);
         Crypto_sha256Transform(ctx, CryptoSha256_bufferMut(ctx));
         memset(CryptoSha256_bufferMut(ctx), 0, 56);
@@ -218,13 +233,11 @@ fn Crypto_sha256Final(CryptoSha256 *ctx, u8 outDigest[CRYPTO_SHA256_DIGEST_SIZE]
         memset(CryptoSha256_bufferMut(ctx) + bufIdx, 0, 56 - bufIdx);
     }
 
-    // Append 64-bit big-endian bit length
     for (i32 i = 7; i >= 0; i--) {
         CryptoSha256_bufferMut(ctx)[56 + (7 - i)] = (u8) ((bitCount >> (i * 8)) & 0xFF);
     }
     Crypto_sha256Transform(ctx, CryptoSha256_bufferMut(ctx));
 
-    // Output big-endian digest
     for (i32 i = 0; i < 8; i++) {
         outDigest[i * 4]     = (u8) ((CryptoSha256_stateMut(ctx)[i] >> 24) & 0xFF);
         outDigest[i * 4 + 1] = (u8) ((CryptoSha256_stateMut(ctx)[i] >> 16) & 0xFF);
@@ -240,18 +253,21 @@ fn Crypto_sha256(const_any data, bytes len, u8 outDigest[CRYPTO_SHA256_DIGEST_SI
     Crypto_sha256Final(&ctx, outDigest);
 }
 
-fn Crypto_sha256Hex(const_any data, bytes len, char outHex[CRYPTO_SHA256_HEX_SIZE]) {
+fn Crypto_sha256Hex(const_any data, bytes len, utf8 outHex[CRYPTO_SHA256_HEX_SIZE]) {
     u8 digest[CRYPTO_SHA256_DIGEST_SIZE];
     Crypto_sha256(data, len, digest);
     Crypto_toHex(digest, CRYPTO_SHA256_DIGEST_SIZE, outHex);
 }
 
-// ============================================================================
-// Constant-Time Equality Verification
-// ============================================================================
+/**
+ * ============================================================================
+ * Constant-Time Equality Verification
+ * ============================================================================
+ */
 
 bool Crypto_constantTimeEquals(const_any a, const_any b, bytes len) {
-    if (a == nullptr || b == nullptr) return false;
+    if (a == nullptr || b == nullptr)
+        return false;
     const volatile u8 *pa = (const volatile u8*) a;
     const volatile u8 *pb = (const volatile u8*) b;
     u8 diff = 0;
@@ -261,20 +277,21 @@ bool Crypto_constantTimeEquals(const_any a, const_any b, bytes len) {
     return (diff == 0);
 }
 
-// ============================================================================
-// Fast Relational Hash Mixers (64-bit & 32-bit)
-// ============================================================================
+/**
+ * ============================================================================
+ * Fast Relational Hash Mixers (64-bit & 32-bit)
+ * ============================================================================
+ */
 
 u64 Crypto_hash64(const_any data, bytes len) {
-    if (data == nullptr || len == 0) return 0;
+    if (data == nullptr || len == 0)
+        return 0;
     const u8 *p = (const u8*) data;
-    // FNV-1a 64-bit basis
     u64 h = 0xcbf29ce484222325ULL;
     for (bytes i = 0; i < len; i++) {
         h ^= (u64) p[i];
         h *= 0x100000001b3ULL;
     }
-    // Murmur/Splitmix final avalanche mixer
     h ^= h >> 33;
     h *= 0xff51afd7ed558ccdULL;
     h ^= h >> 33;
@@ -288,9 +305,11 @@ u32 Crypto_hash32(const_any data, bytes len) {
     return (u32) (h ^ (h >> 32));
 }
 
-// ============================================================================
-// XorShift128+ PRNG Engine
-// ============================================================================
+/**
+ * ============================================================================
+ * XorShift128+ PRNG Engine
+ * ============================================================================
+ */
 
 static u64 splitmix64(u64 *seed) {
     u64 z = (*seed += 0x9e3779b97f4a7c15ULL);
@@ -300,15 +319,18 @@ static u64 splitmix64(u64 *seed) {
 }
 
 fn Crypto_rngInit(CryptoRng *rng, u64 seed) {
-    if (rng == nullptr) return;
-    if (seed == 0) seed = 0x853c49e6748fea9bULL;
+    if (rng == nullptr)
+        return;
+    if (seed == 0)
+        seed = 0x853c49e6748fea9bULL;
     u64 sm = seed;
     CryptoRng_sMut(rng)[0] = splitmix64(&sm);
     CryptoRng_sMut(rng)[1] = splitmix64(&sm);
 }
 
 u64 Crypto_rngNextU64(CryptoRng *rng) {
-    if (rng == nullptr) return 0;
+    if (rng == nullptr)
+        return 0;
     u64 s1 = CryptoRng_sMut(rng)[0];
     const u64 s0 = CryptoRng_sMut(rng)[1];
     CryptoRng_sMut(rng)[0] = s0;
@@ -318,7 +340,8 @@ u64 Crypto_rngNextU64(CryptoRng *rng) {
 }
 
 fn Crypto_rngBytes(CryptoRng *rng, any dest, bytes len) {
-    if (rng == nullptr || dest == nullptr || len == 0) return;
+    if (rng == nullptr || dest == nullptr || len == 0)
+        return;
     u8 *p = (u8*) dest;
     while (len >= 8) {
         u64 val = Crypto_rngNextU64(rng);
@@ -346,14 +369,17 @@ fn Crypto_prngBytes(any dest, bytes len) {
     Crypto_rngBytes(&g_defaultRng, dest, len);
 }
 
-// ============================================================================
-// Hex Helpers
-// ============================================================================
+/**
+ * ============================================================================
+ * Hex Helpers
+ * ============================================================================
+ */
 
-static const char HEX_CHARS[] = "0123456789abcdef";
+static const utf8 HEX_CHARS[] = "0123456789abcdef";
 
-fn Crypto_toHex(const u8 *Bytes, bytes len, char *outHex) {
-    if (outHex == nullptr) return;
+fn Crypto_toHex(const u8 *Bytes, bytes len, utf8 *outHex) {
+    if (outHex == nullptr)
+        return;
     if (Bytes == nullptr || len == 0) {
         outHex[0] = '\0';
         return;
@@ -365,24 +391,29 @@ fn Crypto_toHex(const u8 *Bytes, bytes len, char *outHex) {
     outHex[len * 2] = '\0';
 }
 
-static i32 hexVal(char c) {
-    if (c >= '0' && c <= '9') return c - '0';
-    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+static i32 hexVal(utf8 c) {
+    if (c >= '0' && c <= '9')
+        return c - '0';
+    if (c >= 'a' && c <= 'f')
+        return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F')
+        return c - 'A' + 10;
     return -1;
 }
 
-bytes Crypto_fromHex(const char *hex, u8 *outBytes, bytes maxBytes) {
-    if (hex == nullptr || outBytes == nullptr || maxBytes == 0) return 0;
+bytes Crypto_fromHex(const utf8 *hex, u8 *outBytes, bytes maxBytes) {
+    if (hex == nullptr || outBytes == nullptr || maxBytes == 0)
+        return 0;
     bytes hexLen = strlen(hex);
     bytes byteCount = hexLen / 2;
-    if (byteCount > maxBytes) byteCount = maxBytes;
+    if (byteCount > maxBytes)
+        byteCount = maxBytes;
 
     for (bytes i = 0; i < byteCount; i++) {
         i32 hi = hexVal(hex[i * 2]);
         i32 lo = hexVal(hex[i * 2 + 1]);
         if (hi < 0 || lo < 0) {
-            return i; // Stop at invalid hex char
+            return i;
         }
         outBytes[i] = (u8) ((hi << 4) | lo);
     }

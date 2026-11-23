@@ -4,10 +4,12 @@
 #include "vex.h"
 #include "struct/exhaustion.h"
 
-// struct/octree.h — 3D Spatial Partitioning Octree.
-//
-// Recursively partitions 3D space into 8 sub-octants for O(log N) point insertion,
-// bounding-box (AABB) intersection range queries, and spherical range queries.
+/**
+ * struct/octree.h, 3D Spatial Partitioning Octree.
+ *
+ * Recursively partitions 3D space into 8 sub-octants for O(log N) point insertion,
+ * bounding-box (AABB) intersection range queries, and spherical range queries.
+ */
 
 #define OCTREE_DEFAULT_MAX_DEPTH 8
 #define OCTREE_DEFAULT_NODE_CAPACITY 8
@@ -24,7 +26,8 @@ static inline OctreePoint OctreePoint_3(f32 x, f32 y, f32 z) {
 #define OctreePoint(...) CONSTRUCTOR_DISPATCH(OctreePoint, __VA_ARGS__)
 ;;SETTER
 static inline fn OctreePoint_set(OctreePoint *point, f32 x, f32 y, f32 z) {
-    if (point) *point = OctreePoint_3(x, y, z);
+    if (point)
+        *point = OctreePoint_3(x, y, z);
 }
 
 typedef struct OctreeAABB {
@@ -70,8 +73,10 @@ typedef struct Octree {
     u32    maxDepth;
     u32    maxItemsPerNode;
     bytes      totalItems;
-    // Exhaustion observability (the Exhaustion Loudness Law): a refused leaf
-    // growth is counted, and the epoch's first refusal reports.
+    /**
+     * Exhaustion observability (the Exhaustion Loudness Law): a refused leaf
+     * growth is counted, and the epoch's first refusal reports.
+     */
     u64    exhaustionCount;
     bool        exhaustionReported;
 } Octree;
@@ -86,11 +91,11 @@ bytes Octree_querySphere(const Octree *self, OctreePoint center, f32 radius, u64
 
 bytes Octree_count(const Octree *self);
 fn Octree_clear(Octree *self);
-// Refused-insertion count since creation (the Exhaustion Loudness Law).
+/** Refused-insertion count since creation (the Exhaustion Loudness Law). */
 ;;TEST
 u64 Octree_exhaustionCount(const Octree *self);
 
-// AABB helper functions
+/** AABB helper functions */
 bool OctreeAABB_containsPoint(OctreeAABB box, OctreePoint p);
 bool OctreeAABB_intersects(OctreeAABB a, OctreeAABB b);
 bool OctreeAABB_intersectsSphere(OctreeAABB box, OctreePoint center, f32 radius);

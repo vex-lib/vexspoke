@@ -5,6 +5,7 @@
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -12,7 +13,7 @@
  * DEFINITION: Display_monitor
  * ============================================================================
  * Single display monitor representation: id, name, current/native pixel
- * resolutions, logical point size, refresh rate, HDR flag, and DPI scale —
+ * resolutions, logical point size, refresh rate, HDR flag, and DPI scale,
  * the fields the system probe fills and the window/compositor layers read.
  * The struct is arena-allocated zeroed with dpi defaulting to 1.0, and every
  * field has a symmetric getter/setter pair per the Symmetric Getter/Setter
@@ -31,7 +32,7 @@
  * ----------------------------------------------------------------------------
  *   DisplayMonitor {
  *     u32 id;               // monitor identifier
- *     char name[128];            // display name string
+ *     utf8 name[128];            // display name string
  *     i32 currentWidth;      // active physical pixel width
  *     i32 currentHeight;     // active physical pixel height
  *     i32 pointWidth;        // logical point width (UI space)
@@ -82,66 +83,132 @@
 
 struct DisplayMonitor {
     u32 id;
-    char name[128];
-    i32 currentWidth;   // active physical pixels
+    utf8 name[128];
+    i32 currentWidth; /** active physical pixels */
     i32 currentHeight;
-    i32 pointWidth;     // logical points
+    i32 pointWidth; /** logical points */
     i32 pointHeight;
-    i32 nativeWidth;    // hardware panel native pixels
+    i32 nativeWidth; /** hardware panel native pixels */
     i32 nativeHeight;
-    i32 refreshRate;    // Hz
+    i32 refreshRate; /** Hz */
     bool hdrSupported;
-    f32 dpi;              // scale factor / density
+    f32 dpi; /** scale factor / density */
 };
 
 ;;GETTER
-static inline i32 DisplayMonitor_currentHeight(const DisplayMonitor *s) { return (*s).currentHeight; }
+static inline i32 DisplayMonitor_currentHeight(const DisplayMonitor *s)
+{
+    return (*s).currentHeight;
+}
 ;;GETTER
-static inline i32 *DisplayMonitor_currentHeightMut(DisplayMonitor *s) { return &(*s).currentHeight; }
+static inline i32 *DisplayMonitor_currentHeightMut(DisplayMonitor *s)
+{
+    return &(*s).currentHeight;
+}
 ;;GETTER
-static inline i32 DisplayMonitor_currentWidth(const DisplayMonitor *s) { return (*s).currentWidth; }
+static inline i32 DisplayMonitor_currentWidth(const DisplayMonitor *s)
+{
+    return (*s).currentWidth;
+}
 ;;GETTER
-static inline i32 *DisplayMonitor_currentWidthMut(DisplayMonitor *s) { return &(*s).currentWidth; }
+static inline i32 *DisplayMonitor_currentWidthMut(DisplayMonitor *s)
+{
+    return &(*s).currentWidth;
+}
 ;;GETTER
-static inline f32 DisplayMonitor_dpi(const DisplayMonitor *s) { return (*s).dpi; }
+static inline f32 DisplayMonitor_dpi(const DisplayMonitor *s)
+{
+    return (*s).dpi;
+}
 ;;GETTER
-static inline f32 *DisplayMonitor_dpiMut(DisplayMonitor *s) { return &(*s).dpi; }
+static inline f32 *DisplayMonitor_dpiMut(DisplayMonitor *s)
+{
+    return &(*s).dpi;
+}
 ;;GETTER
-static inline bool DisplayMonitor_hdrSupported(const DisplayMonitor *s) { return (*s).hdrSupported; }
+static inline bool DisplayMonitor_hdrSupported(const DisplayMonitor *s)
+{
+    return (*s).hdrSupported;
+}
 ;;GETTER
-static inline bool *DisplayMonitor_hdrSupportedMut(DisplayMonitor *s) { return &(*s).hdrSupported; }
+static inline bool *DisplayMonitor_hdrSupportedMut(DisplayMonitor *s)
+{
+    return &(*s).hdrSupported;
+}
 ;;GETTER
-static inline u32 DisplayMonitor_id(const DisplayMonitor *s) { return (*s).id; }
+static inline u32 DisplayMonitor_id(const DisplayMonitor *s)
+{
+    return (*s).id;
+}
 ;;GETTER
-static inline u32 *DisplayMonitor_idMut(DisplayMonitor *s) { return &(*s).id; }
+static inline u32 *DisplayMonitor_idMut(DisplayMonitor *s)
+{
+    return &(*s).id;
+}
 ;;GETTER
-static inline char *DisplayMonitor_nameMut(DisplayMonitor *s) { return (*s).name; }
+static inline utf8 *DisplayMonitor_nameMut(DisplayMonitor *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline const char *DisplayMonitor_name(const DisplayMonitor *s) { return (*s).name; }
+static inline const utf8 *DisplayMonitor_name(const DisplayMonitor *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline i32 DisplayMonitor_nativeHeight(const DisplayMonitor *s) { return (*s).nativeHeight; }
+static inline i32 DisplayMonitor_nativeHeight(const DisplayMonitor *s)
+{
+    return (*s).nativeHeight;
+}
 ;;GETTER
-static inline i32 *DisplayMonitor_nativeHeightMut(DisplayMonitor *s) { return &(*s).nativeHeight; }
+static inline i32 *DisplayMonitor_nativeHeightMut(DisplayMonitor *s)
+{
+    return &(*s).nativeHeight;
+}
 ;;GETTER
-static inline i32 DisplayMonitor_nativeWidth(const DisplayMonitor *s) { return (*s).nativeWidth; }
+static inline i32 DisplayMonitor_nativeWidth(const DisplayMonitor *s)
+{
+    return (*s).nativeWidth;
+}
 ;;GETTER
-static inline i32 *DisplayMonitor_nativeWidthMut(DisplayMonitor *s) { return &(*s).nativeWidth; }
+static inline i32 *DisplayMonitor_nativeWidthMut(DisplayMonitor *s)
+{
+    return &(*s).nativeWidth;
+}
 ;;GETTER
-static inline i32 DisplayMonitor_pointHeight(const DisplayMonitor *s) { return (*s).pointHeight; }
+static inline i32 DisplayMonitor_pointHeight(const DisplayMonitor *s)
+{
+    return (*s).pointHeight;
+}
 ;;GETTER
-static inline i32 *DisplayMonitor_pointHeightMut(DisplayMonitor *s) { return &(*s).pointHeight; }
+static inline i32 *DisplayMonitor_pointHeightMut(DisplayMonitor *s)
+{
+    return &(*s).pointHeight;
+}
 ;;GETTER
-static inline i32 DisplayMonitor_pointWidth(const DisplayMonitor *s) { return (*s).pointWidth; }
+static inline i32 DisplayMonitor_pointWidth(const DisplayMonitor *s)
+{
+    return (*s).pointWidth;
+}
 ;;GETTER
-static inline i32 *DisplayMonitor_pointWidthMut(DisplayMonitor *s) { return &(*s).pointWidth; }
+static inline i32 *DisplayMonitor_pointWidthMut(DisplayMonitor *s)
+{
+    return &(*s).pointWidth;
+}
 ;;GETTER
-static inline i32 DisplayMonitor_refreshRate(const DisplayMonitor *s) { return (*s).refreshRate; }
+static inline i32 DisplayMonitor_refreshRate(const DisplayMonitor *s)
+{
+    return (*s).refreshRate;
+}
 ;;GETTER
-static inline i32 *DisplayMonitor_refreshRateMut(DisplayMonitor *s) { return &(*s).refreshRate; }
+static inline i32 *DisplayMonitor_refreshRateMut(DisplayMonitor *s)
+{
+    return &(*s).refreshRate;
+}
 
 
 DisplayMonitor *DisplayMonitor_0() {
-    DisplayMonitor *m = (DisplayMonitor*) Memory_alloc(TYPE_DISPLAY_MONITOR_SINGLETON, sizeof(DisplayMonitor));
+    DisplayMonitor *m = (DisplayMonitor*) Memory_alloc(TYPE_DISPLAY_MONITOR_SINGLETON, Vexspoke_arena(), sizeof(DisplayMonitor));
     if (!m)
         return nullptr;
     memset(m, 0, sizeof(DisplayMonitor));
@@ -160,15 +227,17 @@ u32 DisplayMonitor_getId(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setId(DisplayMonitor *m, u32 id) {
-    if (m) (*DisplayMonitor_idMut(m)) = id;
+    if (m)
+        (*DisplayMonitor_idMut(m)) = id;
 }
 
-const char *DisplayMonitor_getName(const DisplayMonitor *m) {
+const utf8 *DisplayMonitor_getName(const DisplayMonitor *m) {
     return m ? DisplayMonitor_name(m) : "";
 }
 
-fn DisplayMonitor_setName(DisplayMonitor *m, const char *name) {
-    if (!m) return;
+fn DisplayMonitor_setName(DisplayMonitor *m, const utf8 *name) {
+    if (!m)
+        return;
     if (name) {
         strncpy(DisplayMonitor_nameMut(m), name, sizeof ((DisplayMonitor){0}).name - 1);
         DisplayMonitor_nameMut(m)[sizeof ((DisplayMonitor){0}).name - 1] = '\0';
@@ -182,7 +251,8 @@ i32 DisplayMonitor_getCurrentWidth(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setCurrentWidth(DisplayMonitor *m, i32 val) {
-    if (m) (*DisplayMonitor_currentWidthMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_currentWidthMut(m)) = val;
 }
 
 i32 DisplayMonitor_getCurrentHeight(const DisplayMonitor *m) {
@@ -190,7 +260,8 @@ i32 DisplayMonitor_getCurrentHeight(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setCurrentHeight(DisplayMonitor *m, i32 val) {
-    if (m) (*DisplayMonitor_currentHeightMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_currentHeightMut(m)) = val;
 }
 
 i32 DisplayMonitor_getPointWidth(const DisplayMonitor *m) {
@@ -198,7 +269,8 @@ i32 DisplayMonitor_getPointWidth(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setPointWidth(DisplayMonitor *m, i32 val) {
-    if (m) (*DisplayMonitor_pointWidthMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_pointWidthMut(m)) = val;
 }
 
 i32 DisplayMonitor_getPointHeight(const DisplayMonitor *m) {
@@ -206,7 +278,8 @@ i32 DisplayMonitor_getPointHeight(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setPointHeight(DisplayMonitor *m, i32 val) {
-    if (m) (*DisplayMonitor_pointHeightMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_pointHeightMut(m)) = val;
 }
 
 i32 DisplayMonitor_getNativeWidth(const DisplayMonitor *m) {
@@ -214,7 +287,8 @@ i32 DisplayMonitor_getNativeWidth(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setNativeWidth(DisplayMonitor *m, i32 val) {
-    if (m) (*DisplayMonitor_nativeWidthMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_nativeWidthMut(m)) = val;
 }
 
 i32 DisplayMonitor_getNativeHeight(const DisplayMonitor *m) {
@@ -222,7 +296,8 @@ i32 DisplayMonitor_getNativeHeight(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setNativeHeight(DisplayMonitor *m, i32 val) {
-    if (m) (*DisplayMonitor_nativeHeightMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_nativeHeightMut(m)) = val;
 }
 
 i32 DisplayMonitor_getRefreshRate(const DisplayMonitor *m) {
@@ -230,7 +305,8 @@ i32 DisplayMonitor_getRefreshRate(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setRefreshRate(DisplayMonitor *m, i32 val) {
-    if (m) (*DisplayMonitor_refreshRateMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_refreshRateMut(m)) = val;
 }
 
 bool DisplayMonitor_getHdrSupported(const DisplayMonitor *m) {
@@ -238,7 +314,8 @@ bool DisplayMonitor_getHdrSupported(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setHdrSupported(DisplayMonitor *m, bool val) {
-    if (m) (*DisplayMonitor_hdrSupportedMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_hdrSupportedMut(m)) = val;
 }
 
 f32 DisplayMonitor_getDpi(const DisplayMonitor *m) {
@@ -246,5 +323,6 @@ f32 DisplayMonitor_getDpi(const DisplayMonitor *m) {
 }
 
 fn DisplayMonitor_setDpi(DisplayMonitor *m, f32 val) {
-    if (m) (*DisplayMonitor_dpiMut(m)) = val;
+    if (m)
+        (*DisplayMonitor_dpiMut(m)) = val;
 }

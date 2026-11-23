@@ -4,14 +4,17 @@
 
 #include "security/hkdf.h"
 #include "security/hmac.h"
+#include "nio/vexspoke_memory.h"
 
+;;FINAL
+;;DECONSTRUCT
 ;;DEFINITION
 /** HKDF is two steps with one purpose: separation. Extract compresses whatever
  * entropy is available (a shared secret, a Diffie-Hellman result, a password
  * hash) into one fixed 32-byte pseudorandom key. Expand then stretches that key
  * into as many subkeys as a system needs, and each expansion is bound to a
  * caller-supplied `info` label, so the key used to encrypt is never the key used
- * to index or to sign. It adds no entropy — the input entropy is the ceiling —
+ * to index or to sign. It adds no entropy, the input entropy is the ceiling,
  * but it removes the cross-protocol reuse that turns one leak into three.
  *
  * The `info` concatenation is why expand allocates a small cold buffer:
@@ -59,7 +62,7 @@ fn Hkdf_expand(const u8 prk[HKDF_HASH_SIZE], const u8 *info, bytes infoLen,
     bytes offset = 0u;
     u8 counter = 1u;
     bytes bufferBytes = HKDF_HASH_SIZE + infoLen + 1u;
-    u8 *buffer = (u8*) Memory_alloc(TYPE_HKDF, bufferBytes);
+    u8 *buffer = (u8*) Memory_alloc(TYPE_HKDF, Vexspoke_arena(), bufferBytes);
     if (buffer == nullptr) {
         THROW("Hkdf_expand: work buffer of %zu bytes was refused", bufferBytes);
         return;

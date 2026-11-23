@@ -8,6 +8,8 @@
 #include "oop/vexspoke_type.h"
 #include "struct/array.h"
 #include "struct/map.h"
+#include "nio/vexspoke_memory.h"
+#include "thread/thread_internal.h"
 
 ;;DEFINITION
 /**
@@ -37,7 +39,7 @@
  *   Thread {
  *     _Atomic i32 state;         // 0 = STOPPED, 1 = RUNNING
  *     u64 typeId;           // block-header type (TYPE_THREAD_*)
- *     pthread_t platform;        // native platform thread handle
+ *     thread platform;        // native platform thread handle
  *     bool platformStarted;      // platform thread spawned flag
  *     RingBuffer queue;          // any task slot ring
  *     Thread_Job job;            // per-pass task body callback
@@ -69,54 +71,87 @@
  */
 
 
-// thread/thread.c — the worker engine (Legacy: thread/*Thread.java).
+/** thread/thread.c, the worker engine (Legacy: thread/ *Thread.java). */
 
-typedef struct Thread {
-    _Atomic i32 state;        // 0 = STOPPED, 1 = RUNNING
-    u64 typeId;          // block header type (TYPE_THREAD_*)
-    pthread_t platform;
-    bool platformStarted;
-    RingBuffer queue;         // any task slots
-    Thread_Job job;
-    bool tickWhenIdle;
-    bool core;
-} Thread;
+
 
 ;;GETTER
-static inline bool Thread_core(const Thread *s) { return (*s).core; }
+static inline bool Thread_core(const Thread *s)
+{
+    return (*s).core;
+}
 ;;SETTER
-static inline fn Thread_setCore(Thread *s, bool v) { (*s).core = v; }
+static inline fn Thread_setCore(Thread *s, bool v)
+{
+    (*s).core = v;
+}
 ;;GETTER
-static inline Thread_Job Thread_job(const Thread *s) { return (*s).job; }
+static inline Thread_Job Thread_job(const Thread *s)
+{
+    return (*s).job;
+}
 ;;SETTER
-static inline fn Thread_setJob(Thread *s, Thread_Job v) { (*s).job = v; }
+static inline fn Thread_setJob(Thread *s, Thread_Job v)
+{
+    (*s).job = v;
+}
 ;;GETTER
-static inline pthread_t Thread_platform(const Thread *s) { return (*s).platform; }
+static inline thread Thread_platform(const Thread *s)
+{
+    return (*s).platform;
+}
 ;;GETTER
-static inline pthread_t *Thread_platformMut(Thread *s) { return &(*s).platform; }
+static inline thread *Thread_platformMut(Thread *s)
+{
+    return &(*s).platform;
+}
 ;;GETTER
-static inline bool Thread_platformStarted(const Thread *s) { return (*s).platformStarted; }
+static inline bool Thread_platformStarted(const Thread *s)
+{
+    return (*s).platformStarted;
+}
 ;;SETTER
-static inline fn Thread_setPlatformStarted(Thread *s, bool v) { (*s).platformStarted = v; }
+static inline fn Thread_setPlatformStarted(Thread *s, bool v)
+{
+    (*s).platformStarted = v;
+}
 ;;GETTER
-static inline RingBuffer *Thread_queueMut(Thread *s) { return &(*s).queue; }
+static inline RingBuffer *Thread_queueMut(Thread *s)
+{
+    return &(*s).queue;
+}
 ;;SETTER
-static inline fn Thread_setQueue(Thread *s, RingBuffer v) { (*s).queue = v; }
+static inline fn Thread_setQueue(Thread *s, RingBuffer v)
+{
+    (*s).queue = v;
+}
 ;;GETTER
 static inline _Atomic i32 *Thread_stateMut(Thread *s) { return &(*s).state; }
 ;;GETTER
-static inline bool Thread_tickWhenIdle(const Thread *s) { return (*s).tickWhenIdle; }
+static inline bool Thread_tickWhenIdle(const Thread *s)
+{
+    return (*s).tickWhenIdle;
+}
 ;;SETTER
-static inline fn Thread_setTickWhenIdle(Thread *s, bool v) { (*s).tickWhenIdle = v; }
+static inline fn Thread_setTickWhenIdle(Thread *s, bool v)
+{
+    (*s).tickWhenIdle = v;
+}
 ;;GETTER
-static inline u64 Thread_typeId(const Thread *s) { return (*s).typeId; }
+static inline u64 Thread_typeId(const Thread *s)
+{
+    return (*s).typeId;
+}
 ;;SETTER
-static inline fn Thread_setTypeId(Thread *s, u64 v) { (*s).typeId = v; }
+static inline fn Thread_setTypeId(Thread *s, u64 v)
+{
+    (*s).typeId = v;
+}
 
 
 #define THREAD_TASK_SIZE sizeof(any)
 
-// Central registry: handle address => 1. Legacy used Map.put(workerPtr, 1L).
+/** Central registry: handle address => 1. Legacy used Map.put(workerPtr, 1L). */
 static Map *s_workers = nullptr;
 
 static any platform_main(any arg);
@@ -136,7 +171,7 @@ Thread *Thread_5(u64 typeId, Thread_Job job, bytes queueCapacity,
                  bool tickWhenIdle, bool core) {
     if (!job || queueCapacity == 0)
         return nullptr;
-    Thread *t = Memory_alloc(typeId, sizeof(Thread));
+    Thread *t = Memory_alloc(typeId, Vexspoke_arena(), sizeof(Thread));
     if (!t)
         return nullptr;
     atomic_init(Thread_stateMut(t), 0);
@@ -159,9 +194,8 @@ bool Thread_run(Thread *self) {
         return false;
     i32 expected = 0;
     if (!atomic_compare_exchange_strong(Thread_stateMut(self), &expected, 1))
-        return true; // already running
+        return true;
     if (Thread_platformStarted(self)) {
-        // Re-running a joined handle: the old pthread_t is spent; start fresh.
         Thread_setPlatformStarted(self, false);
     }
     if (pthread_create(Thread_platformMut(self), nullptr, platform_main, self) != 0) {
@@ -194,7 +228,7 @@ fn Thread_stop(Thread *self) {
     joinPlatform(self);
 }
 
-// force=true is the system-shutdown path: cores die too (legacy freeAllSystem).
+/** force=true is the system-shutdown path: cores die too (legacy freeAllSystem). */
 static fn freeInternal(Thread *self, bool force) {
     if (!self)
         return;
@@ -232,7 +266,7 @@ static any platform_main(any arg) {
         } else if (Thread_tickWhenIdle(self)) {
             (*Thread_job(self))(self, nullptr);
         } else {
-            struct timespec idle = { 0, 1000 * 1000 }; // legacy Thread.sleep(1)
+            struct timespec idle = { 0, 1000 * 1000 };
             nanosleep(&idle, nullptr);
         }
     }
@@ -288,7 +322,7 @@ bytes Thread_count() {
     return s_workers ? Map_size(s_workers) : 0;
 }
 
-const char *ThreadRole_name(ThreadRole role) {
+const utf8 *ThreadRole_name(ThreadRole role) {
     switch (role) {
         case THREAD_ROLE_MAIN:       return "_main";
         case THREAD_ROLE_ENGINE:     return "engine";

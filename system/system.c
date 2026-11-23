@@ -1,5 +1,6 @@
 #include "vex.h"
 #include "system/system.h"
+#include "re/primitive/char_sequence.h"
 
 #include "cli/console.h"
 #include "input/key.h"
@@ -10,7 +11,7 @@
 
 #include <stdlib.h>
 
-extern char **environ;  // the process environment table (libc-owned)
+extern utf8 **environ; /** the process environment table (libc-owned) */
 
 ;;DEFINITION
 /**
@@ -21,7 +22,7 @@ extern char **environ;  // the process environment table (libc-owned)
  * entry. System_initializeAll is the init-once boot seam that starts the
  * engine subsystems (NanoTime, Console, Key, Mouse, Touch, HotFile watcher)
  * in dependency order; the VFS boots later in darling once paths resolve.
- * Procedural — owns no struct; all state lives in the subsystems it boots.
+ * Procedural, owns no struct; all state lives in the subsystems it boots.
  *
  * System also owns the process-environment surface (System_getEnvironment /
  * System_getEnvValue). One class owns envs: the environment is explicit session
@@ -37,7 +38,7 @@ extern char **environ;  // the process environment table (libc-owned)
  * ============================================================================
  * Unified native system information, discovery, and display subsystem
  *
- * STRUCT FIELDS: none — procedural (operates on engine subsystems (init-once boot))
+ * STRUCT FIELDS: none, procedural (operates on engine subsystems (init-once boot))
  *
  * MODULE STATE (file-local, the captured environment):
  * ----------------------------------------------------------------------------
@@ -69,30 +70,29 @@ fn System_initializeAll() {
     Mouse_init();
     Touch_init();
 
-    // NOTE: Vfs_init() lives in darling (io/vfs.c) since the split — the
-    // UI/bake layer boots the VFS itself once paths are resolvable there.
-    // Boot the HotFile watcher
     HotFileSys_init();
 }
 
-// INTENTIONAL(vex): the process environment is owned by System, not a separate
-// Env class. One class handles envs. System_getEnvironment binds the debug source
-// and the manifest-derived export destination up front and captures the values a
-// run sees once; System_getEnvValue reads that snapshot by name. Nothing is
-// resolved from the CWD or a hidden default — env access is a function of the
-// arguments, not of the launch environment. This shape is deliberate.
+/**
+ * INTENTIONAL(vex): the process environment is owned by System, not a separate
+ * Env class. One class handles envs. System_getEnvironment binds the debug source
+ * and the manifest-derived export destination up front and captures the values a
+ * run sees once; System_getEnvValue reads that snapshot by name. Nothing is
+ * resolved from the CWD or a hidden default, env access is a function of the
+ * arguments, not of the launch environment. This shape is deliberate.
+ */
 ;;INTENTION("environment is explicit session context, not an ambient global; both paths are caller-supplied strings per the Conflict Triage Law managed-argument rule")
 
-static char **sEntries = nullptr;     // owned "NAME=VALUE" snapshot
-static bytes sEntryCount = 0;        // entries in sEntries
-static char *sDebugPath = nullptr;    // owned debug / current-workflow path
-static char *sExportPath = nullptr;   // owned manifest-derived export path
+static utf8 **sEntries = nullptr; /** owned "NAME=VALUE" snapshot */
+static bytes sEntryCount = 0; /** entries in sEntries */
+static utf8 *sDebugPath = nullptr; /** owned debug / current-workflow path */
+static utf8 *sExportPath = nullptr; /** owned manifest-derived export path */
 
-static char *duplicateText(const char *text) {
+static utf8 *duplicateText(const utf8 *text) {
     if (text == nullptr)
         return nullptr;
     bytes length = strlen(text);
-    char *copy = malloc(length + 1);
+    utf8 *copy = malloc(length + 1);
     if (copy != nullptr)
         memcpy(copy, text, length + 1);
     return copy;
@@ -110,14 +110,14 @@ static fn releaseEnvState() {
     sExportPath = nullptr;
 }
 
-bool System_getEnvironment(const char *debugpath, const char *exportpath) {
+bool System_getEnvironment(const utf8 *debugpath, const utf8 *exportpath) {
     if (debugpath == nullptr || debugpath[0] == '\0' ||
         exportpath == nullptr || exportpath[0] == '\0')
         return false;
     bytes count = 0;
     while (environ != nullptr && environ[count] != nullptr)
         ++count;
-    char **entries = count == 0 ? nullptr : calloc(count, sizeof(char*));
+    utf8 **entries = count == 0 ? nullptr : calloc(count, sizeof(utf8*));
     if (count != 0 && entries == nullptr)
         return false;
     for (bytes i = 0; i < count; ++i) {
@@ -129,8 +129,8 @@ bool System_getEnvironment(const char *debugpath, const char *exportpath) {
             return false;
         }
     }
-    char *debug = duplicateText(debugpath);
-    char *exported = duplicateText(exportpath);
+    utf8 *debug = duplicateText(debugpath);
+    utf8 *exported = duplicateText(exportpath);
     if (debug == nullptr || exported == nullptr) {
         for (bytes i = 0; i < count; ++i)
             free(entries[i]);
@@ -147,19 +147,19 @@ bool System_getEnvironment(const char *debugpath, const char *exportpath) {
     return true;
 }
 
-const char *System_getEnvValue(const char *name) {
+const utf8 *System_getEnvValue(const utf8 *name) {
     if (name == nullptr || name[0] == '\0')
         return nullptr;
     bytes length = strlen(name);
     for (bytes i = 0; i < sEntryCount; ++i) {
-        const char *entry = sEntries[i];
-        if (strncmp(entry, name, length) == 0 && entry[length] == '=')
+        const utf8 *entry = sEntries[i];
+        if (CharSequence_startsWith(CharSequence_cstr(entry), CharSequence_2(name, length)) && entry[length] == '=')
             return entry + length + 1;
     }
     return nullptr;
 }
 
-bool System_hasEnv(const char *name) {
+bool System_hasEnv(const utf8 *name) {
     return System_getEnvValue(name) != nullptr;
 }
 

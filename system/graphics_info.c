@@ -9,7 +9,7 @@
  * DEFINITION: Graphics_info
  * ============================================================================
  * GPU and graphics capabilities query (Legacy: system/GraphicsInfo.java): a
- * procedural class over static state — GPU name/vendor/device, primary
+ * procedural class over static state, GPU name/vendor/device, primary
  * graphics API, unified-memory/compute/mesh/ray-tracing feature flags, max
  * texture size, and VRAM totals. Getters lazily trigger SystemDiscovery_
  * bootstrap once so the first query reflects the real device; setters let
@@ -25,7 +25,7 @@
  * ============================================================================
  * GPU and graphics capabilities query (Legacy: system/GraphicsInfo.java)
  *
- * STRUCT FIELDS: none — procedural (operates on graphics device query state)
+ * STRUCT FIELDS: none, procedural (operates on graphics device query state)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -58,10 +58,10 @@
  */
 
 
-static char     s_gpuName[128] = "Apple M-Series GPU";
-static i32  s_gpuVendorId = 0x106B; // Apple vendor ID
+static utf8     s_gpuName[128] = "Apple M-Series GPU";
+static i32  s_gpuVendorId = 0x106B; /** Apple vendor ID */
 static i32  s_gpuDeviceId = 0;
-static char     s_primaryGraphicsApi[32] = "Metal/Vulkan";
+static utf8     s_primaryGraphicsApi[32] = "Metal/Vulkan";
 static bool     s_unifiedMemoryEnabled = true;
 static bool     s_computeShadersEnabled = true;
 static bool     s_meshShadersEnabled = true;
@@ -74,12 +74,12 @@ static inline fn ensureDiscovered() {
     SystemDiscovery_bootstrap();
 }
 
-const char *GraphicsInfo_getGpuName() {
+const utf8 *GraphicsInfo_getGpuName() {
     ensureDiscovered();
     return s_gpuName;
 }
 
-fn GraphicsInfo_setGpuName(const char *val) {
+fn GraphicsInfo_setGpuName(const utf8 *val) {
     if (val) {
         strncpy(s_gpuName, val, sizeof(s_gpuName) - 1);
         s_gpuName[sizeof(s_gpuName) - 1] = '\0';
@@ -104,12 +104,12 @@ fn GraphicsInfo_setGpuDeviceId(i32 val) {
     s_gpuDeviceId = val;
 }
 
-const char *GraphicsInfo_getPrimaryGraphicsApi() {
+const utf8 *GraphicsInfo_getPrimaryGraphicsApi() {
     ensureDiscovered();
     return s_primaryGraphicsApi;
 }
 
-fn GraphicsInfo_setPrimaryGraphicsApi(const char *val) {
+fn GraphicsInfo_setPrimaryGraphicsApi(const utf8 *val) {
     if (val) {
         strncpy(s_primaryGraphicsApi, val, sizeof(s_primaryGraphicsApi) - 1);
         s_primaryGraphicsApi[sizeof(s_primaryGraphicsApi) - 1] = '\0';
