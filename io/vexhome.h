@@ -11,15 +11,15 @@
  * re/io/file; it owns no storage primitive of its own.
  */
 
-const utf8 *VexHome_root();
-const utf8 *VexHome_projects();
-const utf8 *VexHome_logs();
-const utf8 *VexHome_fonts();
-const utf8 *VexHome_placeholder();
-const utf8 *VexHome_cache(const utf8 *subsystem);
-const utf8 *VexHome_cacheIndex(const utf8 *subsystem);
-bool VexHome_cacheEnsure(const utf8 *subsystem);
+string VexHome_root();
+string VexHome_projects();
+string VexHome_logs();
+string VexHome_fonts();
+string VexHome_placeholder();
+string VexHome_cache(string subsystem);
+string VexHome_cacheIndex(string subsystem);
+bool VexHome_cacheEnsure(string subsystem);
 bool VexHome_ensure();
-const utf8 *VexHome_defaultLogPath();
+string VexHome_defaultLogPath();
 
 #endif
