@@ -4,12 +4,12 @@
 #include "vex.h"
 
 /** SphereArray walk verification counters for sphere_array_test.c. */
-typedef struct WalkStats {
+typedef struct SphereWalkStats {
     bytes count;
     bytes badDistance;
     bytes nullVoxel;
     bytes mismatchedOffset;
     i64 checksum;
-} WalkStats;
+} SphereWalkStats;
 
 #endif
