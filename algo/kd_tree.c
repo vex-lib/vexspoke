@@ -242,24 +242,21 @@ static fn nearestRecursive(const KdNode *node,
 
     nearestRecursive(nearChild, query, bestPoint, bestDistSq);
 
-    if (planeDelta * planeDelta < *bestDistSq) {
+    if (planeDelta * planeDelta < *bestDistSq)
         nearestRecursive(farChild, query, bestPoint, bestDistSq);
-    }
 }
 
 bool KdTree_nearest(const KdTree *tree, const f32 queryCoord[3], KdPoint *outNearest, f32 *outDistSq) {
-    if (tree == nullptr || KdTree_root(tree) == nullptr || outNearest == nullptr) {
+    if (tree == nullptr || KdTree_root(tree) == nullptr || outNearest == nullptr)
         return false;
-    }
     f32 bestD = 1e30f;
     const KdNode *root = KdTree_root(tree);
     KdPoint bestP = KdNode_point(root);
     nearestRecursive(root, queryCoord, &bestP, &bestD);
 
     *outNearest = bestP;
-    if (outDistSq != nullptr) {
+    if (outDistSq != nullptr)
         *outDistSq = bestD;
-    }
     return true;
 }
 
@@ -288,16 +285,14 @@ static bytes radiusRecursive(const KdNode *node,
 
     count = radiusRecursive(nearChild, query, radiusSq, outPayloads, maxCount, count);
 
-    if (count < maxCount && (planeDelta * planeDelta <= radiusSq)) {
+    if (count < maxCount && (planeDelta * planeDelta <= radiusSq))
         count = radiusRecursive(farChild, query, radiusSq, outPayloads, maxCount, count);
-    }
 
     return count;
 }
 
 bytes KdTree_queryRadius(const KdTree *tree, const f32 queryCoord[3], f32 radius, u64 *outPayloads, bytes maxCount) {
-    if (tree == nullptr || KdTree_root(tree) == nullptr || outPayloads == nullptr || maxCount == 0 || radius < 0.0f) {
+    if (tree == nullptr || KdTree_root(tree) == nullptr || outPayloads == nullptr || maxCount == 0 || radius < 0.0f)
         return 0;
-    }
     return radiusRecursive(KdTree_root(tree), queryCoord, radius * radius, outPayloads, maxCount, 0);
 }

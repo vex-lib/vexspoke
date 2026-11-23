@@ -160,9 +160,8 @@ fn Dijkstra_free(DijkstraGraph *graph) {
 }
 
 bool Dijkstra_addEdge(DijkstraGraph *graph, u32 from, u32 to, f32 weight) {
-    if (graph == nullptr || from >= DijkstraGraph_nodeCount(graph) || to >= DijkstraGraph_nodeCount(graph)) {
+    if (graph == nullptr || from >= DijkstraGraph_nodeCount(graph) || to >= DijkstraGraph_nodeCount(graph))
         return false;
-    }
     DijkstraNode *node = &DijkstraGraph_nodes(graph)[from];
     if (DijkstraNode_edgeCount(node) >= DijkstraNode_edgeCapacity(node)) {
         u32 newCap = (DijkstraNode_edgeCapacity(node) == 0) ? 4 : DijkstraNode_edgeCapacity(node) * 2;
@@ -253,12 +252,10 @@ static bool MinQ_pop(MinQ *q, u32 *outNode, f32 *outDist) {
             u32 right = 2 * i + 2;
             u32 smallest = i;
 
-            if (left < MinQ_size(q) && MinQ_items(q)[left].dist < MinQ_items(q)[smallest].dist) {
+            if (left < MinQ_size(q) && MinQ_items(q)[left].dist < MinQ_items(q)[smallest].dist)
                 smallest = left;
-            }
-            if (right < MinQ_size(q) && MinQ_items(q)[right].dist < MinQ_items(q)[smallest].dist) {
+            if (right < MinQ_size(q) && MinQ_items(q)[right].dist < MinQ_items(q)[smallest].dist)
                 smallest = right;
-            }
             if (smallest != i) {
                 QItem swap = MinQ_items(q)[i];
                 MinQ_items(q)[i] = MinQ_items(q)[smallest];
@@ -347,9 +344,8 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
         return 0;
     }
 
-    if (outTotalDistance != nullptr) {
+    if (outTotalDistance != nullptr)
         *outTotalDistance = dist[goalNode];
-    }
 
     u32 tempPath[1024];
     bytes pathLen = 0;
@@ -362,9 +358,8 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
     }
 
     bytes count = (pathLen < maxPathNodes) ? pathLen : maxPathNodes;
-    for (bytes i = 0; i < count; i++) {
+    for (bytes i = 0; i < count; i++)
         outPath[i] = tempPath[pathLen - 1 - i];
-    }
 
     Memory_free(dist);
     Memory_free(prev);

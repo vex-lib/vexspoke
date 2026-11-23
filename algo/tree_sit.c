@@ -1,7 +1,8 @@
 #include "vex.h"
 #include "algo/tree_sit.h"
+#include "nio/vexspoke_memory.h"
+#include "re/type/re_type.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 ;;DEFINITION
@@ -116,7 +117,7 @@ static inline fn TreeSitNode_setSpan(TreeSitNode *s, TreeSitSpan v)
     (*s).span = v;
 }
 ;;SETTER
-static inline fn TreeSitNode_setSymbol_name(TreeSitNode *s, const utf8 * v)
+static inline fn TreeSitNode_setSymbol_name(TreeSitNode *s, string  v)
 {
     (*s).symbol_name = v;
 }
@@ -178,18 +179,17 @@ TreeSitTree TreeSitTree_1(u32 initial_capacity) {
     memset(&tree, 0, sizeof tree);
     u32 cap = (initial_capacity < 16) ? 16 : initial_capacity;
     tree.root = -1;
-    tree.nodes = (TreeSitNode*) malloc(cap * sizeof(TreeSitNode));
+    tree.nodes = (TreeSitNode*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, (bytes) cap * sizeof(TreeSitNode));
     if (tree.nodes != nullptr)
         tree.node_capacity = cap;
     return tree;
 }
 
 fn TreeSitTree_destroy(TreeSitTree *tree) {
-    if (!tree) {
+    if (!tree)
         return;
-    }
     if (TreeSitTree_nodes(tree)) {
-        free(TreeSitTree_nodes(tree));
+        MemoryArena_free(Vexspoke_arena(), TreeSitTree_nodes(tree));
         TreeSitTree_setNodes(tree, nullptr);
     }
     TreeSitTree_setNode_count(tree, 0);
@@ -200,20 +200,22 @@ fn TreeSitTree_destroy(TreeSitTree *tree) {
 i32 TreeSitTree_add_node(
     i32 parent_idx,
     u16 kind,
-    const utf8 *symbol_name,
+    string symbol_name,
     TreeSitSpan span,
     TreeSitTree *tree
 ) {
-    if (!tree) {
+    if (!tree)
         return -1;
-    }
 
     if (TreeSitTree_node_count(tree) >= TreeSitTree_node_capacity(tree)) {
-        u32 new_cap = TreeSitTree_node_capacity(tree) * 2;
-        TreeSitNode *new_nodes = (TreeSitNode*) realloc(TreeSitTree_nodes(tree), new_cap * sizeof(TreeSitNode));
-        if (!new_nodes) {
+        u32 prev_cap = TreeSitTree_node_capacity(tree);
+        u32 new_cap = prev_cap ? prev_cap * 2u : 16u;
+        TreeSitNode *prev_nodes = TreeSitTree_nodes(tree);
+        TreeSitNode *new_nodes = prev_nodes
+            ? (TreeSitNode*) MemoryArena_realloc(Vexspoke_arena(), prev_nodes, (bytes) new_cap * sizeof(TreeSitNode))
+            : (TreeSitNode*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, (bytes) new_cap * sizeof(TreeSitNode));
+        if (!new_nodes)
             return -1;
-        }
         TreeSitTree_setNodes(tree, new_nodes);
         TreeSitTree_setNode_capacity(tree, new_cap);
     }
@@ -233,18 +235,16 @@ i32 TreeSitTree_add_node(
     TreeSitNode_setPayload(node, nullptr);
 
     if (parent_idx < 0) {
-        if (TreeSitTree_root(tree) < 0) {
+        if (TreeSitTree_root(tree) < 0)
             TreeSitTree_setRoot(tree, new_idx);
-        }
     } else if ((u32) parent_idx < TreeSitTree_node_count(tree) - 1) {
         TreeSitNode *parent = &TreeSitTree_nodes(tree)[parent_idx];
         if (TreeSitNode_first_child(parent) < 0) {
             TreeSitNode_setFirst_child(parent, new_idx);
         } else {
             i32 curr = TreeSitNode_first_child(parent);
-            while (TreeSitTree_nodes(tree)[curr].next_sibling >= 0) {
+            while (TreeSitTree_nodes(tree)[curr].next_sibling >= 0)
                 curr = TreeSitTree_nodes(tree)[curr].next_sibling;
-            }
             TreeSitTree_nodes(tree)[curr].next_sibling = new_idx;
             TreeSitNode_setPrev_sibling(node, curr);
         }
@@ -261,28 +261,24 @@ static bool walk_preorder_rec(
     TreeSitVisitorFn visitor,
     any user_data
 ) {
-    if (node_idx < 0 || (u32) node_idx >= TreeSitTree_node_count(tree)) {
+    if (node_idx < 0 || (u32) node_idx >= TreeSitTree_node_count(tree))
         return true;
-    }
 
-    if (!visitor(tree, node_idx, depth, user_data)) {
+    if (!visitor(tree, node_idx, depth, user_data))
         return false;
-    }
 
     i32 child = TreeSitTree_nodes(tree)[node_idx].first_child;
     while (child >= 0) {
-        if (!walk_preorder_rec(tree, child, depth + 1, visitor, user_data)) {
+        if (!walk_preorder_rec(tree, child, depth + 1, visitor, user_data))
             return false;
-        }
         child = TreeSitTree_nodes(tree)[child].next_sibling;
     }
     return true;
 }
 
 bool TreeSitTree_walk_preorder(const TreeSitTree *tree, TreeSitVisitorFn visitor, any user_data) {
-    if (!tree || !visitor || TreeSitTree_root(tree) < 0) {
+    if (!tree || !visitor || TreeSitTree_root(tree) < 0)
         return false;
-    }
     return walk_preorder_rec(tree, TreeSitTree_root(tree), 0, visitor, user_data);
 }
 
@@ -293,15 +289,13 @@ static bool walk_postorder_rec(
     TreeSitVisitorFn visitor,
     any user_data
 ) {
-    if (node_idx < 0 || (u32) node_idx >= TreeSitTree_node_count(tree)) {
+    if (node_idx < 0 || (u32) node_idx >= TreeSitTree_node_count(tree))
         return true;
-    }
 
     i32 child = TreeSitTree_nodes(tree)[node_idx].first_child;
     while (child >= 0) {
-        if (!walk_postorder_rec(tree, child, depth + 1, visitor, user_data)) {
+        if (!walk_postorder_rec(tree, child, depth + 1, visitor, user_data))
             return false;
-        }
         child = TreeSitTree_nodes(tree)[child].next_sibling;
     }
 
@@ -309,16 +303,14 @@ static bool walk_postorder_rec(
 }
 
 bool TreeSitTree_walk_postorder(const TreeSitTree *tree, TreeSitVisitorFn visitor, any user_data) {
-    if (!tree || !visitor || TreeSitTree_root(tree) < 0) {
+    if (!tree || !visitor || TreeSitTree_root(tree) < 0)
         return false;
-    }
     return walk_postorder_rec(tree, TreeSitTree_root(tree), 0, visitor, user_data);
 }
 
 i32 TreeSitTree_find_by_byte(const TreeSitTree *tree, u32 byte_offset) {
-    if (!tree || TreeSitTree_root(tree) < 0) {
+    if (!tree || TreeSitTree_root(tree) < 0)
         return -1;
-    }
 
     i32 curr = TreeSitTree_root(tree);
     i32 best_match = -1;
@@ -338,14 +330,12 @@ i32 TreeSitTree_find_by_byte(const TreeSitTree *tree, u32 byte_offset) {
 }
 
 u32 TreeSitTree_count_kind(const TreeSitTree *tree, u16 kind) {
-    if (!tree) {
+    if (!tree)
         return 0;
-    }
     u32 count = 0;
     for (u32 i = 0; i < TreeSitTree_node_count(tree); i++) {
-        if (TreeSitTree_nodes(tree)[i].kind == kind) {
+        if (TreeSitTree_nodes(tree)[i].kind == kind)
             count++;
-        }
     }
     return count;
 }

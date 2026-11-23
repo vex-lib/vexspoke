@@ -28,7 +28,7 @@ static inline TreeSitSpan TreeSitSpan_6(u32 startByte, u32 endByte,
 typedef struct TreeSitNode {
     u32 id;
     u16 kind;
-    const utf8 *symbol_name;
+    string symbol_name;
     TreeSitSpan span;
     i32 parent;
     i32 first_child;
@@ -54,7 +54,7 @@ fn TreeSitTree_destroy(TreeSitTree *tree);
 i32 TreeSitTree_add_node(
     i32 parent_idx,
     u16 kind,
-    const utf8 *symbol_name,
+    string symbol_name,
     TreeSitSpan span,
     TreeSitTree *tree
 );

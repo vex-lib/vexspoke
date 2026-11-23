@@ -1,8 +1,9 @@
 #include "vex.h"
 #include "algo/bvh.h"
+#include "nio/vexspoke_memory.h"
+#include "re/type/re_type.h"
 
 #include <float.h>
-#include <stdlib.h>
 
 ;;DEFINITION
 /**
@@ -299,9 +300,8 @@ BvhAabb BvhAabb_from_points(const f32 min_pt[3], const f32 max_pt[3]) {
 }
 
 fn BvhAabb_expand_point(const f32 point[3], BvhAabb *box) {
-    if (!point || !box) {
+    if (!point || !box)
         return;
-    }
     BvhAabb_min_pointMut(box)[0] = fminf_local(BvhAabb_min_pointMut(box)[0], point[0]);
     BvhAabb_min_pointMut(box)[1] = fminf_local(BvhAabb_min_pointMut(box)[1], point[1]);
     BvhAabb_min_pointMut(box)[2] = fminf_local(BvhAabb_min_pointMut(box)[2], point[2]);
@@ -311,9 +311,8 @@ fn BvhAabb_expand_point(const f32 point[3], BvhAabb *box) {
 }
 
 fn BvhAabb_merge(const BvhAabb *other, BvhAabb *dest) {
-    if (!other || !dest) {
+    if (!other || !dest)
         return;
-    }
     BvhAabb_min_pointMut(dest)[0] = fminf_local(BvhAabb_min_point(dest)[0], BvhAabb_min_point(other)[0]);
     BvhAabb_min_pointMut(dest)[1] = fminf_local(BvhAabb_min_point(dest)[1], BvhAabb_min_point(other)[1]);
     BvhAabb_min_pointMut(dest)[2] = fminf_local(BvhAabb_min_point(dest)[2], BvhAabb_min_point(other)[2]);
@@ -323,9 +322,8 @@ fn BvhAabb_merge(const BvhAabb *other, BvhAabb *dest) {
 }
 
 bool BvhAabb_intersect_ray(const BvhRay *ray, const BvhAabb *box, f32 *t_near_out) {
-    if (!ray || !box) {
+    if (!ray || !box)
         return false;
-    }
 
     f32 t_min = BvhRay_t_min(ray);
     f32 t_max = BvhRay_t_max(ray);
@@ -341,14 +339,12 @@ bool BvhAabb_intersect_ray(const BvhRay *ray, const BvhAabb *box, f32 *t_near_ou
         }
         t_min = (t0 > t_min) ? t0 : t_min;
         t_max = (t1 < t_max) ? t1 : t_max;
-        if (t_max < t_min) {
+        if (t_max < t_min)
             return false;
-        }
     }
 
-    if (t_near_out) {
+    if (t_near_out)
         *t_near_out = t_min;
-    }
     return true;
 }
 
@@ -371,11 +367,11 @@ BvhTree BvhTree_1(u32 primitive_count) {
         return tree;
 
     u32 max_nodes = (2u * primitive_count) + 1u;
-    tree.nodes = (BvhNode*) malloc((bytes) max_nodes * sizeof(BvhNode));
-    tree.primitive_indices = (u32*) malloc((bytes) primitive_count * sizeof(u32));
+    tree.nodes = (BvhNode*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, (bytes) max_nodes * sizeof(BvhNode));
+    tree.primitive_indices = (u32*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, (bytes) primitive_count * sizeof(u32));
     if (!tree.nodes || !tree.primitive_indices) {
-        free(tree.nodes);
-        free(tree.primitive_indices);
+        MemoryArena_free(Vexspoke_arena(), tree.nodes);
+        MemoryArena_free(Vexspoke_arena(), tree.primitive_indices);
         return BvhTree_0();
     }
     tree.node_capacity = max_nodes;
@@ -386,15 +382,14 @@ BvhTree BvhTree_1(u32 primitive_count) {
 }
 
 fn BvhTree_destroy(BvhTree *tree) {
-    if (!tree) {
+    if (!tree)
         return;
-    }
     if (BvhTree_nodes(tree)) {
-        free(BvhTree_nodes(tree));
+        MemoryArena_free(Vexspoke_arena(), BvhTree_nodes(tree));
         BvhTree_setNodes(tree, nullptr);
     }
     if (BvhTree_primitive_indices(tree)) {
-        free(BvhTree_primitive_indices(tree));
+        MemoryArena_free(Vexspoke_arena(), BvhTree_primitive_indices(tree));
         BvhTree_setPrimitive_indices(tree, nullptr);
     }
     BvhTree_setNode_count(tree, 0);
@@ -409,9 +404,8 @@ static i32 bvh_build_recursive(
     u32 count,
     u32 max_leaf_prims
 ) {
-    if (count == 0) {
+    if (count == 0)
         return -1;
-    }
 
     u32 node_idx = (*BvhTree_node_countMut(tree))++;
     BvhNode *node = &BvhTree_nodes(tree)[node_idx];
@@ -442,12 +436,10 @@ static i32 bvh_build_recursive(
     extent[2] = centroid_bounds.max_point[2] - centroid_bounds.min_point[2];
 
     i32 axis = 0;
-    if (extent[1] > extent[0]) {
+    if (extent[1] > extent[0])
         axis = 1;
-    }
-    if (extent[2] > extent[axis]) {
+    if (extent[2] > extent[axis])
         axis = 2;
-    }
 
     if (extent[axis] <= 1e-6f) {
         BvhNode_setIs_leaf(node, true);
@@ -472,9 +464,8 @@ static i32 bvh_build_recursive(
     }
 
     u32 left_count = (u32) (left - (i32) offset);
-    if (left_count == 0 || left_count == count) {
+    if (left_count == 0 || left_count == count)
         left_count = count / 2;
-    }
 
     i32 left_child = bvh_build_recursive(tree, offset, left_count, max_leaf_prims);
     i32 right_child = bvh_build_recursive(tree, offset + left_count, count - left_count, max_leaf_prims);
@@ -488,18 +479,16 @@ static i32 bvh_build_recursive(
 }
 
 bool BvhTree_build(const BvhPrimitive *prims, u32 count, BvhTree *tree) {
-    if (!tree || (count > 0u && !prims)) {
+    if (!tree || (count > 0u && !prims))
         return false;
-    }
     if (BvhTree_primitive_count(tree) != count
         || (count > 0u && (!BvhTree_nodes(tree) || !BvhTree_primitive_indices(tree)))) {
         return false;
     }
     BvhTree_setNode_count(tree, 0u);
     BvhTree_setPrimitives(tree, nullptr);
-    if (count == 0) {
+    if (count == 0)
         return true;
-    }
 
     BvhTree_setPrimitives(tree, prims);
     for (u32 i = 0; i < count; i++)
@@ -510,9 +499,8 @@ bool BvhTree_build(const BvhPrimitive *prims, u32 count, BvhTree *tree) {
 
 bool BvhTree_intersect_ray(const BvhTree *tree, const BvhRay *ray, BvhRayHit *hit_out) {
     if (!tree || !ray || !hit_out || BvhTree_node_count(tree) == 0) {
-        if (hit_out) {
+        if (hit_out)
             BvhRayHit_setHit(hit_out, false);
-        }
         return false;
     }
 
@@ -536,9 +524,8 @@ bool BvhTree_intersect_ray(const BvhTree *tree, const BvhRay *ray, BvhRayHit *hi
         curr_ray.t_max = BvhRayHit_t(hit_out);
 
         BvhAabb node_bounds = BvhNode_bounds(node);
-        if (!BvhAabb_intersect_ray(&curr_ray, &node_bounds, &t_box)) {
+        if (!BvhAabb_intersect_ray(&curr_ray, &node_bounds, &t_box))
             continue;
-        }
 
         if (BvhNode_is_leaf(node)) {
             for (u32 i = 0; i < BvhNode_primitive_count(node); i++) {
@@ -556,12 +543,10 @@ bool BvhTree_intersect_ray(const BvhTree *tree, const BvhRay *ray, BvhRayHit *hi
                 }
             }
         } else {
-            if (BvhNode_left_child(node) >= 0 && stack_ptr < 64) {
+            if (BvhNode_left_child(node) >= 0 && stack_ptr < 64)
                 stack[stack_ptr++] = BvhNode_left_child(node);
-            }
-            if (BvhNode_right_child(node) >= 0 && stack_ptr < 64) {
+            if (BvhNode_right_child(node) >= 0 && stack_ptr < 64)
                 stack[stack_ptr++] = BvhNode_right_child(node);
-            }
         }
     }
 

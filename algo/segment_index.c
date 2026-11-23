@@ -1,7 +1,7 @@
 /**
  * algo/segment_index.c, positional segment index for dotted-name search.
  *
- * Postings are the phrase-search shape: segment -> (entry, position). A query
+ * Postings are the phrase-search shape: segment  to  (entry, position). A query
  * walks the rarest segment's postings and verifies the rest with a binary
  * search. Cold path only.
  */
@@ -13,7 +13,7 @@
 #include "oop/vexspoke_type.h"
 #include "substrate/variable/variable_slot.h"
 #include "nio/vexspoke_memory.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 ;;DEFINITION
 /**
@@ -48,7 +48,7 @@
  *     bool active;               // runtime-active flag
  *     u32 count;            // indexed entries (== entry row count)
  *     ChunkedList *entries;      // never-moved SegmentEntry rows
- *     VariableHashMap *postings; // segment -> ChunkedList* of SegmentPosting
+ *     VariableHashMap *postings; // segment  to  ChunkedList* of SegmentPosting
  *   }
  *
  * SLOT RECORDS (owned by SegmentIndex, behaviorless):
@@ -78,8 +78,8 @@
  *   - splitFold(path, segs)                : fold + split a query into segments
  *   - matchBefore(index, a, b.sh)             : the ranking comparator
  *   - insertMatch(index, out, cap, kept, m): top-cap insertion sort
- *   - buildFn(slot, userdata)              : map forEach -> add
- *   - freePostingsFn(slot, userdata)       : map forEach -> free a posting list
+ *   - buildFn(slot, userdata)              : map forEach  to  add
+ *   - freePostingsFn(slot, userdata)       : map forEach  to  free a posting list
  *
  * Public Core Functions: (.h)
  *   - SegmentIndex_segmentCount(path)
@@ -121,7 +121,7 @@ static inline utf8 *SegmentEntry_nameMut(SegmentEntry *s)
     return (*s).name;
 }
 ;;GETTER
-static inline const utf8 *SegmentEntry_name(const SegmentEntry *s)
+static inline string SegmentEntry_name(const SegmentEntry *s)
 {
     return (*s).name;
 }
@@ -221,7 +221,7 @@ static const SegmentEntry *entryAt(const SegmentIndex *index, u32 entry) {
  * list on first use. Postings stay sorted by entry because entries are added in
  * order, so findPosting can binary search.
  */
-static bool postSegment(SegmentIndex *index, u32 entry, u32 position, const utf8 *segment) {
+static bool postSegment(SegmentIndex *index, u32 entry, u32 position, string segment) {
     VariableHashMap *postings = SegmentIndex_postings(index);
     pointer existing = VariableHashMap_get(postings, segment);
     ChunkedList *list = nullptr;
@@ -272,15 +272,15 @@ static bool findPosting(const ChunkedList *list, u32 entry, u32 position) {
 }
 
 /** Fold a path and split it into up to SEGMENT_QUERY_SEGMENTS_MAX segments. */
-static bytes splitFold(const utf8 *path, utf8 segs[][SEGMENT_NAME_BYTES]) {
+static bytes splitFold(string path, utf8 segs[][SEGMENT_NAME_BYTES]) {
     utf8 folded[SEGMENT_NAME_BYTES];
     if (!VariableSlot_foldName(path, folded))
         return 0u;
     bytes n = 0u;
-    const utf8 *p = folded;
+    string p = folded;
     while (*p != '\0' && n < SEGMENT_QUERY_SEGMENTS_MAX) {
-        bytes dotIdx = CharSequence_findChar(CharSequence_cstr(p), '.');
-        const utf8 *dot = dotIdx == SIZE_MAX ? nullptr : p + dotIdx;
+        bytes dotIdx = string_findChar(p, '.');
+        string dot = dotIdx == SIZE_MAX ? nullptr : p + dotIdx;
         bytes len = dot ? (bytes)(dot - p) : strlen(p);
         if (len == 0u || len >= SEGMENT_NAME_BYTES)
             return 0u;
@@ -308,7 +308,7 @@ static bool matchBefore(const SegmentIndex *index, const SegmentMatch *a, const 
     bytes lb = strlen(SegmentEntry_name(eb));
     if (la != lb)
         return la < lb;
-    return CharSequence_compare(CharSequence_cstr(SegmentEntry_name(ea)), CharSequence_cstr(SegmentEntry_name(eb))) < 0;
+    return string_compare(SegmentEntry_name(ea), SegmentEntry_name(eb)) < 0;
 }
 
 /** Insert into the bounded best-first output array (top-`cap`, insertion sort). */
@@ -339,7 +339,7 @@ static inline SegmentIndex * BuildCtx_index(const BuildCtx *s)
 
 static fn buildFn(VariableSlot *slot, any userdata) {
     BuildCtx *ctx = (BuildCtx*) userdata;
-    const utf8 *name = VariableSlot_getName(slot);
+    string name = VariableSlot_getName(slot);
     if (!name)
         return;
     SegmentIndex_add(BuildCtx_index(ctx), name, (pointer) slot);
@@ -354,12 +354,12 @@ static fn freePostingsFn(VariableSlot *slot, any userdata) {
 
 /** PATH SPLITTING */
 
-bytes SegmentIndex_segmentCount(const utf8 *path) {
+bytes SegmentIndex_segmentCount(string path) {
     if (!path || path[0] == '\0')
         return 0u;
     bytes count = 0u;
     bytes len = 0u;
-    for (const utf8 *p = path; ; p++) {
+    for (string p = path; ; p++) {
         utf8 c = *p;
         if (c != '\0' && c != '.') {
             len++;
@@ -376,14 +376,14 @@ bytes SegmentIndex_segmentCount(const utf8 *path) {
     }
 }
 
-i32 SegmentIndex_segment(const utf8 *path, bytes index, utf8 *out, bytes cap) {
+i32 SegmentIndex_segment(string path, bytes index, utf8 *out, bytes cap) {
     if (!path || !out || cap == 0u)
         return -1;
     if (SegmentIndex_segmentCount(path) <= index)
         return -1;
     bytes seg = 0u;
-    const utf8 *start = path;
-    const utf8 *p = path;
+    string start = path;
+    string p = path;
     for (; ; p++) {
         utf8 c = *p;
         if (c != '\0' && c != '.')
@@ -475,7 +475,7 @@ fn SegmentIndex_clear(SegmentIndex *index) {
         SegmentIndex_setActive(index, false);
 }
 
-u32 SegmentIndex_add(SegmentIndex *index, const utf8 *name, pointer payload) {
+u32 SegmentIndex_add(SegmentIndex *index, string name, pointer payload) {
     if (!index || !SegmentIndex_active(index))
         return SEGMENT_ENTRY_NONE;
     utf8 folded[SEGMENT_NAME_BYTES];
@@ -490,10 +490,10 @@ u32 SegmentIndex_add(SegmentIndex *index, const utf8 *name, pointer payload) {
     u32 entry = ChunkedList_size(SegmentIndex_entries(index)) - 1u;
 
     u32 position = 0u;
-    const utf8 *p = folded;
+    string p = folded;
     while (*p != '\0') {
-        bytes dotIdx = CharSequence_findChar(CharSequence_cstr(p), '.');
-        const utf8 *dot = dotIdx == SIZE_MAX ? nullptr : p + dotIdx;
+        bytes dotIdx = string_findChar(p, '.');
+        string dot = dotIdx == SIZE_MAX ? nullptr : p + dotIdx;
         bytes len = dot ? (bytes)(dot - p) : strlen(p);
         utf8 segment[SEGMENT_NAME_BYTES];
         memcpy(segment, p, len);
@@ -531,7 +531,7 @@ bytes SegmentIndex_buildFromMini(SegmentIndex *index, VariableMiniMap *map) {
     return SegmentIndex_count(index);
 }
 
-bytes SegmentIndex_query(const SegmentIndex *index, const utf8 *query, SegmentMatch *out, bytes cap, bool *outTruncated) {
+bytes SegmentIndex_query(const SegmentIndex *index, string query, SegmentMatch *out, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!index || !SegmentIndex_active(index) || !query || !out || cap == 0u)

@@ -16,7 +16,7 @@
  *
  * The index is positional (the textbook phrase-search shape):
  *
- * segment -> postings [ (entry, position) ... ]     "x" -> [(17,2), (23,1)]
+ * segment  to  postings [ (entry, position) ... ]     "x"  to  [(17,2), (23,1)]
  *
  * A query resolves each segment's postings, walks the RAREST one, and verifies
  * the rest contiguously with a binary search, no full scan. Ranking is
@@ -38,33 +38,58 @@
 #define SEGMENT_MATCH_SUFFIX 1u
 #define SEGMENT_MATCH_CONTAINS 2u
 
-/** SLOT RECORD (owned by SegmentIndex, behaviorless): one posting. */
+/**
+ * SLOT RECORD (owned by SegmentIndex, behaviorless): one posting.
+ *
+ * u32 entry    - entry id
+ * u32 position - segment position within the entry's name
+ */
 typedef struct SegmentPosting {
-    u32 entry; /** entry id */
-    u32 position; /** segment position within the entry's name */
+    u32 entry;
+    u32 position;
 } SegmentPosting;
 
-/** SLOT RECORD (owned by SegmentIndex, behaviorless): one indexed entry. */
+/**
+ * SLOT RECORD (owned by SegmentIndex, behaviorless): one indexed entry.
+ *
+ * utf8 name[SEGMENT_NAME_BYTES] - folded dotted name
+ * pointer payload               - caller's value (the reflection search stores the VariableSlot*)
+ * u32 segments                  - segment count
+ * u32 pad                       - explicit padding
+ */
 typedef struct SegmentEntry {
-    utf8 name[SEGMENT_NAME_BYTES]; /** folded dotted name */
-    pointer payload; /** caller's value (the reflection search stores the VariableSlot*) */
-    u32 segments; /** segment count */
-    u32 pad; /** explicit padding */
+    utf8 name[SEGMENT_NAME_BYTES];
+    pointer payload;
+    u32 segments;
+    u32 pad;
 } SegmentEntry;
 
-/** One ranked result. */
+/**
+ * One ranked result.
+ *
+ * pointer payload - the entry's payload
+ * u32 entry       - entry id
+ * u32 start       - segment position where the match begins
+ * u32 tier        - SEGMENT_MATCH_*
+ */
 typedef struct SegmentMatch {
-    pointer payload; /** the entry's payload */
-    u32 entry; /** entry id */
-    u32 start; /** segment position where the match begins */
-    u32 tier; /** SEGMENT_MATCH_* */
+    pointer payload;
+    u32 entry;
+    u32 start;
+    u32 tier;
 } SegmentMatch;
 
+/**
+ * bool active               - runtime-active flag
+ * u32 count                 - indexed entries (== entry row count)
+ * ChunkedList *entries      - never-moved SegmentEntry rows
+ * VariableHashMap *postings - segment  to  ChunkedList* of SegmentPosting
+ */
 typedef struct SegmentIndex {
-    bool active; /** runtime-active flag */
-    u32 count; /** indexed entries (== entry row count) */
-    ChunkedList *entries; /** never-moved SegmentEntry rows */
-    VariableHashMap *postings; /** segment -> ChunkedList* of SegmentPosting */
+    bool active;
+    u32 count;
+    ChunkedList *entries;
+    VariableHashMap *postings;
 } SegmentIndex;
 
 /**
@@ -72,12 +97,12 @@ typedef struct SegmentIndex {
  * Number of '.'-separated segments in a valid path; 0 when null, empty, has an
  * empty segment (leading/trailing/d64 dot), or a segment over SEGMENT_NAME_MAX.
  */
-bytes SegmentIndex_segmentCount(const utf8 *path);
+bytes SegmentIndex_segmentCount(string path);
 /**
  * Copy segment `index` into out (bounded, NUL-terminated). Returns the length,
  * or -1 on a null out / i16 buffer / index past the end.
  */
-i32 SegmentIndex_segment(const utf8 *path, bytes index, utf8 *out, bytes cap);
+i32 SegmentIndex_segment(string path, bytes index, utf8 *out, bytes cap);
 
 /** --- Constructors --- */
 bool SegmentIndex_init(SegmentIndex *index);
@@ -95,7 +120,7 @@ fn SegmentIndex_clear(SegmentIndex *index);
  * Index a name (folded + segmented + posted). Returns the entry id, or
  * SEGMENT_ENTRY_NONE on an invalid name or OOM.
  */
-u32 SegmentIndex_add(SegmentIndex *index, const utf8 *name, pointer payload);
+u32 SegmentIndex_add(SegmentIndex *index, string name, pointer payload);
 /**
  * (Re)build the whole index from every live map entry, payload = the VariableSlot*.
  * Returns the entry count.
@@ -107,7 +132,7 @@ bytes SegmentIndex_buildFromMini(SegmentIndex *index, VariableMiniMap *map);
  * Ranked search (dest-last + truncation flag). Returns the total match count;
  * at most cap are written, best first.
  */
-bytes SegmentIndex_query(const SegmentIndex *index, const utf8 *query, SegmentMatch *out, bytes cap, bool *outTruncated);
+bytes SegmentIndex_query(const SegmentIndex *index, string query, SegmentMatch *out, bytes cap, bool *outTruncated);
 
 /** --- Getters (null-safe) --- */
 u32 SegmentIndex_count(const SegmentIndex *index);

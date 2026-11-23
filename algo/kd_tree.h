@@ -6,12 +6,15 @@
 /**
  * algo/kd_tree.h, 3-Dimensional K-D Tree for Spatial Search.
  *
- * Organizes 3D points by cycling coordinate split planes (X -> Y -> Z)
+ * Organizes 3D points by cycling coordinate split planes (X  to  Y  to  Z)
  * to accelerate nearest-neighbor queries and spherical proximity searches.
  */
 
+/**
+ * f32 coord[3] - [0] = x/horizontal, [1] = y/vertical, [2] = z/depth
+ */
 typedef struct KdPoint {
-    f32    coord[3]; /** [0] = x/horizontal, [1] = y/vertical, [2] = z/depth */
+    f32    coord[3];
     u64 payload;
 } KdPoint;
 
@@ -25,9 +28,12 @@ static inline KdPoint KdPoint_4(f32 horizontal, f32 vertical, f32 depth,
 }
 #define KdPoint(...) CONSTRUCTOR_DISPATCH(KdPoint, __VA_ARGS__)
 
+/**
+ * u8 axis - 0 = X, 1 = Y, 2 = Z
+ */
 typedef struct KdNode {
     KdPoint        point;
-    u8        axis; /** 0 = X, 1 = Y, 2 = Z */
+    u8        axis;
     struct KdNode *left;
     struct KdNode *right;
 } KdNode;
