@@ -25,7 +25,7 @@ static MemoryArena *s_vexspokeArena = nullptr;
 /** Lazily create and return Vexspoke's page-pooled MemoryArena. */
 MemoryArena *Vexspoke_arena() {
     if (s_vexspokeArena == nullptr)
-        s_vexspokeArena = MemoryArena_createPages(0);
+        s_vexspokeArena = MemoryArena();
     return s_vexspokeArena;
 }
 
