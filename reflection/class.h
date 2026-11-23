@@ -34,11 +34,11 @@ typedef struct Class {
 
 _Static_assert(sizeof(Class) == 56u, "Class must stay 56 Bytes");
 
-bool Class_init(Class *self, const utf8 *name, Struct *layout, ClassConstructFn construct);
+bool Class_init(Class *self, string name, Struct *layout, ClassConstructFn construct);
 Class *Class_0();
-Class *Class_1(const utf8 *name);
-Class *Class_2(const utf8 *name, Struct *layout);
-Class *Class_3(const utf8 *name, Struct *layout, ClassConstructFn construct);
+Class *Class_1(string name);
+Class *Class_2(string name, Struct *layout);
+Class *Class_3(string name, Struct *layout, ClassConstructFn construct);
 #define Class(...) CONSTRUCTOR_DISPATCH(Class, __VA_ARGS__)
 fn Class_free(Class *self);
 
@@ -59,8 +59,8 @@ u32 Class_methodCount(const Class *self);
 typedef fn (*ClassMethodVisitFn)(Method *method, u32 index, any userdata);
 fn Class_forEachMethod(Class *self, ClassMethodVisitFn fn, any userdata);
 
-bool Class_setName(Class *self, const utf8 *name);
-const utf8 *Class_getName(const Class *self);
+bool Class_setName(Class *self, string name);
+string Class_getName(const Class *self);
 
 fn Class_toString(const Class *self, utf8 *dest, bytes cap, bool *outTruncated);
 fn Class_toStringStruct(const Class *self, utf8 *dest, bytes cap, bool *outTruncated);

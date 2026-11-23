@@ -67,7 +67,7 @@ static inline utf8 *Method_nameMut(Method *s)
     return (*s).name;
 }
 ;;GETTER
-static inline const utf8 *Method_name(const Method *s)
+static inline string Method_name(const Method *s)
 {
     return (*s).name;
 }
@@ -84,7 +84,7 @@ static inline fn Method_setTargetRaw(Method *s, any v)
 
 /** CONSTRUCTORS */
 
-bool Method_init(Method *self, const utf8 *name, MethodFn invoke, any target) {
+bool Method_init(Method *self, string name, MethodFn invoke, any target) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_METHOD_NAME_BYTES];
@@ -105,15 +105,15 @@ Method *Method_0() {
     return self;
 }
 
-Method *Method_1(const utf8 *name) {
+Method *Method_1(string name) {
     return Method_3(name, nullptr, nullptr);
 }
 
-Method *Method_2(const utf8 *name, MethodFn invoke) {
+Method *Method_2(string name, MethodFn invoke) {
     return Method_3(name, invoke, nullptr);
 }
 
-Method *Method_3(const utf8 *name, MethodFn invoke, any target) {
+Method *Method_3(string name, MethodFn invoke, any target) {
     Method *self = Method_0();
     if (self == nullptr)
         return nullptr;
@@ -151,7 +151,7 @@ any Method_call(Method *self, any arg) {
 
 /** SETTERS */
 
-bool Method_setName(Method *self, const utf8 *name) {
+bool Method_setName(Method *self, string name) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_METHOD_NAME_BYTES];
@@ -176,7 +176,7 @@ fn Method_setTarget(Method *self, any target) {
 
 /** GETTERS */
 
-const utf8 *Method_getName(const Method *self) {
+string Method_getName(const Method *self) {
     return self ? Method_name(self) : nullptr;
 }
 

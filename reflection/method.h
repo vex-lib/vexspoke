@@ -28,11 +28,11 @@ typedef struct Method {
 
 _Static_assert(sizeof(Method) == 40u, "Method must stay 40 Bytes");
 
-bool Method_init(Method *self, const utf8 *name, MethodFn invoke, any target);
+bool Method_init(Method *self, string name, MethodFn invoke, any target);
 Method *Method_0();
-Method *Method_1(const utf8 *name);
-Method *Method_2(const utf8 *name, MethodFn invoke);
-Method *Method_3(const utf8 *name, MethodFn invoke, any target);
+Method *Method_1(string name);
+Method *Method_2(string name, MethodFn invoke);
+Method *Method_3(string name, MethodFn invoke, any target);
 #define Method(...) CONSTRUCTOR_DISPATCH(Method, __VA_ARGS__)
 fn Method_free(Method *self);
 
@@ -40,8 +40,8 @@ u64 Method_kind(const Method *self);
 bool Method_check(const Method *self, u64 typeId);
 any Method_call(Method *self, any arg);
 
-bool Method_setName(Method *self, const utf8 *name);
-const utf8 *Method_getName(const Method *self);
+bool Method_setName(Method *self, string name);
+string Method_getName(const Method *self);
 fn Method_setInvoke(Method *self, MethodFn invoke);
 MethodFn Method_getInvoke(const Method *self);
 fn Method_setTarget(Method *self, any target);

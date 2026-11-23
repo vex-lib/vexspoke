@@ -127,18 +127,18 @@ static inline Variable *Field_variableMut(Field *s)
 }
 
 ;;GETTER
-static inline const utf8 *Variable_name(const Variable *s)
+static inline string Variable_name(const Variable *s)
 {
     return (*s).name;
 }
 
 /** CONSTRUCTORS */
 
-bool Field_init(Field *self, const utf8 *name, VariableReadFn read, FieldSetFn set, any target) {
+bool Field_init(Field *self, string name, VariableReadFn read, FieldSetFn set, any target) {
     if (self == nullptr)
         return false;
-    Variable *variable = Field_variableMut(self);
-    if (!Variable_init(variable, name, read, target))
+    Variable *baseVar = Field_variableMut(self);
+    if (!Variable_init(baseVar, name, read, target))
         return false;
     Field_setSetRaw(self, set);
     Field_setTypeIdRaw(self, 0u);
@@ -157,19 +157,19 @@ Field *Field_0() {
     return self;
 }
 
-Field *Field_1(const utf8 *name) {
+Field *Field_1(string name) {
     return Field_4(name, nullptr, nullptr, nullptr);
 }
 
-Field *Field_2(const utf8 *name, VariableReadFn read) {
+Field *Field_2(string name, VariableReadFn read) {
     return Field_4(name, read, nullptr, nullptr);
 }
 
-Field *Field_3(const utf8 *name, VariableReadFn read, FieldSetFn set) {
+Field *Field_3(string name, VariableReadFn read, FieldSetFn set) {
     return Field_4(name, read, set, nullptr);
 }
 
-Field *Field_4(const utf8 *name, VariableReadFn read, FieldSetFn set, any target) {
+Field *Field_4(string name, VariableReadFn read, FieldSetFn set, any target) {
     Field *self = Field_0();
     if (self == nullptr)
         return nullptr;
@@ -208,8 +208,8 @@ Variable *Field_getVariable(Field *self) {
 any Field_read(Field *self, any receiver) {
     if (self == nullptr)
         return nullptr;
-    Variable *variable = Field_variableMut(self);
-    return Variable_read(variable, receiver);
+    Variable *baseVar = Field_variableMut(self);
+    return Variable_read(baseVar, receiver);
 }
 
 fn Field_write(Field *self, any receiver, any value) {
@@ -220,18 +220,18 @@ fn Field_write(Field *self, any receiver, any value) {
 
 /** SETTERS */
 
-bool Field_setName(Field *self, const utf8 *name) {
+bool Field_setName(Field *self, string name) {
     if (self == nullptr)
         return false;
-    Variable *variable = Field_variableMut(self);
-    return Variable_setName(variable, name);
+    Variable *baseVar = Field_variableMut(self);
+    return Variable_setName(baseVar, name);
 }
 
 fn Field_setRead(Field *self, VariableReadFn read) {
     if (self == nullptr)
         return;
-    Variable *variable = Field_variableMut(self);
-    Variable_setRead(variable, read);
+    Variable *baseVar = Field_variableMut(self);
+    Variable_setRead(baseVar, read);
 }
 
 fn Field_setSet(Field *self, FieldSetFn set) {
@@ -243,24 +243,24 @@ fn Field_setSet(Field *self, FieldSetFn set) {
 fn Field_setTarget(Field *self, any target) {
     if (self == nullptr)
         return;
-    Variable *variable = Field_variableMut(self);
-    Variable_setTarget(variable, target);
+    Variable *baseVar = Field_variableMut(self);
+    Variable_setTarget(baseVar, target);
 }
 
 /** GETTERS */
 
-const utf8 *Field_getName(const Field *self) {
+string Field_getName(const Field *self) {
     if (self == nullptr)
         return nullptr;
-    const Variable *variable = Field_variablePtr(self);
-    return Variable_getName(variable);
+    const Variable *baseVar = Field_variablePtr(self);
+    return Variable_getName(baseVar);
 }
 
 VariableReadFn Field_getRead(const Field *self) {
     if (self == nullptr)
         return nullptr;
-    const Variable *variable = Field_variablePtr(self);
-    return Variable_getRead(variable);
+    const Variable *baseVar = Field_variablePtr(self);
+    return Variable_getRead(baseVar);
 }
 
 FieldSetFn Field_getSet(const Field *self) {
@@ -272,8 +272,8 @@ FieldSetFn Field_getSet(const Field *self) {
 any Field_getTarget(const Field *self) {
     if (self == nullptr)
         return nullptr;
-    const Variable *variable = Field_variablePtr(self);
-    return Variable_getTarget(variable);
+    const Variable *baseVar = Field_variablePtr(self);
+    return Variable_getTarget(baseVar);
 }
 
 /** PHYSICAL LAYOUT (the entity-field half) */
@@ -340,8 +340,8 @@ fn Field_toString(const Field *self, utf8 *dest, bytes cap, bool *outTruncated) 
         snprintf(dest, cap, "nullptr");
         return;
     }
-    const Variable *variable = Field_variablePtr(self);
-    i32 written = snprintf(dest, cap, "Field(%s)", Variable_name(variable)[0] == '\0' ? "?" : Variable_name(variable));
+    const Variable *baseVar = Field_variablePtr(self);
+    i32 written = snprintf(dest, cap, "Field(%s)", Variable_name(baseVar)[0] == '\0' ? "?" : Variable_name(baseVar));
     if (written < 0 || (bytes) written >= cap) {
         if (outTruncated)
             *outTruncated = true;
@@ -357,10 +357,10 @@ fn Field_toStringStruct(const Field *self, utf8 *dest, bytes cap, bool *outTrunc
         snprintf(dest, cap, "nullptr");
         return;
     }
-    const Variable *variable = Field_variablePtr(self);
+    const Variable *baseVar = Field_variablePtr(self);
     utf8 inner[96];
     bool innerTruncated = false;
-    Variable_toString(variable, inner, sizeof(inner), &innerTruncated);
+    Variable_toString(baseVar, inner, sizeof(inner), &innerTruncated);
     i32 written = snprintf(dest, cap,
                            "Field { variable=%s, set=0x%llx, typeId=0x%llx, offset=%u, size=%u, flags=0x%x }",
                            inner, (u64) (pointer) Field_set(self),

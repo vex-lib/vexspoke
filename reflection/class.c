@@ -102,7 +102,7 @@ static inline utf8 *Class_nameMut(Class *s)
     return (*s).name;
 }
 ;;GETTER
-static inline const utf8 *Class_name(const Class *s)
+static inline string Class_name(const Class *s)
 {
     return (*s).name;
 }
@@ -119,7 +119,7 @@ static bool ensureMethods(Class *self) {
 
 /** CONSTRUCTORS */
 
-bool Class_init(Class *self, const utf8 *name, Struct *layout, ClassConstructFn construct) {
+bool Class_init(Class *self, string name, Struct *layout, ClassConstructFn construct) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_CLASS_NAME_BYTES];
@@ -144,15 +144,15 @@ Class *Class_0() {
     return self;
 }
 
-Class *Class_1(const utf8 *name) {
+Class *Class_1(string name) {
     return Class_3(name, nullptr, nullptr);
 }
 
-Class *Class_2(const utf8 *name, Struct *layout) {
+Class *Class_2(string name, Struct *layout) {
     return Class_3(name, layout, nullptr);
 }
 
-Class *Class_3(const utf8 *name, Struct *layout, ClassConstructFn construct) {
+Class *Class_3(string name, Struct *layout, ClassConstructFn construct) {
     Class *self = (Class*) Memory_alloc(TYPE_REFLECT_CLASS, Vexspoke_arena(), sizeof(Class));
     if (self == nullptr)
         return nullptr;
@@ -224,7 +224,7 @@ fn Class_forEachMethod(Class *self, ClassMethodVisitFn fn, any userdata) {
 
 /** SETTERS */
 
-bool Class_setName(Class *self, const utf8 *name) {
+bool Class_setName(Class *self, string name) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_CLASS_NAME_BYTES];
@@ -261,7 +261,7 @@ ClassConstructFn Class_getConstruct(const Class *self) {
     return Class_constructRaw(self);
 }
 
-const utf8 *Class_getName(const Class *self) {
+string Class_getName(const Class *self) {
     return self ? Class_name(self) : nullptr;
 }
 

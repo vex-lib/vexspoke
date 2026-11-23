@@ -21,18 +21,24 @@
 #define REFLECT_STRUCT_NAME_MAX VARIABLE_SLOT_NAME_MAX
 #define REFLECT_STRUCT_INDEX_NONE UINT32_MAX
 
+/**
+ * utf8 name[REFLECT_STRUCT_NAME_BYTES] - folded name (atom grammar)
+ * u32 count                            - live fields (== row count)
+ * u32 size                             - entity row byte stride (0 = unknown)
+ * ChunkedList *fields                  - never-moved Field rows
+ */
 typedef struct Struct {
-    utf8 name[REFLECT_STRUCT_NAME_BYTES]; /** folded name (atom grammar) */
-    u32 count; /** live fields (== row count) */
-    u32 size; /** entity row byte stride (0 = unknown) */
-    ChunkedList *fields; /** never-moved Field rows */
+    utf8 name[REFLECT_STRUCT_NAME_BYTES];
+    u32 count;
+    u32 size;
+    ChunkedList *fields;
 } Struct;
 
 _Static_assert(sizeof(Struct) == 40u, "Struct must stay 40 Bytes");
 
-bool Struct_init(Struct *self, const utf8 *name);
+bool Struct_init(Struct *self, string name);
 Struct *Struct_0();
-Struct *Struct_1(const utf8 *name);
+Struct *Struct_1(string name);
 #define Struct(...) CONSTRUCTOR_DISPATCH(Struct, __VA_ARGS__)
 fn Struct_free(Struct *self);
 
@@ -46,14 +52,14 @@ Field *Struct_get(const Struct *self, u32 index);
 typedef fn (*StructVisitFn)(Field *field, u32 index, any userdata);
 fn Struct_forEach(Struct *self, StructVisitFn fn, any userdata);
 
-bool Struct_setName(Struct *self, const utf8 *name);
+bool Struct_setName(Struct *self, string name);
 /**
  * The entity row byte stride (0 = unknown). Struct_add does not lay out
  * offsets; a caller setting physical Fields also sets the row size.
  */
 fn Struct_setSize(Struct *self, u32 size);
 u32 Struct_getSize(const Struct *self);
-const utf8 *Struct_getName(const Struct *self);
+string Struct_getName(const Struct *self);
 u32 Struct_count(const Struct *self);
 bool Struct_isEmpty(const Struct *self);
 

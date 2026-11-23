@@ -57,7 +57,7 @@ static inline utf8 *Variable_nameMut(Variable *s)
     return (*s).name;
 }
 ;;GETTER
-static inline const utf8 *Variable_name(const Variable *s)
+static inline string Variable_name(const Variable *s)
 {
     return (*s).name;
 }
@@ -84,7 +84,7 @@ static inline fn Variable_setTargetRaw(Variable *s, any v)
 
 /** CONSTRUCTORS */
 
-bool Variable_init(Variable *self, const utf8 *name, VariableReadFn read, any target) {
+bool Variable_init(Variable *self, string name, VariableReadFn read, any target) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_VARIABLE_NAME_BYTES];
@@ -105,15 +105,15 @@ Variable *Variable_0() {
     return self;
 }
 
-Variable *Variable_1(const utf8 *name) {
+Variable *Variable_1(string name) {
     return Variable_3(name, nullptr, nullptr);
 }
 
-Variable *Variable_2(const utf8 *name, VariableReadFn read) {
+Variable *Variable_2(string name, VariableReadFn read) {
     return Variable_3(name, read, nullptr);
 }
 
-Variable *Variable_3(const utf8 *name, VariableReadFn read, any target) {
+Variable *Variable_3(string name, VariableReadFn read, any target) {
     Variable *self = Variable_0();
     if (self == nullptr)
         return nullptr;
@@ -151,7 +151,7 @@ any Variable_read(Variable *self, any arg) {
 
 /** SETTERS */
 
-bool Variable_setName(Variable *self, const utf8 *name) {
+bool Variable_setName(Variable *self, string name) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_VARIABLE_NAME_BYTES];
@@ -176,7 +176,7 @@ fn Variable_setTarget(Variable *self, any target) {
 
 /** GETTERS */
 
-const utf8 *Variable_getName(const Variable *self) {
+string Variable_getName(const Variable *self) {
     return self ? Variable_name(self) : nullptr;
 }
 

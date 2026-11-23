@@ -44,12 +44,12 @@ typedef struct Field {
 
 _Static_assert(sizeof(Field) == 72u, "Field must stay 72 Bytes");
 
-bool Field_init(Field *self, const utf8 *name, VariableReadFn read, FieldSetFn set, any target);
+bool Field_init(Field *self, string name, VariableReadFn read, FieldSetFn set, any target);
 Field *Field_0();
-Field *Field_1(const utf8 *name);
-Field *Field_2(const utf8 *name, VariableReadFn read);
-Field *Field_3(const utf8 *name, VariableReadFn read, FieldSetFn set);
-Field *Field_4(const utf8 *name, VariableReadFn read, FieldSetFn set, any target);
+Field *Field_1(string name);
+Field *Field_2(string name, VariableReadFn read);
+Field *Field_3(string name, VariableReadFn read, FieldSetFn set);
+Field *Field_4(string name, VariableReadFn read, FieldSetFn set, any target);
 #define Field(...) CONSTRUCTOR_DISPATCH(Field, __VA_ARGS__)
 fn Field_free(Field *self);
 
@@ -61,8 +61,8 @@ Variable *Field_getVariable(Field *self);
 any Field_read(Field *self, any receiver);
 fn Field_write(Field *self, any receiver, any value);
 
-bool Field_setName(Field *self, const utf8 *name);
-const utf8 *Field_getName(const Field *self);
+bool Field_setName(Field *self, string name);
+string Field_getName(const Field *self);
 fn Field_setRead(Field *self, VariableReadFn read);
 VariableReadFn Field_getRead(const Field *self);
 fn Field_setSet(Field *self, FieldSetFn set);

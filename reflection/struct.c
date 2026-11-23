@@ -78,7 +78,7 @@ static inline utf8 *Struct_nameMut(Struct *s)
     return (*s).name;
 }
 ;;GETTER
-static inline const utf8 *Struct_name(const Struct *s)
+static inline string Struct_name(const Struct *s)
 {
     return (*s).name;
 }
@@ -105,7 +105,7 @@ static bool ensureFields(Struct *self) {
 
 /** CONSTRUCTORS */
 
-bool Struct_init(Struct *self, const utf8 *name) {
+bool Struct_init(Struct *self, string name) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_STRUCT_NAME_BYTES];
@@ -128,7 +128,7 @@ Struct *Struct_0() {
     return self;
 }
 
-Struct *Struct_1(const utf8 *name) {
+Struct *Struct_1(string name) {
     Struct *self = (Struct*) Memory_alloc(TYPE_REFLECT_STRUCT, Vexspoke_arena(), sizeof(Struct));
     if (self == nullptr)
         return nullptr;
@@ -194,7 +194,7 @@ fn Struct_forEach(Struct *self, StructVisitFn fn, any userdata) {
 
 /** SETTERS */
 
-bool Struct_setName(Struct *self, const utf8 *name) {
+bool Struct_setName(Struct *self, string name) {
     if (self == nullptr)
         return false;
     utf8 folded[REFLECT_STRUCT_NAME_BYTES];
@@ -212,7 +212,7 @@ fn Struct_setSize(Struct *self, u32 size) {
 
 /** GETTERS */
 
-const utf8 *Struct_getName(const Struct *self) {
+string Struct_getName(const Struct *self) {
     return self ? Struct_name(self) : nullptr;
 }
 

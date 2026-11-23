@@ -29,11 +29,11 @@ typedef struct Variable {
 
 _Static_assert(sizeof(Variable) == 40u, "Variable must stay 40 Bytes");
 
-bool Variable_init(Variable *self, const utf8 *name, VariableReadFn read, any target);
+bool Variable_init(Variable *self, string name, VariableReadFn read, any target);
 Variable *Variable_0();
-Variable *Variable_1(const utf8 *name);
-Variable *Variable_2(const utf8 *name, VariableReadFn read);
-Variable *Variable_3(const utf8 *name, VariableReadFn read, any target);
+Variable *Variable_1(string name);
+Variable *Variable_2(string name, VariableReadFn read);
+Variable *Variable_3(string name, VariableReadFn read, any target);
 #define Variable(...) CONSTRUCTOR_DISPATCH(Variable, __VA_ARGS__)
 fn Variable_free(Variable *self);
 
@@ -41,8 +41,8 @@ u64 Variable_kind(const Variable *self);
 bool Variable_check(const Variable *self, u64 typeId);
 any Variable_read(Variable *self, any arg);
 
-bool Variable_setName(Variable *self, const utf8 *name);
-const utf8 *Variable_getName(const Variable *self);
+bool Variable_setName(Variable *self, string name);
+string Variable_getName(const Variable *self);
 fn Variable_setRead(Variable *self, VariableReadFn read);
 VariableReadFn Variable_getRead(const Variable *self);
 fn Variable_setTarget(Variable *self, any target);
