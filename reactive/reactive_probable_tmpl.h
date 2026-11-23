@@ -14,9 +14,13 @@
 
 #include "vex.h"
 
+/**
+ * Reactive base - the engine: word = the value, plus its observers
+ * f32 chance    - [0, 1], the probability get() yields the value
+ */
 typedef struct VEX_NAME {
-    Reactive base; /** the engine: word = the value, plus its observers */
-    f32    chance; /** [0, 1], the probability get() yields the value */
+    Reactive base;
+    f32    chance;
 } VEX_NAME;
 
 VEX_NAME *VEX_CAT(VEX_NAME, _0)();

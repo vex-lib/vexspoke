@@ -17,7 +17,7 @@
  * do not.
  *
  * Reactive(Int) *gold = Reactive(Int)(100);
- * Reactive_addOnChanged(gold, onGoldChanged);   // -> ReactiveInt_addOnChanged
+ * Reactive_addOnChanged(gold, onGoldChanged);   //  to  ReactiveInt_addOnChanged
  *
  * The typed callback is fn(T value): the VALUE is the payload, so the reactive
  * identity is not passed. Remove matches the function-pointer address.

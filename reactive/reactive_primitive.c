@@ -225,7 +225,7 @@ static if64 if64Zero() {
 #define VEX_TO_WORD(v)   ((pointer) (v))
 #define VEX_FROM_WORD(w) ((const u8*) (w))
 #define VEX_ZERO       nullptr
-#define VEX_VALUE_OF(out, cap, v) snprintf((out), (cap), "%s", (v) ? (const utf8*) (v) : "")
+#define VEX_VALUE_OF(out, cap, v) snprintf((out), (cap), "%s", (v) ? (string) (v) : "")
 #include "reactive/reactive_tmpl.inc"
 #undef VEX_NAME
 #undef VEX_T

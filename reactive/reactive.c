@@ -428,7 +428,7 @@ fn Reactive_setValueOf(Reactive *self, ReactiveValueFn valueOf) {
     Reactive_setValueOfRaw(self, valueOf);
 }
 
-const utf8 *Reactive_valueOf(Reactive *self, utf8 *out, bytes cap) {
+string Reactive_valueOf(Reactive *self, utf8 *out, bytes cap) {
     if (out == nullptr || cap == 0u)
         return out;
     if (self == nullptr) {

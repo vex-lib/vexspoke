@@ -40,7 +40,7 @@ typedef fn (*ReactiveDeliverFn)(Reactive *self);
 
 /**
  * The value stringifier: formats the raw word as text FOR ITS TYPE. Bound by each
- * typed reactive (i32 -> "%d", f32 -> "%g", string -> the Bytes, …) so a
+ * typed reactive (i32  to  "%d", f32  to  "%g", string  to  the Bytes, …) so a
  * type-erased consumer (a Label's [] slot) can render any reactive as text, a
  * valueOf() in the reactive section.
  */
@@ -128,7 +128,7 @@ fn Reactive_setValueOf(Reactive *self, ReactiveValueFn valueOf);
  * Format the current value into `out` (nul-terminated within cap) and return it.
  * Falls back to "%llu" of the raw word when no stringifier is bound.
  */
-const utf8 *Reactive_valueOf(Reactive *self, utf8 *out, bytes cap);
+string Reactive_valueOf(Reactive *self, utf8 *out, bytes cap);
 /**
  * The owner-thread notification point: consume the writes since the last drain
  * as ONE coalesced batch and fire onSet then onChanged (only on a real move).

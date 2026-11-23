@@ -9,8 +9,8 @@
  * reactive/generic.h, the reactive generics surface.
  *
  * Reactive(T) is the ONE spelling of a typed reactive. It pastes the type name
- * straight onto `Reactive`, so Reactive(i32) -> ReactiveInt, Reactive(Buffer) ->
- * ReactiveBuffer, Reactive(Vec4) -> ReactiveVec4, the concrete, single-class-per-
+ * straight onto `Reactive`, so Reactive(i32)  to  ReactiveInt, Reactive(Buffer)  to 
+ * ReactiveBuffer, Reactive(Vec4)  to  ReactiveVec4, the concrete, single-class-per-
  * file class name, with no translation table.
  *
  * VEX_CAT is the two-level paste: a `##` operand is never expanded, so the outer
@@ -36,7 +36,7 @@
 #define VEX_CAT_(a, b) a##b
 #define VEX_CAT(a, b)  VEX_CAT_(a, b)
 
-/** The family constructors. Reactive(Int) -> ReactiveInt; Reactive(Buffer) -> ReactiveBuffer. */
+/** The family constructors. Reactive(Int)  to  ReactiveInt; Reactive(Buffer)  to  ReactiveBuffer. */
 #define Reactive(T)         VEX_CAT(Reactive, T)
 #define ReactiveProbable(T) VEX_CAT(ReactiveProbable, T)
 
