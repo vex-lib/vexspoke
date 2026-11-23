@@ -9,9 +9,9 @@
  * init/drain/shutdown remain compatibility no-ops for System callers.
  */
 fn Console_init();
-fn Console_log(const utf8 *message);
-/** Consumes a live string block, even if stdout fails. Null reports rejection. */
-fn Console_logString(u8 *message);
+fn Console_log(string message);
+/** Consumes an immutable string (frees arena blocks; safe no-op on literals). Null reports rejection. */
+fn Console_logString(string message);
 fn Console_drain();
 fn Console_shutdown();
 #endif
