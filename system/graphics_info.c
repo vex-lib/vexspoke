@@ -74,12 +74,12 @@ static inline fn ensureDiscovered() {
     SystemDiscovery_bootstrap();
 }
 
-const utf8 *GraphicsInfo_getGpuName() {
+string GraphicsInfo_getGpuName() {
     ensureDiscovered();
     return s_gpuName;
 }
 
-fn GraphicsInfo_setGpuName(const utf8 *val) {
+fn GraphicsInfo_setGpuName(string val) {
     if (val) {
         strncpy(s_gpuName, val, sizeof(s_gpuName) - 1);
         s_gpuName[sizeof(s_gpuName) - 1] = '\0';
@@ -104,12 +104,12 @@ fn GraphicsInfo_setGpuDeviceId(i32 val) {
     s_gpuDeviceId = val;
 }
 
-const utf8 *GraphicsInfo_getPrimaryGraphicsApi() {
+string GraphicsInfo_getPrimaryGraphicsApi() {
     ensureDiscovered();
     return s_primaryGraphicsApi;
 }
 
-fn GraphicsInfo_setPrimaryGraphicsApi(const utf8 *val) {
+fn GraphicsInfo_setPrimaryGraphicsApi(string val) {
     if (val) {
         strncpy(s_primaryGraphicsApi, val, sizeof(s_primaryGraphicsApi) - 1);
         s_primaryGraphicsApi[sizeof(s_primaryGraphicsApi) - 1] = '\0';

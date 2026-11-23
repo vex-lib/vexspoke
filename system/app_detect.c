@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "system/app_detect.h"
 #include "system/process_probe.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -43,10 +43,10 @@
  *
  * SLOT RECORD (AppSlot, Rule 3 co-location, zero behavior of its own):
  * ----------------------------------------------------------------------------
- *   const utf8 *name;         // canonical executable/bundle name
- *   const utf8 *altProcs;     // space-separated alt proc basenames
- *   const utf8 *displayName;  // human label
- *   const utf8 *note;         // what it is / where it lands; NULL when none
+ *   string name;         // canonical executable/bundle name
+ *   string altProcs;     // space-separated alt proc basenames
+ *   string displayName;  // human label
+ *   string note;         // what it is / where it lands; nullptr when none
  *
  * PRIVATE HELPERS (data only, per-field roles = the SLOT RECORD above):
  * ----------------------------------------------------------------------------
@@ -77,22 +77,22 @@
  */
 
 ;;GETTER
-static inline const utf8 * AppSlot_altProcs(const AppSlot *s)
+static inline string  AppSlot_altProcs(const AppSlot *s)
 {
     return (*s).altProcs;
 }
 ;;GETTER
-static inline const utf8 * AppSlot_displayName(const AppSlot *s)
+static inline string  AppSlot_displayName(const AppSlot *s)
 {
     return (*s).displayName;
 }
 ;;GETTER
-static inline const utf8 * AppSlot_name(const AppSlot *s)
+static inline string  AppSlot_name(const AppSlot *s)
 {
     return (*s).name;
 }
 ;;GETTER
-static inline const utf8 * AppSlot_note(const AppSlot *s)
+static inline string  AppSlot_note(const AppSlot *s)
 {
     return (*s).note;
 }
@@ -116,18 +116,18 @@ AppDetect *AppDetect_shared() {
 
 /** CORE FUNCTIONS */
 
-bool AppDetect_which(const AppDetect *self, const utf8 *name,
+bool AppDetect_which(const AppDetect *self, string name,
                      utf8 *outBuf, bytes outCap) {
     if (!self || !name || (*name) == '\0' || !outBuf || outCap == 0)
         return false;
-    const utf8 *path = getenv("PATH");
+    string path = getenv("PATH");
     if (!path)
         return false;
     const bytes nameLen = strlen(name);
-    const utf8 *dir = path;
+    string dir = path;
     for (;;) {
-        bytes sepIdx = CharSequence_findChar(CharSequence_cstr(dir), ':');
-        const utf8 *sep = sepIdx == SIZE_MAX ? nullptr : dir + sepIdx;
+        bytes sepIdx = string_findChar(dir, ':');
+        string sep = sepIdx == SIZE_MAX ? nullptr : dir + sepIdx;
         const bytes dirLen = sep ? (bytes)(sep - dir) : strlen(dir);
         if (dirLen + 1 + nameLen + 1 <= outCap) {
             memcpy(outBuf, dir, dirLen);
@@ -146,12 +146,12 @@ bool AppDetect_which(const AppDetect *self, const utf8 *name,
     return false;
 }
 
-bool AppDetect_isOnPath(const AppDetect *self, const utf8 *name) {
+bool AppDetect_isOnPath(const AppDetect *self, string name) {
     utf8 scratch[4096];
     return AppDetect_which(self, name, scratch, sizeof(scratch));
 }
 
-bool AppDetect_isAppBundle(const AppDetect *self, const utf8 *name) {
+bool AppDetect_isAppBundle(const AppDetect *self, string name) {
     if (!self || !name || (*name) == '\0')
         return false;
     utf8 bundle[512];
@@ -182,16 +182,16 @@ static bool slotProcessRunning(const AppDetect *self, const AppSlot *slot) {
     ProcessProbe *probe = ProcessProbe_shared();
     if (ProcessProbe_isRunning(probe, AppSlot_name(slot)))
         return true;
-    const utf8 *alt = AppSlot_altProcs(slot);
+    string alt = AppSlot_altProcs(slot);
     if (!alt || (*alt) == '\0')
         return false;
-    const utf8 *p = alt;
+    string p = alt;
     for (;;) {
         while ((*p) == ' ')
             p++;
         if ((*p) == '\0')
             break;
-        const utf8 *start = p;
+        string start = p;
         while ((*p) != '\0' && (*p) != ' ')
             p++;
         const bytes len = (bytes)(p - start);
@@ -225,11 +225,11 @@ const AppSlot *AppDetect_at(const AppDetect *self, u32 i) {
     return &kKnownApps[i];
 }
 
-const AppSlot *AppDetect_get(const AppDetect *self, const utf8 *name) {
+const AppSlot *AppDetect_get(const AppDetect *self, string name) {
     if (!self || !name || (*name) == '\0')
         return nullptr;
     for (u32 i = 0; i < kKnownAppCount; i++) {
-        if (CharSequence_equals(CharSequence_cstr(kKnownApps[i].name), CharSequence_cstr(name)))
+        if (string_equals(kKnownApps[i].name, name))
             return &kKnownApps[i];
     }
     return nullptr;
@@ -237,22 +237,22 @@ const AppSlot *AppDetect_get(const AppDetect *self, const utf8 *name) {
 
 /** GETTERS */
 
-const utf8 *AppDetect_getName(const AppDetect *self, const AppSlot *slot) {
+string AppDetect_getName(const AppDetect *self, const AppSlot *slot) {
     (discard)self;
     return slot ? AppSlot_name(slot) : nullptr;
 }
 
-const utf8 *AppDetect_getAltProcs(const AppDetect *self, const AppSlot *slot) {
+string AppDetect_getAltProcs(const AppDetect *self, const AppSlot *slot) {
     (discard)self;
     return slot ? AppSlot_altProcs(slot) : nullptr;
 }
 
-const utf8 *AppDetect_getDisplayName(const AppDetect *self, const AppSlot *slot) {
+string AppDetect_getDisplayName(const AppDetect *self, const AppSlot *slot) {
     (discard)self;
     return slot ? AppSlot_displayName(slot) : nullptr;
 }
 
-const utf8 *AppDetect_getNote(const AppDetect *self, const AppSlot *slot) {
+string AppDetect_getNote(const AppDetect *self, const AppSlot *slot) {
     (discard)self;
     return slot ? AppSlot_note(slot) : nullptr;
 }

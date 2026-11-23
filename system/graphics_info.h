@@ -5,8 +5,8 @@
 
 /** system/graphics_info.h, GPU and graphics capabilities query (Legacy: system/GraphicsInfo.java) */
 
-const utf8 *GraphicsInfo_getGpuName();
-fn        GraphicsInfo_setGpuName(const utf8 *val);
+string GraphicsInfo_getGpuName();
+fn        GraphicsInfo_setGpuName(string val);
 
 i32     GraphicsInfo_getGpuVendorId();
 fn        GraphicsInfo_setGpuVendorId(i32 val);
@@ -14,8 +14,8 @@ fn        GraphicsInfo_setGpuVendorId(i32 val);
 i32     GraphicsInfo_getGpuDeviceId();
 fn        GraphicsInfo_setGpuDeviceId(i32 val);
 
-const utf8 *GraphicsInfo_getPrimaryGraphicsApi();
-fn        GraphicsInfo_setPrimaryGraphicsApi(const utf8 *val);
+string GraphicsInfo_getPrimaryGraphicsApi();
+fn        GraphicsInfo_setPrimaryGraphicsApi(string val);
 
 bool        GraphicsInfo_getUnifiedMemoryEnabled();
 fn        GraphicsInfo_setUnifiedMemoryEnabled(bool val);

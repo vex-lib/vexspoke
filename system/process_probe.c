@@ -43,7 +43,7 @@
  * PRIVATE HELPERS (static pure functions, no state, documented here per
  * Rule 3 so the file reads from the overview alone):
  * ----------------------------------------------------------------------------
- *   processMatches(pid, wanted)  // pid_t + const utf8*, true when the
+ *   processMatches(pid, wanted)  // pid_t + string , true when the
  *                                // pid's executable basename equals
  *                                // wanted (case-insensitive)
  *
@@ -64,12 +64,12 @@
 
 enum { kPidScanCap = 4096 }; /** bounded stack scan; see PRIVATE HELPERS note */
 
-static bool processMatches(pid_t pid, const utf8 *wanted) {
+static bool processMatches(pid_t pid, string wanted) {
     utf8 path[PROC_PIDPATHINFO_MAXSIZE];
     i32 len = proc_pidpath(pid, path, sizeof(path));
     if (len <= 0)
         return false;
-    const utf8 *base = strrchr(path, '/');
+    string base = strrchr(path, '/');
     base = base ? base + 1 : path;
     return strcasecmp(base, wanted) == 0;
 }
@@ -87,7 +87,7 @@ ProcessProbe *ProcessProbe_shared() {
 /** CORE FUNCTIONS */
 
 /** Checks for a matching executable basename; unsupported platforms return false. */
-bool ProcessProbe_isRunning(const ProcessProbe *self, const utf8 *procName) {
+bool ProcessProbe_isRunning(const ProcessProbe *self, string procName) {
     if (!self || !procName || (*procName) == '\0')
         return false;
 #if defined(VEX_PLATFORM_APPLE)
@@ -113,7 +113,7 @@ bool ProcessProbe_isRunning(const ProcessProbe *self, const utf8 *procName) {
 
 /** Checks whether dirPath contains an entry whose name starts with prefix. */
 bool ProcessProbe_isDriverLoaded(const ProcessProbe *self,
-                                 const utf8 *dirPath, const utf8 *prefix) {
+                                 string dirPath, string prefix) {
     if (!self || !dirPath || !prefix || (*prefix) == '\0')
         return false;
     DIR *dir = opendir(dirPath);

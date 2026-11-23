@@ -1,9 +1,10 @@
 #include "vex.h"
 #include "image_mac.h"
+#include "nio/vexspoke_memory.h"
+#include "re/type/re_type.h"
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
-#include <stdlib.h>
 
 ;;DEFINITION
 /**
@@ -12,9 +13,9 @@
  * ============================================================================
  * Native image-decode OS shim. Decodes a PNG or JPG from memory into a raw
  * RGBA8 pixel buffer using CoreGraphics and ImageIO, auto-detecting the
- * format from the source. Returns a malloc'd byte array the caller must
- * free(); width and height are written dest-last into outW/outH. Procedural,
- * no own state, no struct.
+ * format from the source. Returns a Vexspoke_arena() byte array the caller
+ * releases via ImageMac_free(); width and height are written dest-last into
+ * outW/outH. Procedural, no own state, no struct.
  * ============================================================================
  */
 
@@ -26,12 +27,13 @@
  * detect format (PNG, JPEG, etc)
  *
  * STRUCT FIELDS: none, procedural (operates on caller-owned encoded image
- * Bytes; returns a malloc'd RGBA8 buffer the caller frees)
+ * Bytes; returns a Vexspoke_arena() RGBA8 buffer the caller releases via ImageMac_free)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
  * Core Functions:
  *   - ImageMac_decode(fileData, fileSize, outW, outH)
+ *   - ImageMac_free(rgbaData)
  * ============================================================================
  */
 
@@ -61,7 +63,12 @@ any ImageMac_decode(const_any fileData, bytes fileSize, bytes *outW, bytes *outH
     
     bytes bytesPerPixel = 4;
     bytes bytesPerRow = bytesPerPixel * width;
-    any rgbaData = malloc(height * bytesPerRow);
+    if (height == 0 || bytesPerRow > SIZE_MAX / height) {
+        CGImageRelease(image);
+        return nullptr;
+    }
+
+    any rgbaData = MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, height * bytesPerRow);
     
     if (rgbaData) {
         CGColorSpaceRef colorSpace = CGColorSpaceCreateDeviceRGB();
@@ -72,7 +79,7 @@ any ImageMac_decode(const_any fileData, bytes fileSize, bytes *outW, bytes *outH
             CGContextDrawImage(context, CGRectMake(0, 0, width, height), image);
             CGContextRelease(context);
         } else {
-            free(rgbaData);
+            MemoryArena_free(Vexspoke_arena(), rgbaData);
             rgbaData = nullptr;
         }
         CGColorSpaceRelease(colorSpace);
@@ -88,4 +95,9 @@ any ImageMac_decode(const_any fileData, bytes fileSize, bytes *outW, bytes *outH
     }
     
     return rgbaData;
+}
+
+fn ImageMac_free(any rgbaData)
+{
+    MemoryArena_free(Vexspoke_arena(), rgbaData);
 }

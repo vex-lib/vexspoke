@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "system/capture_tool.h"
 #include "system/process_probe.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 
 ;;DEFINITION
@@ -44,12 +44,12 @@
  *
  * SLOT RECORD (CaptureSlot, Rule 3 co-location, zero behavior of its own):
  * ----------------------------------------------------------------------------
- *   const utf8 *slug;         // canonical key, e.g. "obs"
- *   const utf8 *displayName;  // human label, e.g. "OBS Studio"
- *   const utf8 *procKey;      // executable basename; NULL = driver row
- *   const utf8 *driverDir;    // plugin dir scanned; NULL = process row
+ *   string slug;         // canonical key, e.g. "obs"
+ *   string displayName;  // human label, e.g. "OBS Studio"
+ *   string procKey;      // executable basename; nullptr = driver row
+ *   string driverDir;    // plugin dir scanned; nullptr = process row
  *   CaptureKind kind;         // CAPTURE_KIND_SCREEN / STREAM / AUDIO
- *   const utf8 *note;         // caveat; NULL when none
+ *   string note;         // caveat; nullptr when none
  *
  * PRIVATE HELPERS (data only, per-field roles = the SLOT RECORD above):
  * ----------------------------------------------------------------------------
@@ -78,12 +78,12 @@
  */
 
 ;;GETTER
-static inline const utf8 * CaptureSlot_displayName(const CaptureSlot *s)
+static inline string  CaptureSlot_displayName(const CaptureSlot *s)
 {
     return (*s).displayName;
 }
 ;;GETTER
-static inline const utf8 * CaptureSlot_driverDir(const CaptureSlot *s)
+static inline string  CaptureSlot_driverDir(const CaptureSlot *s)
 {
     return (*s).driverDir;
 }
@@ -93,17 +93,17 @@ static inline CaptureKind CaptureSlot_kind(const CaptureSlot *s)
     return (*s).kind;
 }
 ;;GETTER
-static inline const utf8 * CaptureSlot_note(const CaptureSlot *s)
+static inline string  CaptureSlot_note(const CaptureSlot *s)
 {
     return (*s).note;
 }
 ;;GETTER
-static inline const utf8 * CaptureSlot_procKey(const CaptureSlot *s)
+static inline string  CaptureSlot_procKey(const CaptureSlot *s)
 {
     return (*s).procKey;
 }
 ;;GETTER
-static inline const utf8 * CaptureSlot_slug(const CaptureSlot *s)
+static inline string  CaptureSlot_slug(const CaptureSlot *s)
 {
     return (*s).slug;
 }
@@ -138,11 +138,11 @@ const CaptureSlot *CaptureTool_at(const CaptureTool *self, u32 i) {
     return &kCaptureTools[i];
 }
 
-const CaptureSlot *CaptureTool_get(const CaptureTool *self, const utf8 *slug) {
+const CaptureSlot *CaptureTool_get(const CaptureTool *self, string slug) {
     if (!self || !slug || (*slug) == '\0')
         return nullptr;
     for (u32 i = 0; i < kCaptureToolCount; i++) {
-        if (kCaptureTools[i].slug && CharSequence_equals(CharSequence_cstr(kCaptureTools[i].slug), CharSequence_cstr(slug)))
+        if (kCaptureTools[i].slug && string_equals(kCaptureTools[i].slug, slug))
             return &kCaptureTools[i];
     }
     return nullptr;
@@ -151,12 +151,12 @@ const CaptureSlot *CaptureTool_get(const CaptureTool *self, const utf8 *slug) {
 bool CaptureTool_isInstalled(const CaptureTool *self, const CaptureSlot *slot) {
     if (!self || !slot)
         return false;
-    const utf8 *procKey = CaptureSlot_procKey(slot);
+    string procKey = CaptureSlot_procKey(slot);
     if (procKey && (*procKey) != '\0') {
         ProcessProbe *probe = ProcessProbe_shared();
         return ProcessProbe_isRunning(probe, procKey);
     }
-    const utf8 *driverDir = CaptureSlot_driverDir(slot);
+    string driverDir = CaptureSlot_driverDir(slot);
     if (driverDir && (*driverDir) != '\0') {
         ProcessProbe *probe = ProcessProbe_shared();
         return ProcessProbe_isDriverLoaded(probe, driverDir, CaptureSlot_slug(slot));
@@ -167,7 +167,7 @@ bool CaptureTool_isInstalled(const CaptureTool *self, const CaptureSlot *slot) {
 bool CaptureTool_isRunning(const CaptureTool *self, const CaptureSlot *slot) {
     if (!self || !slot)
         return false;
-    const utf8 *procKey = CaptureSlot_procKey(slot);
+    string procKey = CaptureSlot_procKey(slot);
     if (!procKey || (*procKey) == '\0')
         return false;
     ProcessProbe *probe = ProcessProbe_shared();
@@ -198,22 +198,22 @@ u32 CaptureTool_countRunningAll(const CaptureTool *self) {
 
 /** GETTERS */
 
-const utf8 *CaptureTool_getSlug(const CaptureTool *self, const CaptureSlot *slot) {
+string CaptureTool_getSlug(const CaptureTool *self, const CaptureSlot *slot) {
     (discard)self;
     return slot ? CaptureSlot_slug(slot) : nullptr;
 }
 
-const utf8 *CaptureTool_getDisplayName(const CaptureTool *self, const CaptureSlot *slot) {
+string CaptureTool_getDisplayName(const CaptureTool *self, const CaptureSlot *slot) {
     (discard)self;
     return slot ? CaptureSlot_displayName(slot) : nullptr;
 }
 
-const utf8 *CaptureTool_getProcKey(const CaptureTool *self, const CaptureSlot *slot) {
+string CaptureTool_getProcKey(const CaptureTool *self, const CaptureSlot *slot) {
     (discard)self;
     return slot ? CaptureSlot_procKey(slot) : nullptr;
 }
 
-const utf8 *CaptureTool_getDriverDir(const CaptureTool *self, const CaptureSlot *slot) {
+string CaptureTool_getDriverDir(const CaptureTool *self, const CaptureSlot *slot) {
     (discard)self;
     return slot ? CaptureSlot_driverDir(slot) : nullptr;
 }
@@ -224,7 +224,7 @@ CaptureKind CaptureTool_getKind(const CaptureTool *self, const CaptureSlot *slot
     return CaptureSlot_kind(slot);
 }
 
-const utf8 *CaptureTool_getNote(const CaptureTool *self, const CaptureSlot *slot) {
+string CaptureTool_getNote(const CaptureTool *self, const CaptureSlot *slot) {
     (discard)self;
     return slot ? CaptureSlot_note(slot) : nullptr;
 }

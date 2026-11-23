@@ -18,8 +18,8 @@ fn            DisplayMonitor_free(DisplayMonitor *monitor);
 u32        DisplayMonitor_getId(const DisplayMonitor *m);
 fn            DisplayMonitor_setId(DisplayMonitor *m, u32 id);
 
-const utf8     *DisplayMonitor_getName(const DisplayMonitor *m);
-fn            DisplayMonitor_setName(DisplayMonitor *m, const utf8 *name);
+string DisplayMonitor_getName(const DisplayMonitor *m);
+fn            DisplayMonitor_setName(DisplayMonitor *m, string name);
 
 /** Active Physical Pixel Resolution (actual framebuffer pixels) */
 i32         DisplayMonitor_getCurrentWidth(const DisplayMonitor *m);

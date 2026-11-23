@@ -78,21 +78,18 @@ fn SystemDiscovery_bootstrap() {
 
         i32 cpuThreads = 0;
         len = sizeof(cpuThreads);
-        if (sysctlbyname("hw.logicalcpu", &cpuThreads, &len, nullptr, 0) == 0) {
+        if (sysctlbyname("hw.logicalcpu", &cpuThreads, &len, nullptr, 0) == 0)
             HardwareInfo_setCpuThreadCount(cpuThreads);
-        }
 
         i32 cpuCores = 0;
         len = sizeof(cpuCores);
-        if (sysctlbyname("hw.physicalcpu", &cpuCores, &len, nullptr, 0) == 0) {
+        if (sysctlbyname("hw.physicalcpu", &cpuCores, &len, nullptr, 0) == 0)
             HardwareInfo_setCpuCoreCount(cpuCores);
-        }
 
         utf8 model[128] = {0};
         len = sizeof(model) - 1;
-        if (sysctlbyname("hw.model", model, &len, nullptr, 0) == 0) {
+        if (sysctlbyname("hw.model", model, &len, nullptr, 0) == 0)
             HardwareInfo_setDeviceModel(model);
-        }
 
         utf8 brand[128] = {0};
         len = sizeof(brand) - 1;
@@ -114,9 +111,8 @@ fn SystemDiscovery_bootstrap() {
                     NSString *state = (__bridge NSString*) CFDictionaryGetValue(desc, CFSTR(kIOPSPowerSourceStateKey));
                     NSNumber *charging = (__bridge NSNumber*) CFDictionaryGetValue(desc, CFSTR(kIOPSIsChargingKey));
 
-                    if (curCap && maxCap && [maxCap floatValue] > 0.0f) {
+                    if (curCap && maxCap && [maxCap floatValue] > 0.0f)
                         HardwareInfo_setBatteryLevel([curCap floatValue] / [maxCap floatValue]);
-                    }
                     if ([charging boolValue]) {
                         HardwareInfo_setBatteryStatus("Charging");
                     } else if ([state isEqualToString:@kIOPSACPowerValue]) {
@@ -250,9 +246,8 @@ fn SystemDiscovery_bootstrap() {
                 DisplayMonitor_setHdrSupported(m, hdr);
 
                 monitors[i] = m;
-                if (dId == mainDisplayId) {
+                if (dId == mainDisplayId)
                     primary = m;
-                }
             }
 
             if (!primary && displayCount > 0)

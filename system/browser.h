@@ -19,16 +19,16 @@ typedef struct Browser {
 
 /**
  * --- Constructor ---
- * Returns the shared browser launcher handle (static, zero-init, never NULL).
+ * Returns the shared browser launcher handle (static, zero-init, never nullptr).
  */
 Browser *Browser_shared();
 
 /**
  * --- Core functions ---
  * Launch the default browser to navigate to the specified URL.
- * Returns true on successful process spawn; false on NULL, empty or spawn failure.
+ * Returns true on successful process spawn; false on nullptr, empty or spawn failure.
  */
-bool Browser_open(const utf8 *url);
-bool Browser_openUrl(const Browser *self, const utf8 *url);
+bool Browser_open(string url);
+bool Browser_openUrl(const Browser *self, string url);
 
 #endif

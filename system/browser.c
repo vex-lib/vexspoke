@@ -51,7 +51,7 @@ Browser *Browser_shared() {
     return &gSharedBrowser;
 }
 
-bool Browser_openUrl(const Browser *self, const utf8 *url) {
+bool Browser_openUrl(const Browser *self, string url) {
     if (self == nullptr || url == nullptr || *url == '\0')
         return false;
 
@@ -59,7 +59,7 @@ bool Browser_openUrl(const Browser *self, const utf8 *url) {
     HINSTANCE instance = ShellExecuteA(nullptr, "open", url, nullptr, nullptr, SW_SHOWNORMAL);
     return (pointer) instance > 32u;
 #else
-    const utf8 *program =
+    string program =
 #if defined(VEX_PLATFORM_APPLE)
         "open";
 #else
@@ -85,6 +85,6 @@ bool Browser_openUrl(const Browser *self, const utf8 *url) {
 #endif
 }
 
-bool Browser_open(const utf8 *url) {
+bool Browser_open(string url) {
     return Browser_openUrl(Browser_shared(), url);
 }

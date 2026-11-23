@@ -118,9 +118,8 @@ DisplayMonitor **DisplayInfo_getMonitors(bytes *outCount) {
 fn DisplayInfo_setMonitors(DisplayMonitor **monitors, bytes count) {
     if (count > MAX_SYSTEM_MONITORS)
         count = MAX_SYSTEM_MONITORS;
-    for (bytes i = 0; i < count; i++) {
+    for (bytes i = 0; i < count; i++)
         s_monitors[i] = monitors[i];
-    }
     s_monitorCount = (i32)count;
 }
 

@@ -88,48 +88,48 @@ fn HardwareInfo_setHasBattery(bool val) {
     s_hasBattery = val;
 }
 
-const utf8 *HardwareInfo_getOperatingSystem() {
+string HardwareInfo_getOperatingSystem() {
     ensureDiscovered();
     return s_operatingSystem;
 }
 
-fn HardwareInfo_setOperatingSystem(const utf8 *val) {
+fn HardwareInfo_setOperatingSystem(string val) {
     if (val) {
         strncpy(s_operatingSystem, val, sizeof(s_operatingSystem) - 1);
         s_operatingSystem[sizeof(s_operatingSystem) - 1] = '\0';
     }
 }
 
-const utf8 *HardwareInfo_getSystemArchitecture() {
+string HardwareInfo_getSystemArchitecture() {
     ensureDiscovered();
     return s_systemArchitecture;
 }
 
-fn HardwareInfo_setSystemArchitecture(const utf8 *val) {
+fn HardwareInfo_setSystemArchitecture(string val) {
     if (val) {
         strncpy(s_systemArchitecture, val, sizeof(s_systemArchitecture) - 1);
         s_systemArchitecture[sizeof(s_systemArchitecture) - 1] = '\0';
     }
 }
 
-const utf8 *HardwareInfo_getDeviceModel() {
+string HardwareInfo_getDeviceModel() {
     ensureDiscovered();
     return s_deviceModel;
 }
 
-fn HardwareInfo_setDeviceModel(const utf8 *val) {
+fn HardwareInfo_setDeviceModel(string val) {
     if (val) {
         strncpy(s_deviceModel, val, sizeof(s_deviceModel) - 1);
         s_deviceModel[sizeof(s_deviceModel) - 1] = '\0';
     }
 }
 
-const utf8 *HardwareInfo_getCpuBrand() {
+string HardwareInfo_getCpuBrand() {
     ensureDiscovered();
     return s_cpuBrand;
 }
 
-fn HardwareInfo_setCpuBrand(const utf8 *val) {
+fn HardwareInfo_setCpuBrand(string val) {
     if (val) {
         strncpy(s_cpuBrand, val, sizeof(s_cpuBrand) - 1);
         s_cpuBrand[sizeof(s_cpuBrand) - 1] = '\0';
@@ -199,12 +199,12 @@ fn HardwareInfo_setBatteryLevel(f32 val) {
     s_batteryLevel = val;
 }
 
-const utf8 *HardwareInfo_getBatteryStatus() {
+string HardwareInfo_getBatteryStatus() {
     ensureDiscovered();
     return s_batteryStatus;
 }
 
-fn HardwareInfo_setBatteryStatus(const utf8 *val) {
+fn HardwareInfo_setBatteryStatus(string val) {
     if (val) {
         strncpy(s_batteryStatus, val, sizeof(s_batteryStatus) - 1);
         s_batteryStatus[sizeof(s_batteryStatus) - 1] = '\0';

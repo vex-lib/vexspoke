@@ -81,18 +81,25 @@
  */
 
 
+/**
+ * i32 currentWidth - active physical pixels
+ * i32 pointWidth   - logical points
+ * i32 nativeWidth  - hardware panel native pixels
+ * i32 refreshRate  - Hz
+ * f32 dpi          - scale factor / density
+ */
 struct DisplayMonitor {
     u32 id;
     utf8 name[128];
-    i32 currentWidth; /** active physical pixels */
+    i32 currentWidth;
     i32 currentHeight;
-    i32 pointWidth; /** logical points */
+    i32 pointWidth;
     i32 pointHeight;
-    i32 nativeWidth; /** hardware panel native pixels */
+    i32 nativeWidth;
     i32 nativeHeight;
-    i32 refreshRate; /** Hz */
+    i32 refreshRate;
     bool hdrSupported;
-    f32 dpi; /** scale factor / density */
+    f32 dpi;
 };
 
 ;;GETTER
@@ -151,7 +158,7 @@ static inline utf8 *DisplayMonitor_nameMut(DisplayMonitor *s)
     return (*s).name;
 }
 ;;GETTER
-static inline const utf8 *DisplayMonitor_name(const DisplayMonitor *s)
+static inline string DisplayMonitor_name(const DisplayMonitor *s)
 {
     return (*s).name;
 }
@@ -231,11 +238,11 @@ fn DisplayMonitor_setId(DisplayMonitor *m, u32 id) {
         (*DisplayMonitor_idMut(m)) = id;
 }
 
-const utf8 *DisplayMonitor_getName(const DisplayMonitor *m) {
+string DisplayMonitor_getName(const DisplayMonitor *m) {
     return m ? DisplayMonitor_name(m) : "";
 }
 
-fn DisplayMonitor_setName(DisplayMonitor *m, const utf8 *name) {
+fn DisplayMonitor_setName(DisplayMonitor *m, string name) {
     if (!m)
         return;
     if (name) {
