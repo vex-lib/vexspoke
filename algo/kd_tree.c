@@ -3,7 +3,10 @@
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
+;;FINAL
+;;DECONSTRUCT
 ;;DEFINITION
 /**
  * ============================================================================
@@ -65,29 +68,62 @@
 
 
 ;;GETTER
-static inline u8 KdNode_axis(const KdNode *s) { return (*s).axis; }
+static inline u8 KdNode_axis(const KdNode *s)
+{
+    return (*s).axis;
+}
 ;;SETTER
-static inline fn KdNode_setAxis(KdNode *s, u8 v) { (*s).axis = v; }
+static inline fn KdNode_setAxis(KdNode *s, u8 v)
+{
+    (*s).axis = v;
+}
 ;;GETTER
-static inline struct KdNode * KdNode_left(const KdNode *s) { return (*s).left; }
+static inline struct KdNode * KdNode_left(const KdNode *s)
+{
+    return (*s).left;
+}
 ;;SETTER
-static inline fn KdNode_setLeft(KdNode *s, struct KdNode * v) { (*s).left = v; }
+static inline fn KdNode_setLeft(KdNode *s, struct KdNode * v)
+{
+    (*s).left = v;
+}
 ;;GETTER
-static inline KdPoint KdNode_point(const KdNode *s) { return (*s).point; }
+static inline KdPoint KdNode_point(const KdNode *s)
+{
+    return (*s).point;
+}
 ;;SETTER
-static inline fn KdNode_setPoint(KdNode *s, KdPoint v) { (*s).point = v; }
+static inline fn KdNode_setPoint(KdNode *s, KdPoint v)
+{
+    (*s).point = v;
+}
 ;;GETTER
-static inline struct KdNode * KdNode_right(const KdNode *s) { return (*s).right; }
+static inline struct KdNode * KdNode_right(const KdNode *s)
+{
+    return (*s).right;
+}
 ;;SETTER
-static inline fn KdNode_setRight(KdNode *s, struct KdNode * v) { (*s).right = v; }
+static inline fn KdNode_setRight(KdNode *s, struct KdNode * v)
+{
+    (*s).right = v;
+}
 
 
 ;;SETTER
-static inline fn KdTree_setCount(KdTree *s, bytes v) { (*s).count = v; }
+static inline fn KdTree_setCount(KdTree *s, bytes v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline KdNode * KdTree_root(const KdTree *s) { return (*s).root; }
+static inline KdNode * KdTree_root(const KdTree *s)
+{
+    return (*s).root;
+}
 ;;SETTER
-static inline fn KdTree_setRoot(KdTree *s, KdNode * v) { (*s).root = v; }
+static inline fn KdTree_setRoot(KdTree *s, KdNode * v)
+{
+    (*s).root = v;
+}
 
 static fn swapPoints(KdPoint *a, KdPoint *b) {
     KdPoint tmp = *a;
@@ -114,7 +150,8 @@ static fn quickSelectAxis(KdPoint *points, bytes left, bytes right, bytes k, u8 
         if (pivotIdx == k) {
             return;
         } else if (k < pivotIdx) {
-            if (pivotIdx == 0) break;
+            if (pivotIdx == 0)
+                break;
             right = pivotIdx - 1;
         } else {
             left = pivotIdx + 1;
@@ -123,15 +160,17 @@ static fn quickSelectAxis(KdPoint *points, bytes left, bytes right, bytes k, u8 
 }
 
 static KdNode *KdTree_buildRecursive(KdPoint *points, bytes left, bytes right, u8 depth) {
-    if (left > right) return nullptr;
+    if (left > right)
+        return nullptr;
 
     u8 axis = depth % 3;
     bytes mid = left + (right - left) / 2;
 
     quickSelectAxis(points, left, right, mid, axis);
 
-    KdNode *node = (KdNode*) Memory_alloc(TYPE_BYTE_ARRAY, sizeof(KdNode));
-    if (node == nullptr) return nullptr;
+    KdNode *node = (KdNode*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), sizeof(KdNode));
+    if (node == nullptr)
+        return nullptr;
 
     KdNode_setPoint(node, points[mid]);
     KdNode_setAxis(node, axis);
@@ -142,10 +181,12 @@ static KdNode *KdTree_buildRecursive(KdPoint *points, bytes left, bytes right, u
 }
 
 KdTree *KdTree_build(KdPoint *points, bytes count) {
-    if (points == nullptr || count == 0) return nullptr;
+    if (points == nullptr || count == 0)
+        return nullptr;
 
-    KdTree *tree = (KdTree*) Memory_alloc(TYPE_BYTE_ARRAY, sizeof(KdTree));
-    if (tree == nullptr) return nullptr;
+    KdTree *tree = (KdTree*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), sizeof(KdTree));
+    if (tree == nullptr)
+        return nullptr;
 
     KdTree_setCount(tree, count);
     KdTree_setRoot(tree, KdTree_buildRecursive(points, 0, count - 1, 0));
@@ -153,14 +194,18 @@ KdTree *KdTree_build(KdPoint *points, bytes count) {
 }
 
 static fn KdNode_freeRecursive(KdNode *node) {
-    if (node == nullptr) return;
-    if (KdNode_left(node) != nullptr) KdNode_freeRecursive(KdNode_left(node));
-    if (KdNode_right(node) != nullptr) KdNode_freeRecursive(KdNode_right(node));
+    if (node == nullptr)
+        return;
+    if (KdNode_left(node) != nullptr)
+        KdNode_freeRecursive(KdNode_left(node));
+    if (KdNode_right(node) != nullptr)
+        KdNode_freeRecursive(KdNode_right(node));
     Memory_free(node);
 }
 
 fn KdTree_free(KdTree *tree) {
-    if (tree == nullptr) return;
+    if (tree == nullptr)
+        return;
     if (KdTree_root(tree) != nullptr) {
         KdNode_freeRecursive(KdTree_root(tree));
         KdTree_setRoot(tree, nullptr);
@@ -179,7 +224,8 @@ static fn nearestRecursive(const KdNode *node,
                              const f32   query[3],
                              KdPoint      *bestPoint,
                              f32        *bestDistSq) {
-    if (node == nullptr) return;
+    if (node == nullptr)
+        return;
 
     KdPoint point = KdNode_point(node);
     f32 d = distSq(query, point.coord);
@@ -194,10 +240,8 @@ static fn nearestRecursive(const KdNode *node,
     const KdNode *nearChild = (planeDelta <= 0.0f) ? KdNode_left(node) : KdNode_right(node);
     const KdNode *farChild  = (planeDelta <= 0.0f) ? KdNode_right(node) : KdNode_left(node);
 
-    // Search near side first
     nearestRecursive(nearChild, query, bestPoint, bestDistSq);
 
-    // Check if far side could possibly contain a closer point
     if (planeDelta * planeDelta < *bestDistSq) {
         nearestRecursive(farChild, query, bestPoint, bestDistSq);
     }
@@ -225,13 +269,15 @@ static bytes radiusRecursive(const KdNode *node,
                               u64     *outPayloads,
                               bytes        maxCount,
                               bytes        count) {
-    if (node == nullptr || count >= maxCount) return count;
+    if (node == nullptr || count >= maxCount)
+        return count;
 
     KdPoint point = KdNode_point(node);
     f32 d = distSq(query, point.coord);
     if (d <= radiusSq) {
         outPayloads[count++] = point.payload;
-        if (count >= maxCount) return count;
+        if (count >= maxCount)
+            return count;
     }
 
     u8 axis = KdNode_axis(node);

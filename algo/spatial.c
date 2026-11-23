@@ -19,7 +19,7 @@
  * ============================================================================
  * Compact spatial indexing helpers.
  *
- * STRUCT FIELDS: none — procedural coordinate transforms
+ * STRUCT FIELDS: none, procedural coordinate transforms
  *
  * FUNCTION REGISTRY:
  *   - Spatial_morton3D(x, y, z) : interleave three 21-bit axes

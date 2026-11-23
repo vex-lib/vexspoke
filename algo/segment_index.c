@@ -1,8 +1,10 @@
-// algo/segment_index.c — positional segment index for dotted-name search.
-//
-// Postings are the phrase-search shape: segment -> (entry, position). A query
-// walks the rarest segment's postings and verifies the rest with a binary
-// search. Cold path only.
+/**
+ * algo/segment_index.c, positional segment index for dotted-name search.
+ *
+ * Postings are the phrase-search shape: segment -> (entry, position). A query
+ * walks the rarest segment's postings and verifies the rest with a binary
+ * search. Cold path only.
+ */
 
 #include "vex.h"
 #include "algo/segment_index.h"
@@ -10,6 +12,8 @@
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
 #include "substrate/variable/variable_slot.h"
+#include "nio/vexspoke_memory.h"
+#include "re/primitive/char_sequence.h"
 
 ;;DEFINITION
 /**
@@ -23,7 +27,7 @@
  * "resolve each segment's list, walk the rarest, verify the rest contiguously".
  *
  * Ranking: exact (whole name) > suffix (trailing segments) > contiguous; ties by
- * match start, then shorter name, then lexicographic — deterministic.
+ * match start, then shorter name, then lexicographic, deterministic.
  *
  * Path temperature: cold. The query walk is the cold rendezvous and carries the
  * ;;INTENTION marker (the Cold-Only Reflection Law); it must never run on a
@@ -51,7 +55,7 @@
  * ----------------------------------------------------------------------------
  *   SegmentPosting entry;    // u32 + the entry id
  *   SegmentPosting position; // u32 + the segment position
- *   SegmentEntry name;       // char[24] + the folded dotted name
+ *   SegmentEntry name;       // utf8[24] + the folded dotted name
  *   SegmentEntry payload;    // pointer + the caller's value
  *   SegmentEntry segments;   // u32 + the segment count
  *   SegmentEntry pad;        // u32 + explicit row padding
@@ -96,52 +100,115 @@
 
 
 ;;GETTER
-static inline u32 SegmentMatch_entry(const SegmentMatch *s) { return (*s).entry; }
+static inline u32 SegmentMatch_entry(const SegmentMatch *s)
+{
+    return (*s).entry;
+}
 ;;GETTER
-static inline u32 SegmentMatch_start(const SegmentMatch *s) { return (*s).start; }
+static inline u32 SegmentMatch_start(const SegmentMatch *s)
+{
+    return (*s).start;
+}
 ;;GETTER
-static inline u32 SegmentMatch_tier(const SegmentMatch *s) { return (*s).tier; }
+static inline u32 SegmentMatch_tier(const SegmentMatch *s)
+{
+    return (*s).tier;
+}
 
 ;;GETTER
-static inline char *SegmentEntry_nameMut(SegmentEntry *s) { return (*s).name; }
+static inline utf8 *SegmentEntry_nameMut(SegmentEntry *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline const char *SegmentEntry_name(const SegmentEntry *s) { return (*s).name; }
+static inline const utf8 *SegmentEntry_name(const SegmentEntry *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline pointer SegmentEntry_payload(const SegmentEntry *s) { return (*s).payload; }
+static inline pointer SegmentEntry_payload(const SegmentEntry *s)
+{
+    return (*s).payload;
+}
 ;;SETTER
-static inline fn SegmentEntry_setPayload(SegmentEntry *s, pointer v) { (*s).payload = v; }
+static inline fn SegmentEntry_setPayload(SegmentEntry *s, pointer v)
+{
+    (*s).payload = v;
+}
 ;;GETTER
-static inline u32 SegmentEntry_segments(const SegmentEntry *s) { return (*s).segments; }
+static inline u32 SegmentEntry_segments(const SegmentEntry *s)
+{
+    return (*s).segments;
+}
 ;;SETTER
-static inline fn SegmentEntry_setSegments(SegmentEntry *s, u32 v) { (*s).segments = v; }
+static inline fn SegmentEntry_setSegments(SegmentEntry *s, u32 v)
+{
+    (*s).segments = v;
+}
 
 ;;GETTER
-static inline bool SegmentIndex_active(const SegmentIndex *s) { return (*s).active; }
+static inline bool SegmentIndex_active(const SegmentIndex *s)
+{
+    return (*s).active;
+}
 ;;SETTER
-static inline fn SegmentIndex_setActive(SegmentIndex *s, bool v) { (*s).active = v; }
+static inline fn SegmentIndex_setActive(SegmentIndex *s, bool v)
+{
+    (*s).active = v;
+}
 ;;GETTER
-static inline u32 SegmentIndex_countRaw(const SegmentIndex *s) { return (*s).count; }
+static inline u32 SegmentIndex_countRaw(const SegmentIndex *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn SegmentIndex_setCount(SegmentIndex *s, u32 v) { (*s).count = v; }
+static inline fn SegmentIndex_setCount(SegmentIndex *s, u32 v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline ChunkedList * SegmentIndex_entries(const SegmentIndex *s) { return (*s).entries; }
+static inline ChunkedList * SegmentIndex_entries(const SegmentIndex *s)
+{
+    return (*s).entries;
+}
 ;;SETTER
-static inline fn SegmentIndex_setEntries(SegmentIndex *s, ChunkedList * v) { (*s).entries = v; }
+static inline fn SegmentIndex_setEntries(SegmentIndex *s, ChunkedList * v)
+{
+    (*s).entries = v;
+}
 ;;GETTER
-static inline VariableHashMap * SegmentIndex_postings(const SegmentIndex *s) { return (*s).postings; }
+static inline VariableHashMap * SegmentIndex_postings(const SegmentIndex *s)
+{
+    return (*s).postings;
+}
 ;;SETTER
-static inline fn SegmentIndex_setPostings(SegmentIndex *s, VariableHashMap * v) { (*s).postings = v; }
+static inline fn SegmentIndex_setPostings(SegmentIndex *s, VariableHashMap * v)
+{
+    (*s).postings = v;
+}
 
 ;;GETTER
-static inline u32 SegmentPosting_entry(const SegmentPosting *s) { return (*s).entry; }
+static inline u32 SegmentPosting_entry(const SegmentPosting *s)
+{
+    return (*s).entry;
+}
 ;;SETTER
-static inline fn SegmentPosting_setEntry(SegmentPosting *s, u32 v) { (*s).entry = v; }
+static inline fn SegmentPosting_setEntry(SegmentPosting *s, u32 v)
+{
+    (*s).entry = v;
+}
 ;;GETTER
-static inline u32 SegmentPosting_position(const SegmentPosting *s) { return (*s).position; }
+static inline u32 SegmentPosting_position(const SegmentPosting *s)
+{
+    return (*s).position;
+}
 ;;SETTER
-static inline fn SegmentPosting_setPosition(SegmentPosting *s, u32 v) { (*s).position = v; }
+static inline fn SegmentPosting_setPosition(SegmentPosting *s, u32 v)
+{
+    (*s).position = v;
+}
 
-// PRIVATE HELPERS
+/** PRIVATE HELPERS */
 
 static const SegmentEntry *entryAt(const SegmentIndex *index, u32 entry) {
     if (!index || !SegmentIndex_entries(index))
@@ -149,10 +216,12 @@ static const SegmentEntry *entryAt(const SegmentIndex *index, u32 entry) {
     return (const SegmentEntry*) ChunkedList_slot(SegmentIndex_entries(index), entry);
 }
 
-// Append one posting (entry, position) for `segment`, minting the segment's
-// list on first use. Postings stay sorted by entry because entries are added in
-// order, so findPosting can binary search.
-static bool postSegment(SegmentIndex *index, u32 entry, u32 position, const char *segment) {
+/**
+ * Append one posting (entry, position) for `segment`, minting the segment's
+ * list on first use. Postings stay sorted by entry because entries are added in
+ * order, so findPosting can binary search.
+ */
+static bool postSegment(SegmentIndex *index, u32 entry, u32 position, const utf8 *segment) {
     VariableHashMap *postings = SegmentIndex_postings(index);
     pointer existing = VariableHashMap_get(postings, segment);
     ChunkedList *list = nullptr;
@@ -175,7 +244,7 @@ static bool postSegment(SegmentIndex *index, u32 entry, u32 position, const char
     return true;
 }
 
-// Binary search by entry, then scan the equal-entry run for the position.
+/** Binary search by entry, then scan the equal-entry run for the position. */
 static bool findPosting(const ChunkedList *list, u32 entry, u32 position) {
     if (!list)
         return false;
@@ -202,15 +271,16 @@ static bool findPosting(const ChunkedList *list, u32 entry, u32 position) {
     return false;
 }
 
-// Fold a path and split it into up to SEGMENT_QUERY_SEGMENTS_MAX segments.
-static bytes splitFold(const char *path, char segs[][SEGMENT_NAME_BYTES]) {
-    char folded[SEGMENT_NAME_BYTES];
+/** Fold a path and split it into up to SEGMENT_QUERY_SEGMENTS_MAX segments. */
+static bytes splitFold(const utf8 *path, utf8 segs[][SEGMENT_NAME_BYTES]) {
+    utf8 folded[SEGMENT_NAME_BYTES];
     if (!VariableSlot_foldName(path, folded))
         return 0u;
     bytes n = 0u;
-    const char *p = folded;
+    const utf8 *p = folded;
     while (*p != '\0' && n < SEGMENT_QUERY_SEGMENTS_MAX) {
-        const char *dot = strchr(p, '.');
+        bytes dotIdx = CharSequence_findChar(CharSequence_cstr(p), '.');
+        const utf8 *dot = dotIdx == SIZE_MAX ? nullptr : p + dotIdx;
         bytes len = dot ? (bytes)(dot - p) : strlen(p);
         if (len == 0u || len >= SEGMENT_NAME_BYTES)
             return 0u;
@@ -224,7 +294,7 @@ static bytes splitFold(const char *path, char segs[][SEGMENT_NAME_BYTES]) {
     return n;
 }
 
-// Ranking: tier, then match start, then shorter name, then lexicographic.
+/** Ranking: tier, then match start, then shorter name, then lexicographic. */
 static bool matchBefore(const SegmentIndex *index, const SegmentMatch *a, const SegmentMatch *b) {
     if (SegmentMatch_tier(a) != SegmentMatch_tier(b))
         return SegmentMatch_tier(a) < SegmentMatch_tier(b);
@@ -238,10 +308,10 @@ static bool matchBefore(const SegmentIndex *index, const SegmentMatch *a, const 
     bytes lb = strlen(SegmentEntry_name(eb));
     if (la != lb)
         return la < lb;
-    return strcmp(SegmentEntry_name(ea), SegmentEntry_name(eb)) < 0;
+    return CharSequence_compare(CharSequence_cstr(SegmentEntry_name(ea)), CharSequence_cstr(SegmentEntry_name(eb))) < 0;
 }
 
-// Insert into the bounded best-first output array (top-`cap`, insertion sort).
+/** Insert into the bounded best-first output array (top-`cap`, insertion sort). */
 static fn insertMatch(const SegmentIndex *index, SegmentMatch *out, bytes cap, bytes *kept, const SegmentMatch *m) {
     bytes pos = 0u;
     while (pos < *kept && !matchBefore(index, m, &out[pos]))
@@ -258,17 +328,18 @@ static fn insertMatch(const SegmentIndex *index, SegmentMatch *out, bytes cap, b
     out[pos] = *m;
 }
 
-typedef struct BuildCtx {
-    SegmentIndex *index;
-} BuildCtx;
+
 
 ;;GETTER
-static inline SegmentIndex * BuildCtx_index(const BuildCtx *s) { return (*s).index; }
+static inline SegmentIndex * BuildCtx_index(const BuildCtx *s)
+{
+    return (*s).index;
+}
 
 
 static fn buildFn(VariableSlot *slot, any userdata) {
     BuildCtx *ctx = (BuildCtx*) userdata;
-    const char *name = VariableSlot_getName(slot);
+    const utf8 *name = VariableSlot_getName(slot);
     if (!name)
         return;
     SegmentIndex_add(BuildCtx_index(ctx), name, (pointer) slot);
@@ -281,15 +352,15 @@ static fn freePostingsFn(VariableSlot *slot, any userdata) {
         ChunkedList_free((ChunkedList*) value);
 }
 
-// PATH SPLITTING
+/** PATH SPLITTING */
 
-bytes SegmentIndex_segmentCount(const char *path) {
+bytes SegmentIndex_segmentCount(const utf8 *path) {
     if (!path || path[0] == '\0')
         return 0u;
     bytes count = 0u;
     bytes len = 0u;
-    for (const char *p = path; ; p++) {
-        char c = *p;
+    for (const utf8 *p = path; ; p++) {
+        utf8 c = *p;
         if (c != '\0' && c != '.') {
             len++;
             if (len > SEGMENT_NAME_MAX)
@@ -305,16 +376,16 @@ bytes SegmentIndex_segmentCount(const char *path) {
     }
 }
 
-i32 SegmentIndex_segment(const char *path, bytes index, char *out, bytes cap) {
+i32 SegmentIndex_segment(const utf8 *path, bytes index, utf8 *out, bytes cap) {
     if (!path || !out || cap == 0u)
         return -1;
     if (SegmentIndex_segmentCount(path) <= index)
         return -1;
     bytes seg = 0u;
-    const char *start = path;
-    const char *p = path;
+    const utf8 *start = path;
+    const utf8 *p = path;
     for (; ; p++) {
-        char c = *p;
+        utf8 c = *p;
         if (c != '\0' && c != '.')
             continue;
         bytes len = (bytes)(p - start);
@@ -334,7 +405,7 @@ i32 SegmentIndex_segment(const char *path, bytes index, char *out, bytes cap) {
     }
 }
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
 bool SegmentIndex_init(SegmentIndex *index) {
     if (!index)
@@ -371,7 +442,7 @@ fn SegmentIndex_shutdown(SegmentIndex *index) {
 }
 
 SegmentIndex *SegmentIndex_0() {
-    SegmentIndex *index = (SegmentIndex*) Memory_alloc(TYPE_SEGMENT_INDEX, sizeof(SegmentIndex));
+    SegmentIndex *index = (SegmentIndex*) Memory_alloc(TYPE_SEGMENT_INDEX, Vexspoke_arena(), sizeof(SegmentIndex));
     if (!index)
         return nullptr;
     if (!SegmentIndex_init(index)) {
@@ -388,7 +459,7 @@ fn SegmentIndex_free(SegmentIndex *index) {
     Memory_free(index);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 fn SegmentIndex_clear(SegmentIndex *index) {
     if (!index || !SegmentIndex_active(index))
@@ -404,10 +475,10 @@ fn SegmentIndex_clear(SegmentIndex *index) {
         SegmentIndex_setActive(index, false);
 }
 
-u32 SegmentIndex_add(SegmentIndex *index, const char *name, pointer payload) {
+u32 SegmentIndex_add(SegmentIndex *index, const utf8 *name, pointer payload) {
     if (!index || !SegmentIndex_active(index))
         return SEGMENT_ENTRY_NONE;
-    char folded[SEGMENT_NAME_BYTES];
+    utf8 folded[SEGMENT_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return SEGMENT_ENTRY_NONE;
     SegmentEntry *row = (SegmentEntry*) ChunkedList_addSlot(SegmentIndex_entries(index));
@@ -419,11 +490,12 @@ u32 SegmentIndex_add(SegmentIndex *index, const char *name, pointer payload) {
     u32 entry = ChunkedList_size(SegmentIndex_entries(index)) - 1u;
 
     u32 position = 0u;
-    const char *p = folded;
+    const utf8 *p = folded;
     while (*p != '\0') {
-        const char *dot = strchr(p, '.');
+        bytes dotIdx = CharSequence_findChar(CharSequence_cstr(p), '.');
+        const utf8 *dot = dotIdx == SIZE_MAX ? nullptr : p + dotIdx;
         bytes len = dot ? (bytes)(dot - p) : strlen(p);
-        char segment[SEGMENT_NAME_BYTES];
+        utf8 segment[SEGMENT_NAME_BYTES];
         memcpy(segment, p, len);
         segment[len] = '\0';
         if (!postSegment(index, entry, position, segment)) {
@@ -459,13 +531,13 @@ bytes SegmentIndex_buildFromMini(SegmentIndex *index, VariableMiniMap *map) {
     return SegmentIndex_count(index);
 }
 
-bytes SegmentIndex_query(const SegmentIndex *index, const char *query, SegmentMatch *out, bytes cap, bool *outTruncated) {
+bytes SegmentIndex_query(const SegmentIndex *index, const utf8 *query, SegmentMatch *out, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!index || !SegmentIndex_active(index) || !query || !out || cap == 0u)
         return 0u;
 
-    char segs[SEGMENT_QUERY_SEGMENTS_MAX][SEGMENT_NAME_BYTES];
+    utf8 segs[SEGMENT_QUERY_SEGMENTS_MAX][SEGMENT_NAME_BYTES];
     bytes qn = splitFold(query, segs);
     if (qn == 0u)
         return 0u;
@@ -527,7 +599,7 @@ bytes SegmentIndex_query(const SegmentIndex *index, const char *query, SegmentMa
     return total;
 }
 
-// GETTERS
+/** GETTERS */
 
 u32 SegmentIndex_count(const SegmentIndex *index) {
     return index ? SegmentIndex_countRaw(index) : 0u;
@@ -539,9 +611,9 @@ bool SegmentIndex_isEmpty(const SegmentIndex *index) {
     return SegmentIndex_count(index) == 0u;
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
-fn SegmentIndex_toString(const SegmentIndex *index, char *dest, bytes cap, bool *outTruncated) {
+fn SegmentIndex_toString(const SegmentIndex *index, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!dest || cap == 0u)
@@ -557,7 +629,7 @@ fn SegmentIndex_toString(const SegmentIndex *index, char *dest, bytes cap, bool 
     }
 }
 
-fn SegmentIndex_toStringStruct(const SegmentIndex *index, char *dest, bytes cap, bool *outTruncated) {
+fn SegmentIndex_toStringStruct(const SegmentIndex *index, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!dest || cap == 0u)

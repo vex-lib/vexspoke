@@ -113,4 +113,4 @@ bool BvhTree_intersect_ray(const BvhTree *tree, const BvhRay *ray, BvhRayHit *hi
 }
 #endif
 
-#endif // VEXSPOKE_ALGO_BVH_H
+#endif /** VEXSPOKE_ALGO_BVH_H */

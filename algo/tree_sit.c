@@ -51,52 +51,121 @@
 
 
 ;;GETTER
-static inline u32 TreeSitNode_child_count(const TreeSitNode *s) { return (*s).child_count; }
+static inline u32 TreeSitNode_child_count(const TreeSitNode *s)
+{
+    return (*s).child_count;
+}
 ;;SETTER
-static inline fn TreeSitNode_setChild_count(TreeSitNode *s, u32 v) { (*s).child_count = v; }
+static inline fn TreeSitNode_setChild_count(TreeSitNode *s, u32 v)
+{
+    (*s).child_count = v;
+}
 ;;GETTER
-static inline i32 TreeSitNode_first_child(const TreeSitNode *s) { return (*s).first_child; }
+static inline i32 TreeSitNode_first_child(const TreeSitNode *s)
+{
+    return (*s).first_child;
+}
 ;;SETTER
-static inline fn TreeSitNode_setFirst_child(TreeSitNode *s, i32 v) { (*s).first_child = v; }
+static inline fn TreeSitNode_setFirst_child(TreeSitNode *s, i32 v)
+{
+    (*s).first_child = v;
+}
 ;;SETTER
-static inline fn TreeSitNode_setId(TreeSitNode *s, u32 v) { (*s).id = v; }
+static inline fn TreeSitNode_setId(TreeSitNode *s, u32 v)
+{
+    (*s).id = v;
+}
 ;;SETTER
-static inline fn TreeSitNode_setKind(TreeSitNode *s, u16 v) { (*s).kind = v; }
+static inline fn TreeSitNode_setKind(TreeSitNode *s, u16 v)
+{
+    (*s).kind = v;
+}
 ;;GETTER
-static inline i32 TreeSitNode_next_sibling(const TreeSitNode *s) { return (*s).next_sibling; }
+static inline i32 TreeSitNode_next_sibling(const TreeSitNode *s)
+{
+    return (*s).next_sibling;
+}
 ;;SETTER
-static inline fn TreeSitNode_setNext_sibling(TreeSitNode *s, i32 v) { (*s).next_sibling = v; }
+static inline fn TreeSitNode_setNext_sibling(TreeSitNode *s, i32 v)
+{
+    (*s).next_sibling = v;
+}
 ;;SETTER
-static inline fn TreeSitNode_setParent(TreeSitNode *s, i32 v) { (*s).parent = v; }
+static inline fn TreeSitNode_setParent(TreeSitNode *s, i32 v)
+{
+    (*s).parent = v;
+}
 ;;SETTER
-static inline fn TreeSitNode_setPayload(TreeSitNode *s, any v) { (*s).payload = v; }
+static inline fn TreeSitNode_setPayload(TreeSitNode *s, any v)
+{
+    (*s).payload = v;
+}
 ;;SETTER
-static inline fn TreeSitNode_setPrev_sibling(TreeSitNode *s, i32 v) { (*s).prev_sibling = v; }
+static inline fn TreeSitNode_setPrev_sibling(TreeSitNode *s, i32 v)
+{
+    (*s).prev_sibling = v;
+}
 ;;GETTER
-static inline TreeSitSpan TreeSitNode_span(const TreeSitNode *s) { return (*s).span; }
+static inline TreeSitSpan TreeSitNode_span(const TreeSitNode *s)
+{
+    return (*s).span;
+}
 ;;SETTER
-static inline fn TreeSitNode_setSpan(TreeSitNode *s, TreeSitSpan v) { (*s).span = v; }
+static inline fn TreeSitNode_setSpan(TreeSitNode *s, TreeSitSpan v)
+{
+    (*s).span = v;
+}
 ;;SETTER
-static inline fn TreeSitNode_setSymbol_name(TreeSitNode *s, const char * v) { (*s).symbol_name = v; }
+static inline fn TreeSitNode_setSymbol_name(TreeSitNode *s, const utf8 * v)
+{
+    (*s).symbol_name = v;
+}
 
 ;;GETTER
-static inline u32 TreeSitTree_node_capacity(const TreeSitTree *s) { return (*s).node_capacity; }
+static inline u32 TreeSitTree_node_capacity(const TreeSitTree *s)
+{
+    return (*s).node_capacity;
+}
 ;;SETTER
-static inline fn TreeSitTree_setNode_capacity(TreeSitTree *s, u32 v) { (*s).node_capacity = v; }
+static inline fn TreeSitTree_setNode_capacity(TreeSitTree *s, u32 v)
+{
+    (*s).node_capacity = v;
+}
 ;;GETTER
-static inline u32 TreeSitTree_node_count(const TreeSitTree *s) { return (*s).node_count; }
+static inline u32 TreeSitTree_node_count(const TreeSitTree *s)
+{
+    return (*s).node_count;
+}
 ;;GETTER
-static inline u32 *TreeSitTree_node_countMut(TreeSitTree *s) { return &(*s).node_count; }
+static inline u32 *TreeSitTree_node_countMut(TreeSitTree *s)
+{
+    return &(*s).node_count;
+}
 ;;SETTER
-static inline fn TreeSitTree_setNode_count(TreeSitTree *s, u32 v) { (*s).node_count = v; }
+static inline fn TreeSitTree_setNode_count(TreeSitTree *s, u32 v)
+{
+    (*s).node_count = v;
+}
 ;;GETTER
-static inline TreeSitNode * TreeSitTree_nodes(const TreeSitTree *s) { return (*s).nodes; }
+static inline TreeSitNode * TreeSitTree_nodes(const TreeSitTree *s)
+{
+    return (*s).nodes;
+}
 ;;SETTER
-static inline fn TreeSitTree_setNodes(TreeSitTree *s, TreeSitNode * v) { (*s).nodes = v; }
+static inline fn TreeSitTree_setNodes(TreeSitTree *s, TreeSitNode * v)
+{
+    (*s).nodes = v;
+}
 ;;GETTER
-static inline i32 TreeSitTree_root(const TreeSitTree *s) { return (*s).root; }
+static inline i32 TreeSitTree_root(const TreeSitTree *s)
+{
+    return (*s).root;
+}
 ;;SETTER
-static inline fn TreeSitTree_setRoot(TreeSitTree *s, i32 v) { (*s).root = v; }
+static inline fn TreeSitTree_setRoot(TreeSitTree *s, i32 v)
+{
+    (*s).root = v;
+}
 
 ;;INTENTION("AST node graph representation and hierarchy traversal")
 
@@ -131,7 +200,7 @@ fn TreeSitTree_destroy(TreeSitTree *tree) {
 i32 TreeSitTree_add_node(
     i32 parent_idx,
     u16 kind,
-    const char *symbol_name,
+    const utf8 *symbol_name,
     TreeSitSpan span,
     TreeSitTree *tree
 ) {
@@ -259,7 +328,7 @@ i32 TreeSitTree_find_by_byte(const TreeSitTree *tree, u32 byte_offset) {
         TreeSitSpan span = TreeSitNode_span(node);
         if (byte_offset >= span.start_byte && byte_offset <= span.end_byte) {
             best_match = curr;
-            curr = TreeSitNode_first_child(node); // Drill down into finer-grained child
+            curr = TreeSitNode_first_child(node);
         } else {
             curr = TreeSitNode_next_sibling(node);
         }

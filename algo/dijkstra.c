@@ -3,30 +3,63 @@
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;GETTER
-static inline u32 DijkstraGraph_nodeCount(const DijkstraGraph *s) { return (*s).nodeCount; }
+static inline u32 DijkstraGraph_nodeCount(const DijkstraGraph *s)
+{
+    return (*s).nodeCount;
+}
 ;;SETTER
-static inline fn DijkstraGraph_setNodeCount(DijkstraGraph *s, u32 v) { (*s).nodeCount = v; }
+static inline fn DijkstraGraph_setNodeCount(DijkstraGraph *s, u32 v)
+{
+    (*s).nodeCount = v;
+}
 ;;GETTER
-static inline DijkstraNode * DijkstraGraph_nodes(const DijkstraGraph *s) { return (*s).nodes; }
+static inline DijkstraNode * DijkstraGraph_nodes(const DijkstraGraph *s)
+{
+    return (*s).nodes;
+}
 ;;SETTER
-static inline fn DijkstraGraph_setNodes(DijkstraGraph *s, DijkstraNode * v) { (*s).nodes = v; }
+static inline fn DijkstraGraph_setNodes(DijkstraGraph *s, DijkstraNode * v)
+{
+    (*s).nodes = v;
+}
 
 ;;GETTER
-static inline u32 DijkstraNode_edgeCapacity(const DijkstraNode *s) { return (*s).edgeCapacity; }
+static inline u32 DijkstraNode_edgeCapacity(const DijkstraNode *s)
+{
+    return (*s).edgeCapacity;
+}
 ;;SETTER
-static inline fn DijkstraNode_setEdgeCapacity(DijkstraNode *s, u32 v) { (*s).edgeCapacity = v; }
+static inline fn DijkstraNode_setEdgeCapacity(DijkstraNode *s, u32 v)
+{
+    (*s).edgeCapacity = v;
+}
 ;;GETTER
-static inline u32 DijkstraNode_edgeCount(const DijkstraNode *s) { return (*s).edgeCount; }
+static inline u32 DijkstraNode_edgeCount(const DijkstraNode *s)
+{
+    return (*s).edgeCount;
+}
 ;;SETTER
-static inline fn DijkstraNode_setEdgeCount(DijkstraNode *s, u32 v) { (*s).edgeCount = v; }
+static inline fn DijkstraNode_setEdgeCount(DijkstraNode *s, u32 v)
+{
+    (*s).edgeCount = v;
+}
 ;;GETTER
-static inline DijkstraEdge * DijkstraNode_edges(const DijkstraNode *s) { return (*s).edges; }
+static inline DijkstraEdge * DijkstraNode_edges(const DijkstraNode *s)
+{
+    return (*s).edges;
+}
 ;;SETTER
-static inline fn DijkstraNode_setEdges(DijkstraNode *s, DijkstraEdge * v) { (*s).edges = v; }
+static inline fn DijkstraNode_setEdges(DijkstraNode *s, DijkstraEdge * v)
+{
+    (*s).edges = v;
+}
 
 
+;;FINAL
+;;DECONSTRUCT
 ;;DEFINITION
 /**
  * ============================================================================
@@ -86,14 +119,16 @@ static inline fn DijkstraNode_setEdges(DijkstraNode *s, DijkstraEdge * v) { (*s)
  */
 
 DijkstraGraph *Dijkstra_1(u32 nodeCount) {
-    if (nodeCount == 0) return nullptr;
+    if (nodeCount == 0)
+        return nullptr;
 
-    DijkstraGraph *graph = (DijkstraGraph*) Memory_alloc(TYPE_BYTE_ARRAY, sizeof(DijkstraGraph));
-    if (graph == nullptr) return nullptr;
+    DijkstraGraph *graph = (DijkstraGraph*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), sizeof(DijkstraGraph));
+    if (graph == nullptr)
+        return nullptr;
 
     DijkstraGraph_setNodeCount(graph, nodeCount);
     bytes nodesBytes = (bytes) nodeCount * sizeof(DijkstraNode);
-    DijkstraGraph_setNodes(graph, (DijkstraNode*) Memory_alloc(TYPE_BYTE_ARRAY, nodesBytes));
+    DijkstraGraph_setNodes(graph, (DijkstraNode*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), nodesBytes));
     if (DijkstraGraph_nodes(graph) == nullptr) {
         Memory_free(graph);
         return nullptr;
@@ -109,7 +144,8 @@ DijkstraGraph *Dijkstra_1(u32 nodeCount) {
 }
 
 fn Dijkstra_free(DijkstraGraph *graph) {
-    if (graph == nullptr) return;
+    if (graph == nullptr)
+        return;
     if (DijkstraGraph_nodes(graph) != nullptr) {
         for (u32 i = 0; i < DijkstraGraph_nodeCount(graph); i++) {
             if (DijkstraGraph_nodes(graph)[i].edges != nullptr) {
@@ -130,8 +166,9 @@ bool Dijkstra_addEdge(DijkstraGraph *graph, u32 from, u32 to, f32 weight) {
     DijkstraNode *node = &DijkstraGraph_nodes(graph)[from];
     if (DijkstraNode_edgeCount(node) >= DijkstraNode_edgeCapacity(node)) {
         u32 newCap = (DijkstraNode_edgeCapacity(node) == 0) ? 4 : DijkstraNode_edgeCapacity(node) * 2;
-        DijkstraEdge *newEdges = (DijkstraEdge*) Memory_alloc(TYPE_BYTE_ARRAY, (bytes) newCap * sizeof(DijkstraEdge));
-        if (newEdges == nullptr) return false;
+        DijkstraEdge *newEdges = (DijkstraEdge*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), (bytes) newCap * sizeof(DijkstraEdge));
+        if (newEdges == nullptr)
+            return false;
         if (DijkstraNode_edges(node) != nullptr) {
             memcpy(newEdges, DijkstraNode_edges(node), (bytes) DijkstraNode_edgeCount(node) * sizeof(DijkstraEdge));
             Memory_free(DijkstraNode_edges(node));
@@ -152,37 +189,42 @@ bool Dijkstra_addBiEdge(DijkstraGraph *graph, u32 a, u32 b, f32 weight) {
     return ok1 && ok2;
 }
 
-// Min-heap entry for Dijkstra priority queue
-typedef struct QItem {
-    u32 node;
-    f32    dist;
-} QItem;
 
-typedef struct MinQ {
-    QItem   *items;
-    u32 size;
-    u32 capacity;
-} MinQ;
 
 ;;GETTER
-static inline u32 MinQ_capacity(const MinQ *s) { return (*s).capacity; }
+static inline u32 MinQ_capacity(const MinQ *s)
+{
+    return (*s).capacity;
+}
 ;;GETTER
-static inline QItem * MinQ_items(const MinQ *s) { return (*s).items; }
+static inline QItem * MinQ_items(const MinQ *s)
+{
+    return (*s).items;
+}
 ;;GETTER
-static inline u32 MinQ_size(const MinQ *s) { return (*s).size; }
+static inline u32 MinQ_size(const MinQ *s)
+{
+    return (*s).size;
+}
 ;;GETTER
-static inline u32 *MinQ_sizeMut(MinQ *s) { return &(*s).size; }
+static inline u32 *MinQ_sizeMut(MinQ *s)
+{
+    return &(*s).size;
+}
 ;;SETTER
-static inline fn MinQ_setSize(MinQ *s, u32 v) { (*s).size = v; }
+static inline fn MinQ_setSize(MinQ *s, u32 v)
+{
+    (*s).size = v;
+}
 
 
 static fn MinQ_push(MinQ *q, u32 node, f32 dist) {
-    if (MinQ_size(q) >= MinQ_capacity(q)) return;
+    if (MinQ_size(q) >= MinQ_capacity(q))
+        return;
     u32 i = (*MinQ_sizeMut(q))++;
     MinQ_items(q)[i].node = node;
     MinQ_items(q)[i].dist = dist;
 
-    // Sift up
     while (i > 0) {
         u32 parent = (i - 1) / 2;
         if (MinQ_items(q)[i].dist < MinQ_items(q)[parent].dist) {
@@ -197,14 +239,14 @@ static fn MinQ_push(MinQ *q, u32 node, f32 dist) {
 }
 
 static bool MinQ_pop(MinQ *q, u32 *outNode, f32 *outDist) {
-    if (MinQ_size(q) == 0) return false;
+    if (MinQ_size(q) == 0)
+        return false;
     *outNode = MinQ_items(q)[0].node;
     *outDist = MinQ_items(q)[0].dist;
 
     MinQ_setSize(q, MinQ_size(q) - 1u);
     if (MinQ_size(q) > 0) {
         MinQ_items(q)[0] = MinQ_items(q)[MinQ_size(q)];
-        // Sift down
         u32 i = 0;
         while (true) {
             u32 left = 2 * i + 1;
@@ -236,20 +278,26 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
                              u32            *outPath,
                              bytes               maxPathNodes,
                              f32               *outTotalDistance) {
-    if (graph == nullptr || outPath == nullptr || maxPathNodes == 0) return 0;
+    if (graph == nullptr || outPath == nullptr || maxPathNodes == 0)
+        return 0;
     u32 N = DijkstraGraph_nodeCount(graph);
-    if (startNode >= N || goalNode >= N) return 0;
+    if (startNode >= N || goalNode >= N)
+        return 0;
 
-    f32 *dist = (f32*) Memory_alloc(TYPE_BYTE_ARRAY, (bytes) N * sizeof(f32));
-    u32 *prev = (u32*) Memory_alloc(TYPE_BYTE_ARRAY, (bytes) N * sizeof(u32));
-    bool *visited = (bool*) Memory_alloc(TYPE_BYTE_ARRAY, (bytes) N * sizeof(bool));
-    QItem *qItems = (QItem*) Memory_alloc(TYPE_BYTE_ARRAY, (bytes) (N * 4 + 16) * sizeof(QItem));
+    f32 *dist = (f32*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), (bytes) N * sizeof(f32));
+    u32 *prev = (u32*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), (bytes) N * sizeof(u32));
+    bool *visited = (bool*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), (bytes) N * sizeof(bool));
+    QItem *qItems = (QItem*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), (bytes) (N * 4 + 16) * sizeof(QItem));
 
     if (!dist || !prev || !visited || !qItems) {
-        if (dist) Memory_free(dist);
-        if (prev) Memory_free(prev);
-        if (visited) Memory_free(visited);
-        if (qItems) Memory_free(qItems);
+        if (dist)
+            Memory_free(dist);
+        if (prev)
+            Memory_free(prev);
+        if (visited)
+            Memory_free(visited);
+        if (qItems)
+            Memory_free(qItems);
         return 0;
     }
 
@@ -269,12 +317,15 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
     while (q.size > 0) {
         u32 u;
         f32 d;
-        if (!MinQ_pop(&q, &u, &d)) break;
+        if (!MinQ_pop(&q, &u, &d))
+            break;
 
-        if (visited[u]) continue;
+        if (visited[u])
+            continue;
         visited[u] = true;
 
-        if (u == goalNode) break;
+        if (u == goalNode)
+            break;
 
         const DijkstraNode *node = &DijkstraGraph_nodes(graph)[u];
         for (u32 e = 0; e < DijkstraNode_edgeCount(node); e++) {
@@ -289,7 +340,6 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
     }
 
     if (dist[goalNode] >= DIJKSTRA_INFINITY) {
-        // Unreachable
         Memory_free(dist);
         Memory_free(prev);
         Memory_free(visited);
@@ -301,17 +351,16 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
         *outTotalDistance = dist[goalNode];
     }
 
-    // Reconstruct path backward
     u32 tempPath[1024];
     bytes pathLen = 0;
     u32 curr = goalNode;
     while (curr != 0xFFFFFFFFu && pathLen < 1024) {
         tempPath[pathLen++] = curr;
-        if (curr == startNode) break;
+        if (curr == startNode)
+            break;
         curr = prev[curr];
     }
 
-    // Reverse into outPath
     bytes count = (pathLen < maxPathNodes) ? pathLen : maxPathNodes;
     for (bytes i = 0; i < count; i++) {
         outPath[i] = tempPath[pathLen - 1 - i];

@@ -3,7 +3,10 @@
 
 #include "oop/vexspoke_type.h"
 #include "nio/mem.h"
+#include "nio/vexspoke_memory.h"
 
+;;FINAL
+;;DECONSTRUCT
 ;;DEFINITION
 /**
  * ============================================================================
@@ -25,7 +28,7 @@
  * In-place comparison sorts, stable merge sort, integer radix sorts and a
  * signed 32-bit partition helper.
  *
- * STRUCT FIELDS: none — procedural algorithms over caller-owned arrays
+ * STRUCT FIELDS: none, procedural algorithms over caller-owned arrays
  *
  * PRIVATE HELPERS:
  *   swapElements(left, right, size)       // swap fixed-width records
@@ -322,7 +325,7 @@ static bool radixSortUnsigned(any values, bytes count, bytes keySize) {
     if (values == nullptr || count > SIZE_MAX / keySize)
         return false;
     bytes byteCount = count * keySize;
-    any temporary = Memory_alloc(TYPE_BYTE_ARRAY, byteCount);
+    any temporary = Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), byteCount);
     if (temporary == nullptr)
         return false;
 
@@ -376,8 +379,8 @@ bool Sort_radixSortPairsUint64(u64 *keys, any *values, bytes count) {
         return false;
     bytes keyBytes = count * sizeof(u64);
     bytes valueBytes = count * sizeof(any);
-    u64 *temporaryKeys = (u64*) Memory_alloc(TYPE_BYTE_ARRAY, keyBytes);
-    any *temporaryValues = (any*) Memory_alloc(TYPE_BYTE_ARRAY, valueBytes);
+    u64 *temporaryKeys = (u64*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), keyBytes);
+    any *temporaryValues = (any*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), valueBytes);
     if (temporaryKeys == nullptr || temporaryValues == nullptr) {
         if (temporaryKeys != nullptr)
             Memory_free(temporaryKeys);

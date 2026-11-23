@@ -51,94 +51,220 @@
 
 
 ;;GETTER
-static inline f32 *BvhAabb_max_pointMut(BvhAabb *s) { return (*s).max_point; }
+static inline f32 *BvhAabb_max_pointMut(BvhAabb *s)
+{
+    return (*s).max_point;
+}
 ;;GETTER
-static inline const f32 *BvhAabb_max_point(const BvhAabb *s) { return (*s).max_point; }
+static inline const f32 *BvhAabb_max_point(const BvhAabb *s)
+{
+    return (*s).max_point;
+}
 ;;GETTER
-static inline f32 *BvhAabb_min_pointMut(BvhAabb *s) { return (*s).min_point; }
+static inline f32 *BvhAabb_min_pointMut(BvhAabb *s)
+{
+    return (*s).min_point;
+}
 ;;GETTER
-static inline const f32 *BvhAabb_min_point(const BvhAabb *s) { return (*s).min_point; }
+static inline const f32 *BvhAabb_min_point(const BvhAabb *s)
+{
+    return (*s).min_point;
+}
 
 ;;GETTER
-static inline bool BvhRayHit_hit(const BvhRayHit *s) { return (*s).hit; }
+static inline bool BvhRayHit_hit(const BvhRayHit *s)
+{
+    return (*s).hit;
+}
 ;;SETTER
-static inline fn BvhRayHit_setHit(BvhRayHit *s, bool v) { (*s).hit = v; }
+static inline fn BvhRayHit_setHit(BvhRayHit *s, bool v)
+{
+    (*s).hit = v;
+}
 ;;GETTER
-static inline f32 *BvhRayHit_normalMut(BvhRayHit *s) { return (*s).normal; }
+static inline f32 *BvhRayHit_normalMut(BvhRayHit *s)
+{
+    return (*s).normal;
+}
 ;;SETTER
-static inline fn BvhRayHit_setPrimitive_id(BvhRayHit *s, u32 v) { (*s).primitive_id = v; }
+static inline fn BvhRayHit_setPrimitive_id(BvhRayHit *s, u32 v)
+{
+    (*s).primitive_id = v;
+}
 ;;GETTER
-static inline f32 BvhRayHit_t(const BvhRayHit *s) { return (*s).t; }
+static inline f32 BvhRayHit_t(const BvhRayHit *s)
+{
+    return (*s).t;
+}
 ;;SETTER
-static inline fn BvhRayHit_setT(BvhRayHit *s, f32 v) { (*s).t = v; }
+static inline fn BvhRayHit_setT(BvhRayHit *s, f32 v)
+{
+    (*s).t = v;
+}
 
 ;;GETTER
-static inline BvhAabb BvhNode_bounds(const BvhNode *s) { return (*s).bounds; }
+static inline BvhAabb BvhNode_bounds(const BvhNode *s)
+{
+    return (*s).bounds;
+}
 ;;GETTER
-static inline BvhAabb *BvhNode_boundsMut(BvhNode *s) { return &(*s).bounds; }
+static inline BvhAabb *BvhNode_boundsMut(BvhNode *s)
+{
+    return &(*s).bounds;
+}
 ;;SETTER
-static inline fn BvhNode_setBounds(BvhNode *s, BvhAabb v) { (*s).bounds = v; }
+static inline fn BvhNode_setBounds(BvhNode *s, BvhAabb v)
+{
+    (*s).bounds = v;
+}
 ;;GETTER
-static inline bool BvhNode_is_leaf(const BvhNode *s) { return (*s).is_leaf; }
+static inline bool BvhNode_is_leaf(const BvhNode *s)
+{
+    return (*s).is_leaf;
+}
 ;;SETTER
-static inline fn BvhNode_setIs_leaf(BvhNode *s, bool v) { (*s).is_leaf = v; }
+static inline fn BvhNode_setIs_leaf(BvhNode *s, bool v)
+{
+    (*s).is_leaf = v;
+}
 ;;GETTER
-static inline i32 BvhNode_left_child(const BvhNode *s) { return (*s).left_child; }
+static inline i32 BvhNode_left_child(const BvhNode *s)
+{
+    return (*s).left_child;
+}
 ;;SETTER
-static inline fn BvhNode_setLeft_child(BvhNode *s, i32 v) { (*s).left_child = v; }
+static inline fn BvhNode_setLeft_child(BvhNode *s, i32 v)
+{
+    (*s).left_child = v;
+}
 ;;GETTER
-static inline u32 BvhNode_primitive_count(const BvhNode *s) { return (*s).primitive_count; }
+static inline u32 BvhNode_primitive_count(const BvhNode *s)
+{
+    return (*s).primitive_count;
+}
 ;;SETTER
-static inline fn BvhNode_setPrimitive_count(BvhNode *s, u32 v) { (*s).primitive_count = v; }
+static inline fn BvhNode_setPrimitive_count(BvhNode *s, u32 v)
+{
+    (*s).primitive_count = v;
+}
 ;;GETTER
-static inline u32 BvhNode_primitive_offset(const BvhNode *s) { return (*s).primitive_offset; }
+static inline u32 BvhNode_primitive_offset(const BvhNode *s)
+{
+    return (*s).primitive_offset;
+}
 ;;SETTER
-static inline fn BvhNode_setPrimitive_offset(BvhNode *s, u32 v) { (*s).primitive_offset = v; }
+static inline fn BvhNode_setPrimitive_offset(BvhNode *s, u32 v)
+{
+    (*s).primitive_offset = v;
+}
 ;;GETTER
-static inline i32 BvhNode_right_child(const BvhNode *s) { return (*s).right_child; }
+static inline i32 BvhNode_right_child(const BvhNode *s)
+{
+    return (*s).right_child;
+}
 ;;SETTER
-static inline fn BvhNode_setRight_child(BvhNode *s, i32 v) { (*s).right_child = v; }
+static inline fn BvhNode_setRight_child(BvhNode *s, i32 v)
+{
+    (*s).right_child = v;
+}
 
 ;;GETTER
-static inline BvhAabb BvhPrimitive_bounds(const BvhPrimitive *s) { return (*s).bounds; }
+static inline BvhAabb BvhPrimitive_bounds(const BvhPrimitive *s)
+{
+    return (*s).bounds;
+}
 ;;GETTER
-static inline const f32 *BvhPrimitive_centroid(const BvhPrimitive *s) { return (*s).centroid; }
+static inline const f32 *BvhPrimitive_centroid(const BvhPrimitive *s)
+{
+    return (*s).centroid;
+}
 ;;GETTER
-static inline u32 BvhPrimitive_id(const BvhPrimitive *s) { return (*s).id; }
+static inline u32 BvhPrimitive_id(const BvhPrimitive *s)
+{
+    return (*s).id;
+}
 
 ;;GETTER
-static inline const f32 *BvhRay_direction(const BvhRay *s) { return (*s).direction; }
+static inline const f32 *BvhRay_direction(const BvhRay *s)
+{
+    return (*s).direction;
+}
 ;;GETTER
-static inline const f32 *BvhRay_origin(const BvhRay *s) { return (*s).origin; }
+static inline const f32 *BvhRay_origin(const BvhRay *s)
+{
+    return (*s).origin;
+}
 ;;GETTER
-static inline f32 BvhRay_t_max(const BvhRay *s) { return (*s).t_max; }
+static inline f32 BvhRay_t_max(const BvhRay *s)
+{
+    return (*s).t_max;
+}
 ;;GETTER
-static inline f32 BvhRay_t_min(const BvhRay *s) { return (*s).t_min; }
+static inline f32 BvhRay_t_min(const BvhRay *s)
+{
+    return (*s).t_min;
+}
 
 ;;SETTER
-static inline fn BvhTree_setNode_capacity(BvhTree *s, u32 v) { (*s).node_capacity = v; }
+static inline fn BvhTree_setNode_capacity(BvhTree *s, u32 v)
+{
+    (*s).node_capacity = v;
+}
 ;;GETTER
-static inline u32 BvhTree_node_count(const BvhTree *s) { return (*s).node_count; }
+static inline u32 BvhTree_node_count(const BvhTree *s)
+{
+    return (*s).node_count;
+}
 ;;GETTER
-static inline u32 *BvhTree_node_countMut(BvhTree *s) { return &(*s).node_count; }
+static inline u32 *BvhTree_node_countMut(BvhTree *s)
+{
+    return &(*s).node_count;
+}
 ;;SETTER
-static inline fn BvhTree_setNode_count(BvhTree *s, u32 v) { (*s).node_count = v; }
+static inline fn BvhTree_setNode_count(BvhTree *s, u32 v)
+{
+    (*s).node_count = v;
+}
 ;;GETTER
-static inline BvhNode * BvhTree_nodes(const BvhTree *s) { return (*s).nodes; }
+static inline BvhNode * BvhTree_nodes(const BvhTree *s)
+{
+    return (*s).nodes;
+}
 ;;SETTER
-static inline fn BvhTree_setNodes(BvhTree *s, BvhNode * v) { (*s).nodes = v; }
+static inline fn BvhTree_setNodes(BvhTree *s, BvhNode * v)
+{
+    (*s).nodes = v;
+}
 ;;GETTER
-static inline u32 BvhTree_primitive_count(const BvhTree *s) { return (*s).primitive_count; }
+static inline u32 BvhTree_primitive_count(const BvhTree *s)
+{
+    return (*s).primitive_count;
+}
 ;;SETTER
-static inline fn BvhTree_setPrimitive_count(BvhTree *s, u32 v) { (*s).primitive_count = v; }
+static inline fn BvhTree_setPrimitive_count(BvhTree *s, u32 v)
+{
+    (*s).primitive_count = v;
+}
 ;;GETTER
-static inline u32 * BvhTree_primitive_indices(const BvhTree *s) { return (*s).primitive_indices; }
+static inline u32 * BvhTree_primitive_indices(const BvhTree *s)
+{
+    return (*s).primitive_indices;
+}
 ;;SETTER
-static inline fn BvhTree_setPrimitive_indices(BvhTree *s, u32 * v) { (*s).primitive_indices = v; }
+static inline fn BvhTree_setPrimitive_indices(BvhTree *s, u32 * v)
+{
+    (*s).primitive_indices = v;
+}
 ;;GETTER
-static inline const BvhPrimitive * BvhTree_primitives(const BvhTree *s) { return (*s).primitives; }
+static inline const BvhPrimitive * BvhTree_primitives(const BvhTree *s)
+{
+    return (*s).primitives;
+}
 ;;SETTER
-static inline fn BvhTree_setPrimitives(BvhTree *s, const BvhPrimitive * v) { (*s).primitives = v; }
+static inline fn BvhTree_setPrimitives(BvhTree *s, const BvhPrimitive * v)
+{
+    (*s).primitives = v;
+}
 
 ;;INTENTION("Accelerated spatial ray tracing and AABB bounding volume queries")
 
@@ -330,7 +456,6 @@ static i32 bvh_build_recursive(
 
     f32 split_pos = 0.5f * (centroid_bounds.min_point[axis] + centroid_bounds.max_point[axis]);
 
-    // Partition primitives in-place
     i32 left = (i32) offset;
     i32 right = (i32) (offset + count - 1);
 
@@ -354,7 +479,6 @@ static i32 bvh_build_recursive(
     i32 left_child = bvh_build_recursive(tree, offset, left_count, max_leaf_prims);
     i32 right_child = bvh_build_recursive(tree, offset + left_count, count - left_count, max_leaf_prims);
 
-    // Re-acquire node pointer in case memory relocated (though capacity was pre-allocated)
     node = &BvhTree_nodes(tree)[node_idx];
     BvhNode_setLeft_child(node, left_child);
     BvhNode_setRight_child(node, right_child);
