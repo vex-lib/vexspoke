@@ -25,15 +25,21 @@ typedef struct DispatchItem {
     any context;
 } DispatchItem;
 
+/**
+ * SpinLock lock              - one-shot post/snapshot admission
+ * DispatchItem *items        - producer buffer, guarded by lock
+ * DispatchItem *batch        - consumer buffer, guarded by draining
+ * atomic_size_t pendingCount - pending only, excludes active batch
+ */
 typedef struct Dispatch {
-    SpinLock lock; /** one-shot post/snapshot admission */
-    DispatchItem *items; /** producer buffer, guarded by lock */
+    SpinLock lock;
+    DispatchItem *items;
     bytes count;
     bytes cap;
-    DispatchItem *batch; /** consumer buffer, guarded by draining */
+    DispatchItem *batch;
     bytes batchCap;
     atomic_bool draining;
-    atomic_size_t pendingCount; /** pending only, excludes active batch */
+    atomic_size_t pendingCount;
     _Atomic u64 drainedCount;
 } Dispatch;
 

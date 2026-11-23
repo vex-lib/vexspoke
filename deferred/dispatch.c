@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "deferred/dispatch.h"
-
-#include <stdlib.h>
+#include "nio/vexspoke_memory.h"
+#include "re/type/re_type.h"
 
 ;;DEFINITION
 /** The deferred-behavior mailbox. It exists so a caller can hand work to another
@@ -128,10 +128,19 @@ static inline atomic_size_t *Dispatch_pendingCountMut(Dispatch *s)
     return &(*s).pendingCount;
 }
 
+static any dispatchRealloc(any ptr, bytes numBytes)
+{
+    if (!ptr)
+        return MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, numBytes);
+
+    return MemoryArena_realloc(Vexspoke_arena(), ptr, numBytes);
+}
+
 Dispatch *Dispatch_0() {
-    Dispatch *self = (Dispatch*) calloc(1, sizeof(Dispatch));
+    Dispatch *self = (Dispatch*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, sizeof(Dispatch));
     if (!self)
         return nullptr;
+    memset(self, 0, sizeof(Dispatch));
     *Dispatch_lockMut(self) = (SpinLock) {0};
     atomic_init(Dispatch_drainingMut(self), false);
     atomic_init(Dispatch_pendingCountMut(self), 0);
@@ -150,7 +159,7 @@ bool Dispatch_post(Dispatch *self, DispatchFn fn, any context) {
             return false;
         }
         bytes cap = Dispatch_cap(self) ? Dispatch_cap(self) * 2 : 8;
-        DispatchItem *items = (DispatchItem*) realloc(Dispatch_items(self), cap * sizeof(DispatchItem));
+        DispatchItem *items = (DispatchItem*) dispatchRealloc(Dispatch_items(self), cap * sizeof(DispatchItem));
         if (!items) {
             SpinLock_unlock(Dispatch_lockMut(self));
             return false;
@@ -205,10 +214,10 @@ bool Dispatch_free(Dispatch *self) {
     if (atomic_load_explicit(Dispatch_drainingMut(self), memory_order_acquire))
         return false;
     if (Dispatch_count(self) > 0)
-        fprintf(stderr, "dispatch: dropping %zu undelivered item(s) at free\n", Dispatch_count(self));
-    free(Dispatch_items(self));
-    free(Dispatch_batch(self));
-    free(self);
+        fprint(stderr, "dispatch: dropping ", Dispatch_count(self), " undelivered item(s) at free");
+    MemoryArena_free(Vexspoke_arena(), Dispatch_items(self));
+    MemoryArena_free(Vexspoke_arena(), Dispatch_batch(self));
+    MemoryArena_free(Vexspoke_arena(), self);
     return true;
 }
 
