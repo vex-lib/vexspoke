@@ -15,10 +15,14 @@ typedef enum TurntableRpm {
     TURNTABLE_RPM_45 = 1
 } TurntableRpm;
 
+/**
+ * CROSSFADER_SHARP_CUT  - For DJ scratching (instant cut near edges)
+ * CROSSFADER_SMOOTH_DIP - Equal-power crossfade (-3dB center)
+ */
 typedef enum CrossfaderCurve {
     CROSSFADER_LINEAR = 0,
-    CROSSFADER_SHARP_CUT, /** For DJ scratching (instant cut near edges) */
-    CROSSFADER_SMOOTH_DIP /** Equal-power crossfade (-3dB center) */
+    CROSSFADER_SHARP_CUT,
+    CROSSFADER_SMOOTH_DIP
 } CrossfaderCurve;
 
 typedef struct TurntableCrossfade {
@@ -26,15 +30,25 @@ typedef struct TurntableCrossfade {
     f32 right;
 } TurntableCrossfade;
 
+/**
+ * u8 deckIndex          - 0 = Deck A, 1 = Deck B, etc.
+ * bool platterTouched   - True if DJ's hand is contacting the touch platter
+ * bool rimTouched       - True if outer edge nudged
+ * f32 angularDeltaRad   - Radians rotated this tick (+ forward, - backward)
+ * f32 pitchFader        - Pitch / tempo slider [-1.0, +1.0] (0.0 = 0% pitch)
+ * bool cuePressed       - Main cue button
+ * bool playPausePressed - Play/pause motor button
+ * u8 hotCueIndex        - 1..8 hot cue button triggered (0 = none)
+ */
 typedef struct TurntableEvent {
-    u8  deckIndex; /** 0 = Deck A, 1 = Deck B, etc. */
-    bool     platterTouched; /** True if DJ's hand is contacting the touch platter */
-    bool     rimTouched; /** True if outer edge nudged */
-    f32    angularDeltaRad; /** Radians rotated this tick (+ forward, - backward) */
-    f32    pitchFader; /** Pitch / tempo slider [-1.0, +1.0] (0.0 = 0% pitch) */
-    bool     cuePressed; /** Main cue button */
-    bool     playPausePressed; /** Play/pause motor button */
-    u8  hotCueIndex; /** 1..8 hot cue button triggered (0 = none) */
+    u8  deckIndex;
+    bool     platterTouched;
+    bool     rimTouched;
+    f32    angularDeltaRad;
+    f32    pitchFader;
+    bool     cuePressed;
+    bool     playPausePressed;
+    u8  hotCueIndex;
     u64 timestampUs;
 } TurntableEvent;
 
@@ -55,16 +69,22 @@ static inline fn TurntableEvent_setAngularDelta(TurntableEvent *event, f32 radia
         (*event).angularDeltaRad = radians;
 }
 
+/**
+ * bool platterTouched - In scratch mode when touched
+ * bool isPlaying      - Motor active
+ * f32 pitchFader      - Current tempo slider
+ * f32 hotCues[8]      - Saved hot cue positions in seconds (-1 = unset)
+ */
 typedef struct TurntableState {
     u8      deckIndex;
-    bool         platterTouched; /** In scratch mode when touched */
-    bool         isPlaying; /** Motor active */
+    bool         platterTouched;
+    bool         isPlaying;
     TurntableRpm targetRpm;
     f32        currentAngularVelocityRadPerSec;
-    f32        pitchFader; /** Current tempo slider */
+    f32        pitchFader;
     f32        playheadSeconds;
     f32        cuePositionSeconds;
-    f32        hotCues[8]; /** Saved hot cue positions in seconds (-1 = unset) */
+    f32        hotCues[8];
 } TurntableState;
 
 TurntableState TurntableState_1(u8 deckIndex);

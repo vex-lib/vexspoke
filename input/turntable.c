@@ -134,9 +134,8 @@ TurntableState TurntableState_1(u8 deckIndex) {
     state.pitchFader = 0.0f;
     state.playheadSeconds = 0.0f;
     state.cuePositionSeconds = 0.0f;
-    for (i32 i = 0; i < 8; i++) {
+    for (i32 i = 0; i < 8; i++)
         state.hotCues[i] = -1.0f;
-    }
     return state;
 }
 
@@ -147,9 +146,8 @@ fn TurntableState_processEvent(TurntableState *state, TurntableEvent event) {
     TurntableState_setPlatterTouched(state, event.platterTouched);
     TurntableState_setPitchFader(state, event.pitchFader);
 
-    if (event.playPausePressed) {
+    if (event.playPausePressed)
         TurntableState_setIsPlaying(state, !TurntableState_isPlaying(state));
-    }
 
     if (event.cuePressed) {
         if (!TurntableState_isPlaying(state)) {
@@ -196,14 +194,12 @@ fn TurntableState_tick(TurntableState *state, f32 deltaSeconds) {
         TurntableState_setPlayheadSeconds(state, TurntableState_playheadSeconds(state) + (speedRatio * deltaSeconds));
     } else if (!TurntableState_isPlaying(state) && !TurntableState_platterTouched(state)) {
         TurntableState_setCurrentAngularVelocityRadPerSec(state, TurntableState_currentAngularVelocityRadPerSec(state) * powf(0.05f, deltaSeconds));
-        if (fabsf(TurntableState_currentAngularVelocityRadPerSec(state)) < 0.01f) {
+        if (fabsf(TurntableState_currentAngularVelocityRadPerSec(state)) < 0.01f)
             TurntableState_setCurrentAngularVelocityRadPerSec(state, 0.0f);
-        }
     }
 
-    if (TurntableState_playheadSeconds(state) < 0.0f) {
+    if (TurntableState_playheadSeconds(state) < 0.0f)
         TurntableState_setPlayheadSeconds(state, 0.0f);
-    }
 }
 
 TurntableCrossfade Turntable_calculateCrossfade(f32 position, CrossfaderCurve curve) {

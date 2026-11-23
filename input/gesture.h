@@ -27,13 +27,20 @@ typedef enum SwipeDirection {
     SWIPE_DOWN
 } SwipeDirection;
 
+/**
+ * vec2f focalPoint       - Normalized or pixel coordinate of gesture origin
+ * f32 magnificationDelta - Pinch scale delta (+ zoom in, - zoom out)
+ * f32 rotationDeltaRad   - Two-finger rotation angle in radians (+ CW, - CCW)
+ * vec2f scrollDelta      - Smooth scroll delta (horizontal & vertical)
+ * SwipeDirection swipe   - Discrete multi-finger swipe if detected
+ */
 typedef struct GestureEvent {
     GesturePhase   phase;
-    vec2f            focalPoint; /** Normalized or pixel coordinate of gesture origin */
-    f32          magnificationDelta; /** Pinch scale delta (+ zoom in, - zoom out) */
-    f32          rotationDeltaRad; /** Two-finger rotation angle in radians (+ CW, - CCW) */
-    vec2f            scrollDelta; /** Smooth scroll delta (horizontal & vertical) */
-    SwipeDirection swipe; /** Discrete multi-finger swipe if detected */
+    vec2f            focalPoint;
+    f32          magnificationDelta;
+    f32          rotationDeltaRad;
+    vec2f            scrollDelta;
+    SwipeDirection swipe;
     u64       timestampUs;
 } GestureEvent;
 
@@ -50,11 +57,16 @@ static inline fn GestureEvent_setMagnificationDelta(GestureEvent *event, f32 del
         (*event).magnificationDelta = delta;
 }
 
+/**
+ * f32 currentScale       - Absolute accumulated zoom scale (default 1.0)
+ * f32 currentRotationRad - Absolute accumulated rotation
+ * vec2f scrollVelocity   - Inertia velocity decay
+ */
 typedef struct GestureState {
-    f32  currentScale; /** Absolute accumulated zoom scale (default 1.0) */
-    f32  currentRotationRad; /** Absolute accumulated rotation */
+    f32  currentScale;
+    f32  currentRotationRad;
     vec2f    focalPoint;
-    vec2f    scrollVelocity; /** Inertia velocity decay */
+    vec2f    scrollVelocity;
     bool   isPinching;
     bool   isRotating;
 } GestureState;

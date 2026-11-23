@@ -36,7 +36,11 @@
  * [63:18] micros | [17: 2] UTF-16 unit | [1:0] = 3
  */
 
-/** --- GLFW-style standard cross-platform key codes --- */
+/**
+ * --- GLFW-style standard cross-platform key codes ---
+ *
+ * KEY_FN - Mac Fn / Globe key
+ */
 enum {
     KEY_SPACE         = 32,
     KEY_APOSTROPHE    = 39,
@@ -142,7 +146,7 @@ enum {
     KEY_RIGHT_ALT     = 346,
     KEY_RIGHT_SUPER   = 347,
     KEY_MENU          = 348,
-    KEY_FN            = 349, /** Mac Fn / Globe key */
+    KEY_FN            = 349,
 };
 
 /** Platform-exclusive aliases (Legacy @PlatformExclusive). */
@@ -251,6 +255,6 @@ bool Key_hasOption(i32 keyEvent);
 bool Key_hasCommand(i32 keyEvent);
 
 /** O(1) name lookup ("Space", "Left Shift", ...). "" for unknown codes. */
-const utf8 *Key_name(i32 keyCode);
+string Key_name(i32 keyCode);
 
 #endif

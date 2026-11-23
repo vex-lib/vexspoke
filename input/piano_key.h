@@ -29,14 +29,23 @@ typedef enum PianoPitchClass {
     PITCH_B
 } PianoPitchClass;
 
+/**
+ * u8 note         - 0..127 (MIDI standard; 60 = Middle C / C4)
+ * u8 channel      - 0..15 MIDI channel
+ * bool isDown     - true = Note On, false = Note Off
+ * f32 velocity    - Normalized strike velocity [0.0, 1.0]
+ * f32 pressure    - Polyphonic aftertouch [0.0, 1.0]
+ * f32 pitchBend   - [-1.0, +1.0]
+ * u64 timestampUs - Microsecond timestamp
+ */
 typedef struct PianoKeyEvent {
-    u8  note; /** 0..127 (MIDI standard; 60 = Middle C / C4) */
-    u8  channel; /** 0..15 MIDI channel */
-    bool     isDown; /** true = Note On, false = Note Off */
-    f32    velocity; /** Normalized strike velocity [0.0, 1.0] */
-    f32    pressure; /** Polyphonic aftertouch [0.0, 1.0] */
-    f32    pitchBend; /** [-1.0, +1.0] */
-    u64 timestampUs; /** Microsecond timestamp */
+    u8  note;
+    u8  channel;
+    bool     isDown;
+    f32    velocity;
+    f32    pressure;
+    f32    pitchBend;
+    u64 timestampUs;
 } PianoKeyEvent;
 
 static inline PianoKeyEvent PianoKeyEvent_3(u8 note, bool isDown, f32 velocity) {
@@ -59,13 +68,20 @@ static inline fn PianoKeyEvent_setVelocity(PianoKeyEvent *event, f32 velocity) {
         (*event).velocity = velocity;
 }
 
+/**
+ * f32 velocities[PIANO_MAX_NOTES] - 0.0 if not pressed
+ * f32 pressures[PIANO_MAX_NOTES]  - Aftertouch per key
+ * f32 pitchBend                   - Current pitch wheel bend [-1.0, 1.0]
+ * f32 modWheel                    - CC 1 modulation [0.0, 1.0]
+ * bool sustainPedal               - CC 64 damper pedal
+ */
 typedef struct PianoState {
-    f32    velocities[PIANO_MAX_NOTES]; /** 0.0 if not pressed */
-    f32    pressures[PIANO_MAX_NOTES]; /** Aftertouch per key */
+    f32    velocities[PIANO_MAX_NOTES];
+    f32    pressures[PIANO_MAX_NOTES];
     u32 activeNotesCount;
-    f32    pitchBend; /** Current pitch wheel bend [-1.0, 1.0] */
-    f32    modWheel; /** CC 1 modulation [0.0, 1.0] */
-    bool     sustainPedal; /** CC 64 damper pedal */
+    f32    pitchBend;
+    f32    modWheel;
+    bool     sustainPedal;
 } PianoState;
 
 /** Note tuning and name calculations */

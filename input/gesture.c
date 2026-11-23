@@ -119,12 +119,10 @@ fn GestureState_processEvent(GestureState *state, GestureEvent event) {
 
     switch (event.phase) {
         case GESTURE_PHASE_BEGAN:
-            if (fabsf(event.magnificationDelta) > 0.0001f) {
+            if (fabsf(event.magnificationDelta) > 0.0001f)
                 GestureState_setIsPinching(state, true);
-            }
-            if (fabsf(event.rotationDeltaRad) > 0.0001f) {
+            if (fabsf(event.rotationDeltaRad) > 0.0001f)
                 GestureState_setIsRotating(state, true);
-            }
             break;
 
         case GESTURE_PHASE_CHANGED:

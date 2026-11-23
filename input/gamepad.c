@@ -72,9 +72,8 @@ bool GamepadState_isDown(const GamepadState *state, u32 buttonMask) {
 vec2f Gamepad_applyCircularDeadzone(vec2f rawStick, f32 deadzone) {
     if (deadzone <= 0.0f)
         return rawStick;
-    if (deadzone >= 0.99f) {
+    if (deadzone >= 0.99f)
         deadzone = 0.99f;
-    }
 
     f32 mag = sqrtf(rawStick.x * rawStick.x +
                       rawStick.y * rawStick.y);
@@ -86,9 +85,8 @@ vec2f Gamepad_applyCircularDeadzone(vec2f rawStick, f32 deadzone) {
     }
 
     f32 normalizedMag = (mag - deadzone) / (1.0f - deadzone);
-    if (normalizedMag > 1.0f) {
+    if (normalizedMag > 1.0f)
         normalizedMag = 1.0f;
-    }
 
     f32 scale = normalizedMag / mag;
     filtered = vec2f_2(rawStick.x * scale, rawStick.y * scale);

@@ -68,13 +68,21 @@ typedef struct KeyBinding {
     any userdata;
 } KeyBinding;
 
+/**
+ * KeyBinding *bindings - flat array of registered combos
+ * u32 count            - active binding count
+ * u32 capacity         - allocated slots (doubling growth)
+ * any arena            - opaque MemoryArena handle
+ * bool multiTapEnabled - false = rhythm mode: every press an instant single
+ * u64 longPressNanos   - LONG_PRESS hold threshold (0 = disabled on this map)
+ */
 typedef struct KeyMap {
-    KeyBinding *bindings; /** flat array of registered combos */
-    u32    count; /** active binding count */
-    u32    capacity; /** allocated slots (doubling growth) */
-    any arena; /** opaque MemoryArena handle */
-    bool        multiTapEnabled; /** false = rhythm mode: every press an instant single */
-    u64    longPressNanos; /** LONG_PRESS hold threshold (0 = disabled on this map) */
+    KeyBinding *bindings;
+    u32    count;
+    u32    capacity;
+    any arena;
+    bool        multiTapEnabled;
+    u64    longPressNanos;
 } KeyMap;
 
 /** ── Lifecycle ───────────────────────────────────────────── */
@@ -102,7 +110,7 @@ bool KeyMap_unbind(KeyMap *map, i64 combo, KeyBindingFn fn);
 
 /**
  * ── Matching ──────────────────────────────────────────────
- * Scan bindings for an exact combo match. Returns the binding or NULL.
+ * Scan bindings for an exact combo match. Returns the binding or nullptr.
  * O(n) where n = binding count, fast for <64 bindings.
  */
 

@@ -306,7 +306,8 @@ static bool growSegment(const KeyHandler ***items, i32 *cap, i32 needed) {
     if (needed <= *cap)
         return true;
     i32 newCap = (*cap == 0) ? 16 : *cap * 2;
-    while (newCap < needed) newCap *= 2;
+    while (newCap < needed)
+       newCap *= 2;
     const KeyHandler **nb = (const KeyHandler**) Memory_alloc(
         TYPE_INT_POINTER, Vexspoke_arena(), (bytes) newCap * sizeof(KeyHandler*));
     if (nb == nullptr)
@@ -323,7 +324,8 @@ static bool growRows(i32 needed) {
     if (needed <= s_rowCap)
         return true;
     i32 newCap = (s_rowCap == 0) ? 8 : s_rowCap * 2;
-    while (newCap < needed) newCap *= 2;
+    while (newCap < needed)
+       newCap *= 2;
     WinRow *nb = (WinRow*) Memory_alloc(TYPE_INT_POINTER, Vexspoke_arena(),
         (bytes) newCap * sizeof(WinRow));
     if (nb == nullptr)
@@ -335,7 +337,7 @@ static bool growRows(i32 needed) {
     return true;
 }
 
-/** Find the row for an opaque OS window id, or NULL when not attached. */
+/** Find the row for an opaque OS window id, or nullptr when not attached. */
 static WinRow *rowFor(u32 windowId) {
     for (i32 i = 0; i < s_rowCount; i++)
         if (s_rows[i].windowId == windowId)
@@ -344,7 +346,7 @@ static WinRow *rowFor(u32 windowId) {
 }
 
 /** O(1) name table; designated initializers leave every other slot nullptr. */
-static const utf8 *const s_names[KEY_COUNT] = {
+static string const s_names[KEY_COUNT] = {
     [KEY_SPACE] = "Space",            [KEY_APOSTROPHE] = "Apostrophe",
     [KEY_COMMA] = "Comma",            [KEY_MINUS] = "Minus",
     [KEY_PERIOD] = "Period",          [KEY_SLASH] = "Slash",
@@ -754,9 +756,9 @@ bool Key_hasCommand(i32 keyEvent) {
     return (keyEvent & KEY_MOD_COMMAND) != 0;
 }
 
-const utf8 *Key_name(i32 keyCode) {
+string Key_name(i32 keyCode) {
     if (keyCode < 0 || keyCode >= KEY_COUNT)
         return "";
-    const utf8 *name = s_names[keyCode];
+    string name = s_names[keyCode];
     return name ? name : "";
 }

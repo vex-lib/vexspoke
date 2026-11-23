@@ -93,14 +93,13 @@ static inline const f32 *PianoState_velocities(const PianoState *s)
     return (*s).velocities;
 }
 
-static const utf8 *const PITCH_NAMES[12] = {
+static string const PITCH_NAMES[12] = {
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
 };
 
 f32 PianoKey_frequency(u8 note) {
-    if (note >= PIANO_MAX_NOTES) {
+    if (note >= PIANO_MAX_NOTES)
         note = 127;
-    }
     f32 semitoneOffset = (f32) ((i32) note - PIANO_A4_NOTE);
     return PIANO_A4_FREQ * powf(2.0f, semitoneOffset / 12.0f);
 }
@@ -128,9 +127,8 @@ PianoState PianoState_0() {
 }
 
 fn PianoState_processEvent(PianoState *state, PianoKeyEvent event) {
-    if (state == nullptr || event.note >= PIANO_MAX_NOTES) {
+    if (state == nullptr || event.note >= PIANO_MAX_NOTES)
         return;
-    }
 
     u8 n = event.note;
     bool wasDown = (PianoState_velocitiesMut(state)[n] > 0.0f);
@@ -138,15 +136,13 @@ fn PianoState_processEvent(PianoState *state, PianoKeyEvent event) {
     if (event.isDown) {
         PianoState_velocitiesMut(state)[n] = (event.velocity > 0.0f) ? event.velocity : 0.8f;
         PianoState_pressuresMut(state)[n] = event.pressure;
-        if (!wasDown) {
+        if (!wasDown)
             PianoState_setActiveNotesCount(state, PianoState_activeNotesCount(state) + 1u);
-        }
     } else {
         PianoState_velocitiesMut(state)[n] = 0.0f;
         PianoState_pressuresMut(state)[n] = 0.0f;
-        if (wasDown && PianoState_activeNotesCount(state) > 0) {
+        if (wasDown && PianoState_activeNotesCount(state) > 0)
             PianoState_setActiveNotesCount(state, PianoState_activeNotesCount(state) - 1u);
-        }
     }
 
     PianoState_setPitchBend(state, event.pitchBend);

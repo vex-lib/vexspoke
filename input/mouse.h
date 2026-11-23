@@ -107,6 +107,6 @@ bool Mouse_hasControl(i32 mouseEvent);
 bool Mouse_hasOption(i32 mouseEvent);
 bool Mouse_hasCommand(i32 mouseEvent);
 
-const utf8 *Mouse_name(i32 button);
+string Mouse_name(i32 button);
 
 #endif

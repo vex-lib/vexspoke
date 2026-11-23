@@ -298,7 +298,8 @@ static bool growSegment(const TouchHandler ***items, i32 *cap, i32 needed) {
     if (needed <= *cap)
         return true;
     i32 newCap = (*cap == 0) ? 16 : *cap * 2;
-    while (newCap < needed) newCap *= 2;
+    while (newCap < needed)
+       newCap *= 2;
     const TouchHandler **nb = (const TouchHandler**) Memory_alloc(
         TYPE_INT_POINTER, Vexspoke_arena(), (bytes) newCap * sizeof(TouchHandler*));
     if (nb == nullptr)
@@ -315,7 +316,8 @@ static bool growRows(i32 needed) {
     if (needed <= s_rowCap)
         return true;
     i32 newCap = (s_rowCap == 0) ? 8 : s_rowCap * 2;
-    while (newCap < needed) newCap *= 2;
+    while (newCap < needed)
+       newCap *= 2;
     WinRow *nb = (WinRow*) Memory_alloc(TYPE_INT_POINTER, Vexspoke_arena(),
         (bytes) newCap * sizeof(WinRow));
     if (nb == nullptr)
@@ -327,7 +329,7 @@ static bool growRows(i32 needed) {
     return true;
 }
 
-/** Find the row for an opaque OS window id, or NULL when not attached. */
+/** Find the row for an opaque OS window id, or nullptr when not attached. */
 static WinRow *rowFor(u32 windowId) {
     for (i32 i = 0; i < s_rowCount; i++)
         if (s_rows[i].windowId == windowId)
