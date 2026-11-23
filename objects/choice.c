@@ -130,7 +130,8 @@ Choice *Choice_2(const Choice *init, bytes count) {
     if (!p)
         return nullptr;
     if (init) {
-        for (bytes i = 0; i < count; i++) p[i] = *init;
+        for (bytes i = 0; i < count; i++)
+           p[i] = *init;
     } else {
         memset(p, 0, sizeof(Choice) * count);
     }
@@ -160,7 +161,6 @@ fn Choice_trigger(const Choice *choice, bytes index, any userdata) {
     if (!choice || index >= Choice_countRaw(choice))
         return;
     ChoiceCallback cb = ChoiceSlot_callback(Choice_slotAtConst(choice, index));
-    if (cb) {
+    if (cb)
         cb(ChoiceSlot_objectPtr(Choice_slotAtConst(choice, index)), userdata);
-    }
 }

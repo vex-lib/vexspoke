@@ -124,7 +124,8 @@ Passive *Passive_2(const Passive *init, bytes count) {
     if (!p)
         return nullptr;
     if (init) {
-        for (bytes i = 0; i < count; i++) p[i] = *init;
+        for (bytes i = 0; i < count; i++)
+           p[i] = *init;
     } else {
         memset(p, 0, sizeof(Passive) * count);
     }
@@ -139,9 +140,8 @@ fn Passive_free(Passive *passive) {
 u64 Passive_get(Passive *passive) {
     if (!passive)
         return 0;
-    if (Passive_getter(passive)) {
+    if (Passive_getter(passive))
         return Passive_getter(passive)(Passive_userdata(passive));
-    }
     return Passive_cachedValue(passive);
 }
 
@@ -149,7 +149,6 @@ fn Passive_set(Passive *passive, u64 value) {
     if (!passive)
         return;
     Passive_setCachedValue(passive, value);
-    if (Passive_setter(passive)) {
+    if (Passive_setter(passive))
         Passive_setter(passive)(value, Passive_userdata(passive));
-    }
 }

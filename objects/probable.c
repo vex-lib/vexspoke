@@ -107,9 +107,8 @@ Probable *Probable_2(const Probable *init, bytes count) {
         return nullptr;
     
     if (init) {
-        for (bytes i = 0; i < count; i++) {
+        for (bytes i = 0; i < count; i++)
             p[i] = *init;
-        }
     } else {
         memset(p, 0, sizeof(Probable) * count);
     }

@@ -13,12 +13,18 @@
  * random value in [0, total) then binary-searches the cumulative line.
  */
 
+/**
+ * u32 count       - active choices
+ * u32 totalWeight - sum of all weights
+ * u32 capacity    - maximum choices
+ *
+ * capacity slots of 16 Bytes: object(8) + cumulativeWeight(4) + weight(4)
+ */
 typedef struct ProbableObjects {
-    u32 count; /** active choices */
-    u32 totalWeight; /** sum of all weights */
-    u32 capacity; /** maximum choices */
+    u32 count;
+    u32 totalWeight;
+    u32 capacity;
     u32 pad;
-    /** capacity slots of 16 Bytes: object(8) + cumulativeWeight(4) + weight(4) */
     u8 slots[];
 } ProbableObjects;
 

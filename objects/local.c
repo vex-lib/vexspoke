@@ -139,7 +139,8 @@ Local *Local_2(const Local *init, bytes count) {
             p[i].slotCap = 0;
             if (Local_slotCap(init)) {
                 if (!local_grow(&p[i], (u32) (Local_slotCap(init) - 1))) {
-                    for (bytes f = 0; f < i; f++) Memory_free(p[f].slots);
+                    for (bytes f = 0; f < i; f++)
+                       Memory_free(p[f].slots);
                     Memory_free(p);
                     return nullptr;
                 }

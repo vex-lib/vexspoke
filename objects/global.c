@@ -86,7 +86,8 @@ Global *Global_2(const Global *init, bytes count) {
     if (!p)
         return nullptr;
     if (init) {
-        for (bytes i = 0; i < count; i++) p[i] = *init;
+        for (bytes i = 0; i < count; i++)
+           p[i] = *init;
     } else {
         memset(p, 0, sizeof(Global) * count);
     }
