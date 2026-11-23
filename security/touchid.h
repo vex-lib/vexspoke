@@ -27,9 +27,13 @@
  *   TouchID_discard(tok);
  */
 
+/**
+ * u64 magic[2]  - randomness, never written by C core... oo00oo00ohh *magic*
+ * bool consumed - set true by verify / discard
+ */
 typedef struct {
-    u64 magic[2]; /** randomness, never written by C core... oo00oo00ohh *magic* */
-    bool     consumed; /** set true by verify / discard */
+    u64 magic[2];
+    bool     consumed;
 } TouchIDToken;
 
 /* Start a fresh authentication session.
@@ -37,7 +41,7 @@ typedef struct {
  * Returns a token that the C core must verify exactly once.
  * The underlying ObjC bridge (touchid_cocoa.m) presents an LAContext;
  * in a stub build the auth succeeds immediately. */
-TouchIDToken TouchID_authenticate(const utf8 *reason);
+TouchIDToken TouchID_authenticate(string reason);
 
 /* Consume a token granted by TouchID_authenticate.
  * Returns true iff the token has not been consumed yet and is still valid.
@@ -59,7 +63,7 @@ fn TouchID_discard(TouchIDToken tok);
  *   }
  *
  * Returns true iff authentication succeeded and the single-use token verified. */
-static inline bool TouchID_prompt(const utf8 *reason) {
+static inline bool TouchID_prompt(string reason) {
     TouchIDToken tok = TouchID_authenticate(reason);
     bool ok = TouchID_verify(tok);
     TouchID_discard(tok);

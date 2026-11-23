@@ -66,7 +66,7 @@
 static TouchIDToken s_active_token = { {0, 0}, true };
 static bool s_token_valid = false;
 
-TouchIDToken TouchID_authenticate(const utf8 *reason) {
+TouchIDToken TouchID_authenticate(string reason) {
     TouchIDToken null_token;
     null_token.magic[0] = 0;
     null_token.magic[1] = 0;
@@ -78,10 +78,8 @@ TouchIDToken TouchID_authenticate(const utf8 *reason) {
 
         LAPolicy policy = LAPolicyDeviceOwnerAuthentication;
         if (![context canEvaluatePolicy:policy error:&error]) {
-            if (error) {
-                fprintf(stderr, "[TouchID] Authentication not supported: %s\n",
-                        error.localizedDescription.UTF8String);
-            }
+            if (error)
+                fprint(stderr, "[TouchID] Authentication not supported: ", error.localizedDescription.UTF8String);
             return null_token;
         }
 
@@ -96,9 +94,8 @@ TouchIDToken TouchID_authenticate(const utf8 *reason) {
                 localizedReason:localizedReason
                           reply:^(BOOL success, NSError * _Nullable err) {
             authSuccess = success;
-            if (!success && err) {
+            if (!success && err)
                 authErrorCode = err.code;
-            }
             dispatch_semaphore_signal(sema);
         }];
 
@@ -110,7 +107,7 @@ TouchIDToken TouchID_authenticate(const utf8 *reason) {
                 authErrorCode != LAErrorUserFallback &&
                 authErrorCode != LAErrorAppCancel &&
                 authErrorCode != LAErrorSystemCancel) {
-                fprintf(stderr, "[TouchID] Authentication rejected (code: %" PRId64 ")\n", (i64) authErrorCode);
+                fprint(stderr, "[TouchID] Authentication rejected (code: ", (i64) authErrorCode, ")");
             }
             return null_token;
         }
@@ -127,9 +124,8 @@ TouchIDToken TouchID_authenticate(const utf8 *reason) {
 }
 
 bool TouchID_verify(TouchIDToken tok) {
-    if (tok.consumed || !s_token_valid) {
+    if (tok.consumed || !s_token_valid)
         return false;
-    }
 
     if (tok.magic[0] == s_active_token.magic[0] &&
         tok.magic[1] == s_active_token.magic[1] &&

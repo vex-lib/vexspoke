@@ -23,7 +23,7 @@
  * &algorithm=SHA1&digits=<6..8>&period=<step>` into `dest` (NUL-terminated).
  * False with *outTruncated set when `cap` cannot hold it, or on invalid input.
  */
-bool OtpAuth_buildUri(const utf8 *issuer, const utf8 *account,
+bool OtpAuth_buildUri(string issuer, string account,
                       const u8 *secret, bytes secretLen,
                       u32 digits, u32 stepSeconds,
                       utf8 *dest, bytes cap, bool *outTruncated);

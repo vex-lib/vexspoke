@@ -135,9 +135,8 @@ static fn Crypto_sha256Transform(CryptoSha256 *ctx, const u8 data[64]) {
                ((u32) data[i * 4 + 2] << 8) |
                ((u32) data[i * 4 + 3]);
     }
-    for (i32 i = 16; i < 64; i++) {
+    for (i32 i = 16; i < 64; i++)
         m[i] = SIG1(m[i - 2]) + m[i - 7] + SIG0(m[i - 15]) + m[i - 16];
-    }
 
     u32 a = CryptoSha256_stateMut(ctx)[0];
     u32 b = CryptoSha256_stateMut(ctx)[1];
@@ -211,9 +210,8 @@ fn Crypto_sha256Update(CryptoSha256 *ctx, const_any data, bytes len) {
         len -= 64;
     }
 
-    if (len > 0) {
+    if (len > 0)
         memcpy(CryptoSha256_bufferMut(ctx), p, len);
-    }
 }
 
 fn Crypto_sha256Final(CryptoSha256 *ctx, u8 outDigest[CRYPTO_SHA256_DIGEST_SIZE]) {
@@ -233,9 +231,8 @@ fn Crypto_sha256Final(CryptoSha256 *ctx, u8 outDigest[CRYPTO_SHA256_DIGEST_SIZE]
         memset(CryptoSha256_bufferMut(ctx) + bufIdx, 0, 56 - bufIdx);
     }
 
-    for (i32 i = 7; i >= 0; i--) {
+    for (i32 i = 7; i >= 0; i--)
         CryptoSha256_bufferMut(ctx)[56 + (7 - i)] = (u8) ((bitCount >> (i * 8)) & 0xFF);
-    }
     Crypto_sha256Transform(ctx, CryptoSha256_bufferMut(ctx));
 
     for (i32 i = 0; i < 8; i++) {
@@ -271,9 +268,8 @@ bool Crypto_constantTimeEquals(const_any a, const_any b, bytes len) {
     const volatile u8 *pa = (const volatile u8*) a;
     const volatile u8 *pb = (const volatile u8*) b;
     u8 diff = 0;
-    for (bytes i = 0; i < len; i++) {
+    for (bytes i = 0; i < len; i++)
         diff |= (pa[i] ^ pb[i]);
-    }
     return (diff == 0);
 }
 
@@ -401,7 +397,7 @@ static i32 hexVal(utf8 c) {
     return -1;
 }
 
-bytes Crypto_fromHex(const utf8 *hex, u8 *outBytes, bytes maxBytes) {
+bytes Crypto_fromHex(string hex, u8 *outBytes, bytes maxBytes) {
     if (hex == nullptr || outBytes == nullptr || maxBytes == 0)
         return 0;
     bytes hexLen = strlen(hex);
@@ -412,9 +408,8 @@ bytes Crypto_fromHex(const utf8 *hex, u8 *outBytes, bytes maxBytes) {
     for (bytes i = 0; i < byteCount; i++) {
         i32 hi = hexVal(hex[i * 2]);
         i32 lo = hexVal(hex[i * 2 + 1]);
-        if (hi < 0 || lo < 0) {
+        if (hi < 0 || lo < 0)
             return i;
-        }
         outBytes[i] = (u8) ((hi << 4) | lo);
     }
     return byteCount;

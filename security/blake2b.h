@@ -24,12 +24,19 @@
 #define BLAKE2B_KEY_MIN           1u
 #define BLAKE2B_KEY_MAX          64u
 
+/**
+ * u64 h[8]                   - working hash words
+ * u64 t[2]                   - 128-bit byte counter
+ * u8 buf[BLAKE2B_BLOCK_SIZE] - pending block
+ * bytes used                 - bytes buffered
+ * bytes outlen               - digest length chosen at init
+ */
 typedef struct Blake2b {
-    u64 h[8]; /** working hash words */
-    u64 t[2]; /** 128-bit byte counter */
-    u8  buf[BLAKE2B_BLOCK_SIZE]; /** pending block */
-    bytes   used; /** bytes buffered */
-    bytes   outlen; /** digest length chosen at init */
+    u64 h[8];
+    u64 t[2];
+    u8  buf[BLAKE2B_BLOCK_SIZE];
+    bytes   used;
+    bytes   outlen;
 } Blake2b;
 
 static inline Blake2b Blake2b_0()

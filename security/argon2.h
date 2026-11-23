@@ -35,11 +35,17 @@
 #define ARGON2_LANES_DEFAULT  1u
 #define ARGON2_TAG_DEFAULT    32u
 
+/**
+ * u32 memoryKiB - m, memory size in kibibytes
+ * u32 passes    - t, number of passes
+ * u32 lanes     - p, degree of parallelism
+ * u32 tagBytes  - T, desired tag length (4..64)
+ */
 typedef struct Argon2Params {
-    u32 memoryKiB; /** m, memory size in kibibytes */
-    u32 passes; /** t, number of passes */
-    u32 lanes; /** p, degree of parallelism */
-    u32 tagBytes; /** T, desired tag length (4..64) */
+    u32 memoryKiB;
+    u32 passes;
+    u32 lanes;
+    u32 tagBytes;
 } Argon2Params;
 
 /**

@@ -71,6 +71,6 @@ fn     Crypto_prngBytes(any dest, bytes len);
 
 /** Hex helpers (Dest-last order) */
 fn   Crypto_toHex(const u8 *Bytes, bytes len, utf8 *outHex);
-bytes Crypto_fromHex(const utf8 *hex, u8 *outBytes, bytes maxBytes);
+bytes Crypto_fromHex(string hex, u8 *outBytes, bytes maxBytes);
 
 #endif

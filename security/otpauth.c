@@ -28,7 +28,7 @@ static bool isUnreserved(utf8 c) {
            c == '-' || c == '.' || c == '_' || c == '~';
 }
 
-static bool appendLiteral(utf8 *dest, bytes cap, bytes *used, const utf8 *text) {
+static bool appendLiteral(utf8 *dest, bytes cap, bytes *used, string text) {
     for (bytes i = 0; text[i] != '\0'; ++i) {
         if (*used + 2u > cap)
             return false;
@@ -38,7 +38,7 @@ static bool appendLiteral(utf8 *dest, bytes cap, bytes *used, const utf8 *text) 
     return true;
 }
 
-static bool appendEncoded(utf8 *dest, bytes cap, bytes *used, const utf8 *text) {
+static bool appendEncoded(utf8 *dest, bytes cap, bytes *used, string text) {
     static const utf8 HEX[] = "0123456789ABCDEF";
     for (bytes i = 0; text[i] != '\0'; ++i) {
         utf8 c = text[i];
@@ -58,7 +58,7 @@ static bool appendEncoded(utf8 *dest, bytes cap, bytes *used, const utf8 *text) 
     return true;
 }
 
-bool OtpAuth_buildUri(const utf8 *issuer, const utf8 *account,
+bool OtpAuth_buildUri(string issuer, string account,
                       const u8 *secret, bytes secretLen,
                       u32 digits, u32 stepSeconds,
                       utf8 *dest, bytes cap, bool *outTruncated) {

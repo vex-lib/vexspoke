@@ -113,7 +113,7 @@
  */
 
 
-TouchIDToken TouchID_authenticate(const utf8 *reason) {
+TouchIDToken TouchID_authenticate(string reason) {
     (discard)reason;
     TouchIDToken tok = {
         .magic = { 0ULL, 0ULL },

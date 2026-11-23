@@ -21,7 +21,7 @@
  *   Password_deriveSha256(..same..)
  *   Password_verifySha256(password, salt, saltLen, iterations, expected, expectedLen)
  *   Password_generateSalt(dest, len)      OS CSPRNG
- *   Password_createVerifier(kdf, password) versioned KDF record
+ *   PasswordVerifier(kdf, password) versioned KDF record
  *   PasswordVerifier_isValid(self)         cold record validation
  *   PasswordVerifier_verify(self, password) versioned verification
  * PRIVATE HELPERS:
@@ -80,7 +80,7 @@ static inline u32 PasswordVerifier_saltLength(const PasswordVerifier *s)
 typedef fn (*PasswordPrf)(const u8 *key, bytes keyLen, const u8 *data,
                             bytes dataLen, u8 *out);
 
-static bool derive(PasswordPrf prf, bytes digestSize, const utf8 *password, bytes passwordLen,
+static bool derive(PasswordPrf prf, bytes digestSize, string password, bytes passwordLen,
                    const u8 *salt, bytes saltLen, u32 iterations,
                    u8 *outKey, bytes keyLen) {
     if (prf == nullptr || password == nullptr || passwordLen == 0u || salt == nullptr ||
@@ -127,19 +127,19 @@ static bool derive(PasswordPrf prf, bytes digestSize, const utf8 *password, byte
     return true;
 }
 
-bool Password_deriveSha1(const utf8 *password, const u8 *salt, bytes saltLen,
+bool Password_deriveSha1(string password, const u8 *salt, bytes saltLen,
                          u32 iterations, u8 *outKey, bytes keyLen) {
     bytes len = password == nullptr ? 0u : __builtin_strlen(password);
     return derive(Hmac_sha1, HMAC_SHA1_DIGEST_SIZE, password, len, salt, saltLen, iterations, outKey, keyLen);
 }
 
-bool Password_deriveSha256(const utf8 *password, const u8 *salt, bytes saltLen,
+bool Password_deriveSha256(string password, const u8 *salt, bytes saltLen,
                            u32 iterations, u8 *outKey, bytes keyLen) {
     bytes len = password == nullptr ? 0u : __builtin_strlen(password);
     return derive(Hmac_sha256, HMAC_SHA256_DIGEST_SIZE, password, len, salt, saltLen, iterations, outKey, keyLen);
 }
 
-bool Password_verifySha256(const utf8 *password, const u8 *salt, bytes saltLen,
+bool Password_verifySha256(string password, const u8 *salt, bytes saltLen,
                            u32 iterations, const u8 *expected, bytes expectedLen) {
     if (expected == nullptr || expectedLen == 0u || expectedLen > 32u) {
         THROW("Password_verifySha256: invalid stored key");
@@ -167,15 +167,23 @@ bool Password_generateSalt(u8 *dest, bytes len) {
     return ok;
 }
 
-PasswordVerifier Password_createVerifier(PasswordKdf kdf, const utf8 *password) {
-    PasswordVerifier verifier = {0};
+;;CONSTRUCTOR
+/**
+ * Builds a versioned slow password verifier record for the selected KDF.
+ * @param kdf      selected password KDF
+ * @param password plaintext password to derive
+ * @return initialized PasswordVerifier (code == PASSWORD_CODE_OK on success)
+ */
+PasswordVerifier PasswordVerifier_2(PasswordKdf kdf, string password)
+{
+    PasswordVerifier verifier = { 0 };
     verifier.code = PASSWORD_CODE_INVALID;
     if (password == nullptr || password[0] == '\0') {
-        THROW("Password_createVerifier: empty password");
+        THROW("PasswordVerifier: empty password");
         return verifier;
     }
     if (kdf != PASSWORD_KDF_PBKDF2_SHA256 && kdf != PASSWORD_KDF_ARGON2ID) {
-        THROW("Password_createVerifier: unsupported KDF");
+        THROW("PasswordVerifier: unsupported KDF");
         verifier.code = PASSWORD_CODE_UNSUPPORTED_KDF;
         return verifier;
     }
@@ -232,7 +240,7 @@ bool PasswordVerifier_isValid(const PasswordVerifier *self) {
     return false;
 }
 
-bool PasswordVerifier_verify(const PasswordVerifier *self, const utf8 *password) {
+bool PasswordVerifier_verify(const PasswordVerifier *self, string password) {
     if (!PasswordVerifier_isValid(self) || password == nullptr || password[0] == '\0') {
         THROW("PasswordVerifier_verify: invalid verifier or password");
         return false;

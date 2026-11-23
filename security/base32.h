@@ -29,6 +29,6 @@ bool   Base32_encode(const u8 *data, bytes len, utf8 *dest, bytes cap, bool *out
  * Decode `text` into `dest`; *outLen receives the exact byte count. False on an
  * invalid character or an undersized destination.
  */
-bool   Base32_decode(const utf8 *text, bytes len, u8 *dest, bytes cap, bytes *outLen);
+bool   Base32_decode(string text, bytes len, u8 *dest, bytes cap, bytes *outLen);
 
 #endif

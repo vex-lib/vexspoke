@@ -19,13 +19,20 @@
 #define POLY1305_TAG_SIZE 16u
 #define POLY1305_BLOCK_SIZE 16u
 
+/**
+ * u32 r[5]       - clamped r, 26-bit limbs
+ * u32 h[5]       - accumulator, 26-bit limbs
+ * u32 pad[4]     - s, as four little-endian words
+ * bytes leftover - bytes buffered
+ * bool final     - the padded final block has been formed
+ */
 typedef struct Poly1305 {
-    u32 r[5]; /** clamped r, 26-bit limbs */
-    u32 h[5]; /** accumulator, 26-bit limbs */
-    u32 pad[4]; /** s, as four little-endian words */
+    u32 r[5];
+    u32 h[5];
+    u32 pad[4];
     u8  buffer[POLY1305_BLOCK_SIZE];
-    bytes   leftover; /** bytes buffered */
-    bool     final; /** the padded final block has been formed */
+    bytes   leftover;
+    bool     final;
 } Poly1305;
 
 /** Init with a 32-byte one-time key. Reusing the key is a caller contract break. */

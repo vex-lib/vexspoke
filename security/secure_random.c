@@ -128,9 +128,13 @@ static bool osFill(any dest, bytes len) {
 #endif
 }
 
-/** --- Public API ------------------------------------------------------------- */
+/**
+ * --- Public API -------------------------------------------------------------
+ *
+ * u64 draws - count of draws issued (telemetry)
+ */
 struct SecureRandom {
-    u64 draws; /** count of draws issued (telemetry) */
+    u64 draws;
 };
 
 ;;GETTER

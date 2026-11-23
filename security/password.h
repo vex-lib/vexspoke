@@ -52,12 +52,12 @@ typedef struct PasswordVerifier {
 } PasswordVerifier;
 
 /** Raw derivation. `prfDigest` selects the MAC width (20 for SHA-1, 32 for SHA-256). */
-bool Password_deriveSha1(const utf8 *password, const u8 *salt, bytes saltLen,
+bool Password_deriveSha1(string password, const u8 *salt, bytes saltLen,
                          u32 iterations, u8 *outKey, bytes keyLen);
-bool Password_deriveSha256(const utf8 *password, const u8 *salt, bytes saltLen,
+bool Password_deriveSha256(string password, const u8 *salt, bytes saltLen,
                            u32 iterations, u8 *outKey, bytes keyLen);
 /** Constant-time comparison against a stored key. */
-bool Password_verifySha256(const utf8 *password, const u8 *salt, bytes saltLen,
+bool Password_verifySha256(string password, const u8 *salt, bytes saltLen,
                            u32 iterations, const u8 *expected, bytes expectedLen);
 /** A fresh salt from the OS CSPRNG (never from the deterministic Crypto_prng*). */
 bool Password_generateSalt(u8 *dest, bytes len);
@@ -67,8 +67,9 @@ bool Password_generateSalt(u8 *dest, bytes len);
  * dispatches to the selected KDF; verification dispatches only on the stored
  * version and rejects malformed parameters without changing the record.
  */
-PasswordVerifier Password_createVerifier(PasswordKdf kdf, const utf8 *password);
+PasswordVerifier PasswordVerifier_2(PasswordKdf kdf, string password);
+#define PasswordVerifier(...) CONSTRUCTOR_DISPATCH(PasswordVerifier, __VA_ARGS__)
 bool PasswordVerifier_isValid(const PasswordVerifier *self);
-bool PasswordVerifier_verify(const PasswordVerifier *self, const utf8 *password);
+bool PasswordVerifier_verify(const PasswordVerifier *self, string password);
 
 #endif

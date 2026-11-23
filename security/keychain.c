@@ -27,13 +27,13 @@
  *   Keychain_codeName(code)
  * PRIVATE HELPERS (Apple):
  *   keysValid(service, account)        shared argument admission
- *   codeFor(OSStatus)                  OSStatus -> KeychainCode
+ *   codeFor(OSStatus)                  OSStatus  to  KeychainCode
  * CONTRACT: null/empty/overlong arguments are INVALID and never reach the OS;
  * store is idempotent (replace); load leaves `dest` untouched when it refuses;
  * no allocation of our own; secret bytes are never logged.
  * ======================================================================== */
 
-const utf8 *Keychain_codeName(KeychainCode code) {
+string Keychain_codeName(KeychainCode code) {
     switch (code) {
         case KEYCHAIN_OK:          return "ok";
         case KEYCHAIN_ABSENT:      return "absent";
@@ -48,7 +48,7 @@ const utf8 *Keychain_codeName(KeychainCode code) {
 
 #if defined(VEX_PLATFORM_APPLE)
 
-static bool keysValid(const utf8 *service, const utf8 *account) {
+static bool keysValid(string service, string account) {
     if (service == nullptr || account == nullptr)
         return false;
     bytes serviceLen = strlen(service);
@@ -78,7 +78,7 @@ bool Keychain_isAvailable()
     return true;
 }
 
-KeychainCode Keychain_store(const utf8 *service, const utf8 *account,
+KeychainCode Keychain_store(string service, string account,
                             const u8 *secret, bytes len) {
     if (!keysValid(service, account) || (secret == nullptr && len != 0u) || len > KEYCHAIN_SECRET_MAX) {
         THROW("Keychain_store: invalid argument");
@@ -117,7 +117,7 @@ KeychainCode Keychain_store(const utf8 *service, const utf8 *account,
     return result;
 }
 
-KeychainCode Keychain_load(const utf8 *service, const utf8 *account,
+KeychainCode Keychain_load(string service, string account,
                            u8 *dest, bytes cap, bytes *outLen) {
     if (outLen != nullptr)
         *outLen = 0u;
@@ -163,7 +163,7 @@ KeychainCode Keychain_load(const utf8 *service, const utf8 *account,
     return result;
 }
 
-KeychainCode Keychain_remove(const utf8 *service, const utf8 *account) {
+KeychainCode Keychain_remove(string service, string account) {
     if (!keysValid(service, account)) {
         THROW("Keychain_remove: invalid argument");
         return KEYCHAIN_INVALID;
@@ -203,14 +203,14 @@ bool Keychain_isAvailable()
     return false;
 }
 
-KeychainCode Keychain_store(const utf8 *service, const utf8 *account,
+KeychainCode Keychain_store(string service, string account,
                             const u8 *secret, bytes len) {
     (discard) service; (discard) account; (discard) secret; (discard) len;
     THROW("Keychain_store: no keychain backend on this host");
     return KEYCHAIN_UNSUPPORTED;
 }
 
-KeychainCode Keychain_load(const utf8 *service, const utf8 *account,
+KeychainCode Keychain_load(string service, string account,
                            u8 *dest, bytes cap, bytes *outLen) {
     (discard) service; (discard) account; (discard) dest; (discard) cap;
     if (outLen != nullptr)
@@ -219,7 +219,7 @@ KeychainCode Keychain_load(const utf8 *service, const utf8 *account,
     return KEYCHAIN_UNSUPPORTED;
 }
 
-KeychainCode Keychain_remove(const utf8 *service, const utf8 *account) {
+KeychainCode Keychain_remove(string service, string account) {
     (discard) service; (discard) account;
     THROW("Keychain_remove: no keychain backend on this host");
     return KEYCHAIN_UNSUPPORTED;

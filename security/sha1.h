@@ -20,11 +20,15 @@
 #define CRYPTO_SHA1_DIGEST_SIZE 20u
 #define CRYPTO_SHA1_BLOCK_SIZE  64u
 
+/**
+ * u64 total  - message length in bytes
+ * bytes used - bytes buffered in block
+ */
 typedef struct CryptoSha1 {
     u32 state[5];
     u8  block[CRYPTO_SHA1_BLOCK_SIZE];
-    u64 total; /** message length in bytes */
-    bytes   used; /** bytes buffered in block */
+    u64 total;
+    bytes   used;
 } CryptoSha1;
 
 static inline CryptoSha1 CryptoSha1_0()
