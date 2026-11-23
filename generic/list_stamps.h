@@ -29,7 +29,7 @@
  */
 
 /**
- * The generic spelling. List(u32) -> List_u32; the engine type `List` is
+ * The generic spelling. List(u32)  to  List_u32; the engine type `List` is
  * untouched because a function-like macro only expands when followed by `(`.
  */
 #define List(T) VEX_CAT(List_, T)
@@ -101,7 +101,7 @@ VEX_LIST_FAMILY(VEX_DECLARE_NESTED)
 #define List_Stack(...)           List_Stack_2(__VA_ARGS__)
 #define List_Variable(...)        List_Variable_2(__VA_ARGS__)
 
-/** Nested depth 2, derived from the same family: List(List(T)) -> List_List_<T>. */
+/** Nested depth 2, derived from the same family: List(List(T))  to  List_List_<T>. */
 
 #define List_List_u8(...)             List_List_u8_2(__VA_ARGS__)
 #define List_List_u16(...)            List_List_u16_2(__VA_ARGS__)

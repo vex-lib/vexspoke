@@ -18,11 +18,11 @@
  *
  * Spelling (method-first, one token per type):
  *
- * List(u32) *l = List(u32)(23);   // -> List_u32 *l = List_u32_2(23);
- * List_add(u32)(l, 7);            // -> List_u32_add(l, 7);
- * u32 v = List_get(u32)(l, 0);    // -> List_u32_get(l, 0);
- * u32 *p = List_slot(u32)(l, 0);  // -> List_u32_slot(l, 0);
- * List_free(u32)(l);              // -> List_u32_free(l);
+ * List(u32) *l = List(u32)(23);   //  to  List_u32 *l = List_u32_2(23);
+ * List_add(u32)(l, 7);            //  to  List_u32_add(l, 7);
+ * u32 v = List_get(u32)(l, 0);    //  to  List_u32_get(l, 0);
+ * u32 *p = List_slot(u32)(l, 0);  //  to  List_u32_slot(l, 0);
+ * List_free(u32)(l);              //  to  List_u32_free(l);
  *
  * A macro cannot define another macro, so each instantiated type also needs
  * one chooser line in generic/list_stamps.h:
