@@ -1,11 +1,15 @@
-// regex/vm.c — the RegexVm Pike-VM simulator.
+/** regex/vm.c, the RegexVm Pike-VM simulator. */
 
 #include "vex.h"
 #include "regex/vm.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
+#include "regex/regex_internal.h"
+
+;;FINAL
 ;;DEFINITION
 /**
  * ============================================================================
@@ -13,7 +17,7 @@
  * ============================================================================
  * The matcher: a Pike-VM simulation of a compiled program over a subject. It
  * exists rather than a backtracking matcher because backtracking gives a
- * hostile pattern a way to hang its caller — the classic (a+)+b.sh blow-up — and
+ * hostile pattern a way to hang its caller, the classic (a+)+b.sh blow-up, and
  * this engine is called from cold seams that must always return. The
  * simulation keeps every alternative alive at once as a thread list, advances
  * all of them one subject byte at a time. Capture-row copies also scale with
@@ -30,7 +34,7 @@
  * nothing is carried by reference across a reallocation.
  *
  * memory: everything is allocated once in RegexVm(...) and freed in
- * RegexVm_free — a run allocates nothing (the hot path is a plain byte loop).
+ * RegexVm_free, a run allocates nothing (the hot path is a plain byte loop).
  * The subject is borrowed for the duration of the run and never retained.
  * ============================================================================
  */
@@ -38,7 +42,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: RegexVm (regex/vm.c — defined in regex/vm.h)
+ * CLASS: RegexVm (regex/vm.c, defined in regex/vm.h)
  * ============================================================================
  * Bounded, backtracking-free simulation of a RegexProgram over a byte subject.
  *
@@ -97,112 +101,227 @@
 
 
 ;;GETTER
-static inline u32 RegexInst_a(const RegexInst *s) { return (*s).a; }
+static inline u32 RegexInst_a(const RegexInst *s)
+{
+    return (*s).a;
+}
 ;;GETTER
-static inline u8 RegexInst_byte(const RegexInst *s) { return (*s).byte; }
+static inline u8 RegexInst_byte(const RegexInst *s)
+{
+    return (*s).byte;
+}
 ;;GETTER
-static inline u8 RegexInst_op(const RegexInst *s) { return (*s).op; }
+static inline u8 RegexInst_op(const RegexInst *s)
+{
+    return (*s).op;
+}
 
 ;;GETTER
-static inline bytes * RegexVm_best(const RegexVm *s) { return (*s).best; }
+static inline bytes * RegexVm_best(const RegexVm *s)
+{
+    return (*s).best;
+}
 ;;SETTER
-static inline fn RegexVm_setBest(RegexVm *s, bytes * v) { (*s).best = v; }
+static inline fn RegexVm_setBest(RegexVm *s, bytes * v)
+{
+    (*s).best = v;
+}
 ;;GETTER
-static inline u32 RegexVm_capRowCount(const RegexVm *s) { return (*s).capRowCount; }
+static inline u32 RegexVm_capRowCount(const RegexVm *s)
+{
+    return (*s).capRowCount;
+}
 ;;SETTER
-static inline fn RegexVm_setCapRowCount(RegexVm *s, u32 v) { (*s).capRowCount = v; }
+static inline fn RegexVm_setCapRowCount(RegexVm *s, u32 v)
+{
+    (*s).capRowCount = v;
+}
 ;;GETTER
-static inline u32 RegexVm_capStride(const RegexVm *s) { return (*s).capStride; }
+static inline u32 RegexVm_capStride(const RegexVm *s)
+{
+    return (*s).capStride;
+}
 ;;SETTER
-static inline fn RegexVm_setCapStride(RegexVm *s, u32 v) { (*s).capStride = v; }
+static inline fn RegexVm_setCapStride(RegexVm *s, u32 v)
+{
+    (*s).capStride = v;
+}
 ;;GETTER
-static inline bytes * RegexVm_caps(const RegexVm *s) { return (*s).caps; }
+static inline bytes * RegexVm_caps(const RegexVm *s)
+{
+    return (*s).caps;
+}
 ;;GETTER
-static inline bytes * *RegexVm_capsMut(RegexVm *s) { return &(*s).caps; }
+static inline bytes * *RegexVm_capsMut(RegexVm *s)
+{
+    return &(*s).caps;
+}
 ;;GETTER
-static inline u32 * RegexVm_clistCap(const RegexVm *s) { return (*s).clistCap; }
+static inline u32 * RegexVm_clistCap(const RegexVm *s)
+{
+    return (*s).clistCap;
+}
 ;;SETTER
-static inline fn RegexVm_setClistCap(RegexVm *s, u32 * v) { (*s).clistCap = v; }
+static inline fn RegexVm_setClistCap(RegexVm *s, u32 * v)
+{
+    (*s).clistCap = v;
+}
 ;;GETTER
-static inline u32 * RegexVm_clistPc(const RegexVm *s) { return (*s).clistPc; }
+static inline u32 * RegexVm_clistPc(const RegexVm *s)
+{
+    return (*s).clistPc;
+}
 ;;SETTER
-static inline fn RegexVm_setClistPc(RegexVm *s, u32 * v) { (*s).clistPc = v; }
+static inline fn RegexVm_setClistPc(RegexVm *s, u32 * v)
+{
+    (*s).clistPc = v;
+}
 ;;GETTER
-static inline u32 * RegexVm_clistSeen(const RegexVm *s) { return (*s).clistSeen; }
+static inline u32 * RegexVm_clistSeen(const RegexVm *s)
+{
+    return (*s).clistSeen;
+}
 ;;SETTER
-static inline fn RegexVm_setClistSeen(RegexVm *s, u32 * v) { (*s).clistSeen = v; }
+static inline fn RegexVm_setClistSeen(RegexVm *s, u32 * v)
+{
+    (*s).clistSeen = v;
+}
 ;;GETTER
-static inline u32 * RegexVm_nlistCap(const RegexVm *s) { return (*s).nlistCap; }
+static inline u32 * RegexVm_nlistCap(const RegexVm *s)
+{
+    return (*s).nlistCap;
+}
 ;;SETTER
-static inline fn RegexVm_setNlistCap(RegexVm *s, u32 * v) { (*s).nlistCap = v; }
+static inline fn RegexVm_setNlistCap(RegexVm *s, u32 * v)
+{
+    (*s).nlistCap = v;
+}
 ;;GETTER
-static inline u32 * RegexVm_nlistPc(const RegexVm *s) { return (*s).nlistPc; }
+static inline u32 * RegexVm_nlistPc(const RegexVm *s)
+{
+    return (*s).nlistPc;
+}
 ;;SETTER
-static inline fn RegexVm_setNlistPc(RegexVm *s, u32 * v) { (*s).nlistPc = v; }
+static inline fn RegexVm_setNlistPc(RegexVm *s, u32 * v)
+{
+    (*s).nlistPc = v;
+}
 ;;GETTER
-static inline u32 * RegexVm_nlistSeen(const RegexVm *s) { return (*s).nlistSeen; }
+static inline u32 * RegexVm_nlistSeen(const RegexVm *s)
+{
+    return (*s).nlistSeen;
+}
 ;;SETTER
-static inline fn RegexVm_setNlistSeen(RegexVm *s, u32 * v) { (*s).nlistSeen = v; }
+static inline fn RegexVm_setNlistSeen(RegexVm *s, u32 * v)
+{
+    (*s).nlistSeen = v;
+}
 ;;GETTER
-static inline const RegexProgram * RegexVm_program(const RegexVm *s) { return (*s).program; }
+static inline const RegexProgram * RegexVm_program(const RegexVm *s)
+{
+    return (*s).program;
+}
 ;;SETTER
-static inline fn RegexVm_setProgram(RegexVm *s, const RegexProgram * v) { (*s).program = v; }
+static inline fn RegexVm_setProgram(RegexVm *s, const RegexProgram * v)
+{
+    (*s).program = v;
+}
 ;;GETTER
-static inline bytes * RegexVm_seed(const RegexVm *s) { return (*s).seed; }
+static inline bytes * RegexVm_seed(const RegexVm *s)
+{
+    return (*s).seed;
+}
 ;;SETTER
-static inline fn RegexVm_setSeed(RegexVm *s, bytes * v) { (*s).seed = v; }
+static inline fn RegexVm_setSeed(RegexVm *s, bytes * v)
+{
+    (*s).seed = v;
+}
 ;;GETTER
-static inline RegexTask * RegexVm_stack(const RegexVm *s) { return (*s).stack; }
+static inline RegexTask * RegexVm_stack(const RegexVm *s)
+{
+    return (*s).stack;
+}
 ;;GETTER
-static inline RegexTask * *RegexVm_stackMut(RegexVm *s) { return &(*s).stack; }
+static inline RegexTask * *RegexVm_stackMut(RegexVm *s)
+{
+    return &(*s).stack;
+}
 ;;GETTER
-static inline u32 RegexVm_stackCapacity(const RegexVm *s) { return (*s).stackCapacity; }
+static inline u32 RegexVm_stackCapacity(const RegexVm *s)
+{
+    return (*s).stackCapacity;
+}
 ;;SETTER
-static inline fn RegexVm_setStackCapacity(RegexVm *s, u32 v) { (*s).stackCapacity = v; }
+static inline fn RegexVm_setStackCapacity(RegexVm *s, u32 v)
+{
+    (*s).stackCapacity = v;
+}
 ;;GETTER
-static inline bytes * RegexVm_work(const RegexVm *s) { return (*s).work; }
+static inline bytes * RegexVm_work(const RegexVm *s)
+{
+    return (*s).work;
+}
 ;;SETTER
-static inline fn RegexVm_setWork(RegexVm *s, bytes * v) { (*s).work = v; }
+static inline fn RegexVm_setWork(RegexVm *s, bytes * v)
+{
+    (*s).work = v;
+}
 
-// ASCII-only lowercase; deliberately not locale-sensitive (byte subjects).
+/** ASCII-only lowercase; deliberately not locale-sensitive (byte subjects). */
 static u8 lowerByte(u8 c) {
     if (c >= (u8) 'A' && c <= (u8) 'Z')
         return (u8)(c + 32u);
     return c;
 }
 
-// One Thompson thread list: a program counter and capture row per thread, the
-// per-position "already added" marks, and the half of the capture table this
-// list writes its rows into.
-typedef struct RegexList {
-    u32 *pc;      // thread program counters (capRowCount entries)
-    u32 *cap;     // thread capture rows
-    u32 *seen;    // per-position dedup marks (program length entries)
-    u32  count;   // threads in use
-    u32  capBase; // first capture row this list owns
-} RegexList;
+/**
+ * One Thompson thread list: a program counter and capture row per thread, the
+ * per-position "already added" marks, and the half of the capture table this
+ * list writes its rows into.
+ */
+
 
 ;;GETTER
-static inline u32 * RegexList_cap(const RegexList *s) { return (*s).cap; }
+static inline u32 * RegexList_cap(const RegexList *s)
+{
+    return (*s).cap;
+}
 ;;GETTER
-static inline u32 RegexList_capBase(const RegexList *s) { return (*s).capBase; }
+static inline u32 RegexList_capBase(const RegexList *s)
+{
+    return (*s).capBase;
+}
 ;;GETTER
-static inline u32 RegexList_count(const RegexList *s) { return (*s).count; }
+static inline u32 RegexList_count(const RegexList *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn RegexList_setCount(RegexList *s, u32 v) { (*s).count = v; }
+static inline fn RegexList_setCount(RegexList *s, u32 v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline u32 * RegexList_pc(const RegexList *s) { return (*s).pc; }
+static inline u32 * RegexList_pc(const RegexList *s)
+{
+    return (*s).pc;
+}
 ;;GETTER
-static inline u32 * RegexList_seen(const RegexList *s) { return (*s).seen; }
+static inline u32 * RegexList_seen(const RegexList *s)
+{
+    return (*s).seen;
+}
 
 
-// Adds a capture row from the head of this list's region.
+/** Adds a capture row from the head of this list's region. */
 static bytes *capRowBase(RegexVm *vm, RegexList *list, u32 index) {
     return RegexVm_caps(vm) + (bytes)(RegexList_capBase(list) + index) * RegexVm_capStride(vm);
 }
 
-// Does a consuming instruction accept this byte? (CHAR bytes and class bitmaps
-// were already folded at compile time.)
+/**
+ * Does a consuming instruction accept this byte? (CHAR bytes and class bitmaps
+ * were already folded at compile time.)
+ */
 static bool instMatches(const RegexCharClass *classes, const RegexInst *inst, u8 byte,
                         RegexOptions options) {
     switch (RegexInst_op(inst)) {
@@ -219,11 +338,13 @@ static bool instMatches(const RegexCharClass *classes, const RegexInst *inst, u8
     }
 }
 
-// Epsilon-closure: adds pc0 and everything reachable without consuming a byte,
-// starting from parentCaps. Iterative (work stack), and a capture write is
-// paired with a restore marker so sibling branches never see each other.
+/**
+ * Epsilon-closure: adds pc0 and everything reachable without consuming a byte,
+ * starting from parentCaps. Iterative (work stack), and a capture write is
+ * paired with a restore marker so sibling branches never see each other.
+ */
 static fn addThread(RegexVm *vm, RegexList *list, u32 pc0, const bytes *parentCaps,
-                      bytes pos, const char *subject, bytes length, bool multiline) {
+                      bytes pos, const utf8 *subject, bytes length, bool multiline) {
     u32 stride = RegexVm_capStride(vm);
     u32 programCount = RegexProgram_count(RegexVm_program(vm));
     bytes *work = RegexVm_work(vm);
@@ -262,7 +383,6 @@ static fn addThread(RegexVm *vm, RegexList *list, u32 pc0, const bytes *parentCa
             sp++;
             break;
         case REGEX_OP_SAVE: {
-            // Restore marker first, then the continuation, then mutate.
             stack[sp].pc = 0;
             stack[sp].slot = inst.a;
             stack[sp].value = work[inst.a];
@@ -289,11 +409,9 @@ static fn addThread(RegexVm *vm, RegexList *list, u32 pc0, const bytes *parentCa
             }
             break;
         default: {
-            // A consuming instruction (or MATCH) becomes a thread with a full
-            // copy of the working captures, in this list's own region.
             u32 index = RegexList_count(list);
             if (index >= RegexVm_capRowCount(vm) || task.pc >= programCount)
-                break; // unreachable: one row per thread slot
+                break;
             memcpy(capRowBase(vm, list, index), work, (bytes) stride * sizeof(bytes));
             RegexList_pc(list)[index] = task.pc;
             RegexList_cap(list)[index] = RegexList_capBase(list) + index;
@@ -313,26 +431,25 @@ static bool vmInitialize(RegexVm *vm, const RegexProgram *program, u32 groupCoun
     RegexVm_setCapStride(vm, 2u * (groupCount + 1u));
     RegexVm_setCapRowCount(vm, n);
     RegexVm_setStackCapacity(vm, 4u * n + 8u);
-    RegexVm_setClistPc(vm, (u32*) Memory_alloc(TYPE_REGEX, (bytes) n * sizeof(u32)));
-    RegexVm_setClistCap(vm, (u32*) Memory_alloc(TYPE_REGEX, (bytes) n * sizeof(u32)));
-    RegexVm_setClistSeen(vm, (u32*) Memory_alloc(TYPE_REGEX, (bytes) n * sizeof(u32)));
-    RegexVm_setNlistPc(vm, (u32*) Memory_alloc(TYPE_REGEX, (bytes) n * sizeof(u32)));
-    RegexVm_setNlistCap(vm, (u32*) Memory_alloc(TYPE_REGEX, (bytes) n * sizeof(u32)));
-    RegexVm_setNlistSeen(vm, (u32*) Memory_alloc(TYPE_REGEX, (bytes) n * sizeof(u32)));
-    (*RegexVm_stackMut(vm)) = (RegexTask*) Memory_alloc(TYPE_REGEX,
+    RegexVm_setClistPc(vm, (u32*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes) n * sizeof(u32)));
+    RegexVm_setClistCap(vm, (u32*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes) n * sizeof(u32)));
+    RegexVm_setClistSeen(vm, (u32*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes) n * sizeof(u32)));
+    RegexVm_setNlistPc(vm, (u32*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes) n * sizeof(u32)));
+    RegexVm_setNlistCap(vm, (u32*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes) n * sizeof(u32)));
+    RegexVm_setNlistSeen(vm, (u32*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes) n * sizeof(u32)));
+    (*RegexVm_stackMut(vm)) = (RegexTask*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(),
                                             (bytes)RegexVm_stackCapacity(vm) * sizeof(RegexTask));
-    (*RegexVm_capsMut(vm)) = (bytes*) Memory_alloc(TYPE_REGEX,
+    (*RegexVm_capsMut(vm)) = (bytes*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(),
                                         2u * (bytes) n * RegexVm_capStride(vm) * sizeof(bytes));
-    RegexVm_setWork(vm, (bytes*) Memory_alloc(TYPE_REGEX, (bytes)RegexVm_capStride(vm) * sizeof(bytes)));
-    RegexVm_setSeed(vm, (bytes*) Memory_alloc(TYPE_REGEX, (bytes)RegexVm_capStride(vm) * sizeof(bytes)));
-    RegexVm_setBest(vm, (bytes*) Memory_alloc(TYPE_REGEX, (bytes)RegexVm_capStride(vm) * sizeof(bytes)));
+    RegexVm_setWork(vm, (bytes*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes)RegexVm_capStride(vm) * sizeof(bytes)));
+    RegexVm_setSeed(vm, (bytes*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes)RegexVm_capStride(vm) * sizeof(bytes)));
+    RegexVm_setBest(vm, (bytes*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), (bytes)RegexVm_capStride(vm) * sizeof(bytes)));
     if (!RegexVm_clistPc(vm) || !RegexVm_clistCap(vm) || !RegexVm_clistSeen(vm) || !RegexVm_nlistPc(vm) ||
         !RegexVm_nlistCap(vm) || !RegexVm_nlistSeen(vm) || !RegexVm_stack(vm) || !RegexVm_caps(vm) ||
         !RegexVm_work(vm) || !RegexVm_seed(vm) || !RegexVm_best(vm)) {
         RegexVm_free(vm);
         return false;
     }
-    // Every capture slot starts as REGEX_UNSET (all bits set).
     memset(RegexVm_caps(vm), 0xFF, 2u * (bytes) n * RegexVm_capStride(vm) * sizeof(bytes));
     memset(RegexVm_seed(vm), 0xFF, (bytes)RegexVm_capStride(vm) * sizeof(bytes));
     memset(RegexVm_best(vm), 0xFF, (bytes)RegexVm_capStride(vm) * sizeof(bytes));
@@ -348,21 +465,32 @@ RegexVm RegexVm_2(const RegexProgram *program, u32 groupCount) {
 }
 
 fn RegexVm_free(RegexVm *vm) {
-    if (RegexVm_clistPc(vm)) Memory_free(RegexVm_clistPc(vm));
-    if (RegexVm_clistCap(vm)) Memory_free(RegexVm_clistCap(vm));
-    if (RegexVm_clistSeen(vm)) Memory_free(RegexVm_clistSeen(vm));
-    if (RegexVm_nlistPc(vm)) Memory_free(RegexVm_nlistPc(vm));
-    if (RegexVm_nlistCap(vm)) Memory_free(RegexVm_nlistCap(vm));
-    if (RegexVm_nlistSeen(vm)) Memory_free(RegexVm_nlistSeen(vm));
-    if (RegexVm_stack(vm)) Memory_free(RegexVm_stack(vm));
-    if (RegexVm_caps(vm)) Memory_free(RegexVm_caps(vm));
-    if (RegexVm_work(vm)) Memory_free(RegexVm_work(vm));
-    if (RegexVm_seed(vm)) Memory_free(RegexVm_seed(vm));
-    if (RegexVm_best(vm)) Memory_free(RegexVm_best(vm));
+    if (RegexVm_clistPc(vm))
+        Memory_free(RegexVm_clistPc(vm));
+    if (RegexVm_clistCap(vm))
+        Memory_free(RegexVm_clistCap(vm));
+    if (RegexVm_clistSeen(vm))
+        Memory_free(RegexVm_clistSeen(vm));
+    if (RegexVm_nlistPc(vm))
+        Memory_free(RegexVm_nlistPc(vm));
+    if (RegexVm_nlistCap(vm))
+        Memory_free(RegexVm_nlistCap(vm));
+    if (RegexVm_nlistSeen(vm))
+        Memory_free(RegexVm_nlistSeen(vm));
+    if (RegexVm_stack(vm))
+        Memory_free(RegexVm_stack(vm));
+    if (RegexVm_caps(vm))
+        Memory_free(RegexVm_caps(vm));
+    if (RegexVm_work(vm))
+        Memory_free(RegexVm_work(vm));
+    if (RegexVm_seed(vm))
+        Memory_free(RegexVm_seed(vm));
+    if (RegexVm_best(vm))
+        Memory_free(RegexVm_best(vm));
     memset(vm, 0, sizeof(RegexVm));
 }
 
-static bool run(RegexVm *vm, const RegexCharClass *classes, const char *subject,
+static bool run(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
                 bytes length, bool anchored, RegexOptions options, bool full) {
     u32 n = RegexVm_capRowCount(vm);
     RegexList clist;
@@ -419,12 +547,12 @@ static bool run(RegexVm *vm, const RegexCharClass *classes, const char *subject,
     return matched;
 }
 
-bool RegexVm_run(RegexVm *vm, const RegexCharClass *classes, const char *subject,
+bool RegexVm_run(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
                  bytes length, bool anchored, RegexOptions options) {
     return run(vm, classes, subject, length, anchored, options, false);
 }
 
-bool RegexVm_runFull(RegexVm *vm, const RegexCharClass *classes, const char *subject,
+bool RegexVm_runFull(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
                      bytes length, RegexOptions options) {
     return run(vm, classes, subject, length, true, options, true);
 }

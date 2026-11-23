@@ -1,4 +1,4 @@
-// regex/span.c — the RegexSpan value helpers.
+/** regex/span.c, the RegexSpan value helpers. */
 
 #include "vex.h"
 #include "regex/span.h"
@@ -23,7 +23,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: RegexSpan (regex/span.c — defined in regex/span.h)
+ * CLASS: RegexSpan (regex/span.c, defined in regex/span.h)
  * ============================================================================
  * A stateless byte-offset pair; three pure predicates over it.
  *

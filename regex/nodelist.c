@@ -1,10 +1,11 @@
-// regex/nodelist.c — the RegexNodeList flat AST array.
+/** regex/nodelist.c, the RegexNodeList flat AST array. */
 
 #include "vex.h"
 #include "regex/nodelist.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -15,7 +16,7 @@
  * bottom-up while scanning left to right, and its shape is only known once the
  * scan is done, so the tree cannot live in a fixed block: this list grows in
  * the engine arena and stores children as INDICES rather than pointers. That
- * is the whole reason the type exists — a reallocation moves the node block,
+ * is the whole reason the type exists, a reallocation moves the node block,
  * and an index into it survives the move where a pointer would not.
  *
  * It owns one arena block stamped TYPE_REGEX. Growth f64s from a named
@@ -30,7 +31,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: RegexNodeList (regex/nodelist.c — defined in regex/nodelist.h)
+ * CLASS: RegexNodeList (regex/nodelist.c, defined in regex/nodelist.h)
  * ============================================================================
  * A growable, index-addressed AST node array in the engine arena.
  *
@@ -76,30 +77,51 @@
 
 
 ;;GETTER
-static inline u32 RegexNodeList_capacity(const RegexNodeList *s) { return (*s).capacity; }
+static inline u32 RegexNodeList_capacity(const RegexNodeList *s)
+{
+    return (*s).capacity;
+}
 ;;SETTER
-static inline fn RegexNodeList_setCapacity(RegexNodeList *s, u32 v) { (*s).capacity = v; }
+static inline fn RegexNodeList_setCapacity(RegexNodeList *s, u32 v)
+{
+    (*s).capacity = v;
+}
 ;;GETTER
-static inline u32 RegexNodeList_count(const RegexNodeList *s) { return (*s).count; }
+static inline u32 RegexNodeList_count(const RegexNodeList *s)
+{
+    return (*s).count;
+}
 ;;GETTER
-static inline u32 *RegexNodeList_countMut(RegexNodeList *s) { return &(*s).count; }
+static inline u32 *RegexNodeList_countMut(RegexNodeList *s)
+{
+    return &(*s).count;
+}
 ;;GETTER
-static inline RegexNode * RegexNodeList_nodes(const RegexNodeList *s) { return (*s).nodes; }
+static inline RegexNode * RegexNodeList_nodes(const RegexNodeList *s)
+{
+    return (*s).nodes;
+}
 ;;SETTER
-static inline fn RegexNodeList_setNodes(RegexNodeList *s, RegexNode * v) { (*s).nodes = v; }
+static inline fn RegexNodeList_setNodes(RegexNodeList *s, RegexNode * v)
+{
+    (*s).nodes = v;
+}
 
 ;;SETTER
-static inline fn RegexNode_setKind(RegexNode *s, u8 v) { (*s).kind = v; }
+static inline fn RegexNode_setKind(RegexNode *s, u8 v)
+{
+    (*s).kind = v;
+}
 
 #define REGEX_NODELIST_SEED_CAPACITY 64u
 
 static any nodeGrow(any block, bytes bytes) {
     if (block)
         return Memory_realloc(block, bytes);
-    return Memory_alloc(TYPE_REGEX, bytes);
+    return Memory_alloc(TYPE_REGEX, Vexspoke_arena(), bytes);
 }
 
-// Guarantees room for one more node; false when the arena refuses.
+/** Guarantees room for one more node; false when the arena refuses. */
 static bool growToOneMore(RegexNodeList *list) {
     if (RegexNodeList_count(list) < RegexNodeList_capacity(list))
         return true;

@@ -9,7 +9,7 @@
  * DEFINITION: VexWsSource (net/vex_ws_source.c)
  * ============================================================================
  * The socket adapter behind a host's transport seam. A host registry keeps a
- * borrowed handle plus four callbacks — connect, poll, send, close — and drives
+ * borrowed handle plus four callbacks, connect, poll, send, close, and drives
  * them with a millisecond budget, so the host owns scheduling and this class
  * owns exactly the socket and the protocol on it.
  *
@@ -20,14 +20,14 @@
  * per call and returns 1 only for text or binary. That is deliberately
  * lossless: nothing is read off the socket unless it is handed over, so a host
  * that polls more slowly than the peer sends cannot drop a message it never
- * saw. The alternative — draining the socket into a ring — would make the
+ * saw. The alternative, draining the socket into a ring, would make the
  * return value a claim about frames the host can no longer find.
  *
  * The four operations are declared with the host seam's own signatures, and no
  * R3 header is included: the compatibility is structural, so the host that binds
  * them is the one place a compile-time check on the function pointers belongs.
- * That keeps one owner per seam — R2 owns the protocol and its socket, R3 owns
- * the shape, and the host owns the binding — with no reverse include in either
+ * That keeps one owner per seam, R2 owns the protocol and its socket, R3 owns
+ * the shape, and the host owns the binding, with no reverse include in either
  * direction (the Vertical Integration Law).
  *
  * Only `ws://` is reachable because net/websocket refuses `wss://` until the TLS
@@ -47,7 +47,7 @@
  * ----------------------------------------------------------------------------
  *   VexWsSource {
  *     WebSocket socket;        // the embedded RFC 6455 connection
- *     char url[2048];          // owned copy of the target, re-used by connect
+ *     utf8 url[2048];          // owned copy of the target, re-used by connect
  *     WebSocketConfig config;  // budgets applied to every connect
  *     bool configured;         // true once open() has stored a target
  *     WebSocketMessage last;   // the most recent delivered message record
@@ -74,51 +74,111 @@
 
 
 ;;GETTER
-static inline u16 WebSocketMessage_closeCode(const WebSocketMessage *s) { return (*s).closeCode; }
+static inline u16 WebSocketMessage_closeCode(const WebSocketMessage *s)
+{
+    return (*s).closeCode;
+}
 ;;SETTER
-static inline fn WebSocketMessage_setCloseCode(WebSocketMessage *s, u16 v) { (*s).closeCode = v; }
+static inline fn WebSocketMessage_setCloseCode(WebSocketMessage *s, u16 v)
+{
+    (*s).closeCode = v;
+}
 ;;GETTER
-static inline char *WebSocketMessage_errorMut(WebSocketMessage *s) { return (*s).error; }
+static inline utf8 *WebSocketMessage_errorMut(WebSocketMessage *s)
+{
+    return (*s).error;
+}
 ;;GETTER
-static inline WebSocketMessageKind WebSocketMessage_kind(const WebSocketMessage *s) { return (*s).kind; }
+static inline WebSocketMessageKind WebSocketMessage_kind(const WebSocketMessage *s)
+{
+    return (*s).kind;
+}
 ;;SETTER
-static inline fn WebSocketMessage_setKind(WebSocketMessage *s, WebSocketMessageKind v) { (*s).kind = v; }
+static inline fn WebSocketMessage_setKind(WebSocketMessage *s, WebSocketMessageKind v)
+{
+    (*s).kind = v;
+}
 ;;GETTER
-static inline bytes WebSocketMessage_length(const WebSocketMessage *s) { return (*s).length; }
+static inline bytes WebSocketMessage_length(const WebSocketMessage *s)
+{
+    return (*s).length;
+}
 ;;SETTER
-static inline fn WebSocketMessage_setLength(WebSocketMessage *s, bytes v) { (*s).length = v; }
+static inline fn WebSocketMessage_setLength(WebSocketMessage *s, bytes v)
+{
+    (*s).length = v;
+}
 ;;SETTER
-static inline fn WebSocketMessage_setPayload(WebSocketMessage *s, const u8 * v) { (*s).payload = v; }
+static inline fn WebSocketMessage_setPayload(WebSocketMessage *s, const u8 * v)
+{
+    (*s).payload = v;
+}
 
 ;;GETTER
-static inline WebSocketConfig VexWsSource_config(const VexWsSource *s) { return (*s).config; }
+static inline WebSocketConfig VexWsSource_config(const VexWsSource *s)
+{
+    return (*s).config;
+}
 ;;GETTER
-static inline const WebSocketConfig *VexWsSource_configPtr(const VexWsSource *s) { return &(*s).config; }
+static inline const WebSocketConfig *VexWsSource_configPtr(const VexWsSource *s)
+{
+    return &(*s).config;
+}
 ;;SETTER
-static inline fn VexWsSource_setConfig(VexWsSource *s, WebSocketConfig v) { (*s).config = v; }
+static inline fn VexWsSource_setConfig(VexWsSource *s, WebSocketConfig v)
+{
+    (*s).config = v;
+}
 ;;GETTER
-static inline bool VexWsSource_configured(const VexWsSource *s) { return (*s).configured; }
+static inline bool VexWsSource_configured(const VexWsSource *s)
+{
+    return (*s).configured;
+}
 ;;SETTER
-static inline fn VexWsSource_setConfigured(VexWsSource *s, bool v) { (*s).configured = v; }
+static inline fn VexWsSource_setConfigured(VexWsSource *s, bool v)
+{
+    (*s).configured = v;
+}
 ;;GETTER
-static inline const WebSocketMessage *VexWsSource_lastPtr(const VexWsSource *s) { return &(*s).last; }
+static inline const WebSocketMessage *VexWsSource_lastPtr(const VexWsSource *s)
+{
+    return &(*s).last;
+}
 ;;GETTER
-static inline WebSocketMessage *VexWsSource_lastMut(VexWsSource *s) { return &(*s).last; }
+static inline WebSocketMessage *VexWsSource_lastMut(VexWsSource *s)
+{
+    return &(*s).last;
+}
 ;;SETTER
-static inline fn VexWsSource_setLast(VexWsSource *s, WebSocketMessage v) { (*s).last = v; }
+static inline fn VexWsSource_setLast(VexWsSource *s, WebSocketMessage v)
+{
+    (*s).last = v;
+}
 ;;GETTER
-static inline WebSocket *VexWsSource_socketMut(VexWsSource *s) { return &(*s).socket; }
+static inline WebSocket *VexWsSource_socketMut(VexWsSource *s)
+{
+    return &(*s).socket;
+}
 ;;GETTER
-static inline const WebSocket *VexWsSource_socketPtr(const VexWsSource *s) { return &(*s).socket; }
+static inline const WebSocket *VexWsSource_socketPtr(const VexWsSource *s)
+{
+    return &(*s).socket;
+}
 ;;GETTER
-static inline char *VexWsSource_urlMut(VexWsSource *s) { return (*s).url; }
+static inline utf8 *VexWsSource_urlMut(VexWsSource *s)
+{
+    return (*s).url;
+}
 ;;GETTER
-static inline const char *VexWsSource_urlPtr(const VexWsSource *s) { return (*s).url; }
+static inline const utf8 *VexWsSource_urlPtr(const VexWsSource *s)
+{
+    return (*s).url;
+}
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
 /** Store a target and connect, so a later _connect can retry through the table. */
-bool VexWsSource_open(VexWsSource *self, const char *url, WebSocketConfig config) {
+bool VexWsSource_open(VexWsSource *self, const utf8 *url, WebSocketConfig config) {
     if (self == nullptr || url == nullptr) {
         THROW("VexWsSource_open: null argument");
         return false;
@@ -140,7 +200,7 @@ bool VexWsSource_open(VexWsSource *self, const char *url, WebSocketConfig config
     return VexWsSource_connect(self);
 }
 
-// THE FOUR SEAM OPERATIONS
+/** THE FOUR SEAM OPERATIONS */
 
 /** Connect (or reconnect) to the stored target; the host's retry path. */
 bool VexWsSource_connect(any handle) {
@@ -156,7 +216,7 @@ bool VexWsSource_connect(any handle) {
         WebSocketMessage_setPayload(last, nullptr);
         WebSocketMessage_setLength(last, 0u);
         bytes cap = sizeof ((WebSocketMessage){0}).error;
-        const char *reason = WebSocket_lastError(VexWsSource_socketMut(self));
+        const utf8 *reason = WebSocket_lastError(VexWsSource_socketMut(self));
         bytes reasonLength = strlen(reason);
         bytes copy = reasonLength < cap - 1u ? reasonLength : cap - 1u;
         memcpy(WebSocketMessage_errorMut(last), reason, copy);
@@ -183,7 +243,7 @@ bool VexWsSource_send(any handle, const u8 *data, u32 length) {
     VexWsSource *self = (VexWsSource*) handle;
     if (self == nullptr || (data == nullptr && length != 0u))
         return false;
-    if (!WebSocket_writeText(VexWsSource_socketMut(self), (const char*) data, (bytes) length))
+    if (!WebSocket_writeText(VexWsSource_socketMut(self), (const utf8*) data, (bytes) length))
         return false;
     return true;
 }
@@ -209,7 +269,7 @@ fn VexWsSource_close(any handle) {
     WebSocketMessage_setLength(last, 0u);
 }
 
-// GETTERS (the Symmetric Getter/Setter Completeness Law: null-safe)
+/** GETTERS (the Symmetric Getter/Setter Completeness Law: null-safe) */
 
 /** The last delivered record, or null for a null handle. */
 const WebSocketMessage *VexWsSource_last(const VexWsSource *self) {
@@ -222,7 +282,7 @@ WebSocket *VexWsSource_socket(VexWsSource *self) {
 }
 
 /** The stored target, or "" when none was configured. */
-const char *VexWsSource_url(const VexWsSource *self) {
+const utf8 *VexWsSource_url(const VexWsSource *self) {
     return self == nullptr ? "" : VexWsSource_urlPtr(self);
 }
 
@@ -231,10 +291,10 @@ bool VexWsSource_isOpen(const VexWsSource *self) {
     return self != nullptr && WebSocket_isOpen(VexWsSource_socketPtr(self));
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
 /** The VALUE string: the seam-facing summary. */
-fn VexWsSource_toString(const VexWsSource *self, char *dest, bytes cap,
+fn VexWsSource_toString(const VexWsSource *self, utf8 *dest, bytes cap,
                           bool *outTruncated) {
     Str out = Str(dest, cap);
     if (self == nullptr) {
@@ -251,7 +311,7 @@ fn VexWsSource_toString(const VexWsSource *self, char *dest, bytes cap,
 }
 
 /** The STRUCTURE string: this class's own fields, one layer, no recursion. */
-fn VexWsSource_toStringStruct(const VexWsSource *self, char *dest, bytes cap,
+fn VexWsSource_toStringStruct(const VexWsSource *self, utf8 *dest, bytes cap,
                                 bool *outTruncated) {
     Str out = Str(dest, cap);
     if (self == nullptr) {

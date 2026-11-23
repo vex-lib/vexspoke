@@ -1,12 +1,16 @@
-// net/json.c — off-heap JSON documents (Legacy: net/JSON.java port).
-//
-// A single-pass recursive-descent parser over the caller's text. Depth is
-// bounded by JSON_MAX_DEPTH; every pool exhaustion or syntax error flips
-// JsonDoc_ok(doc) once and the parse unwinds. Escaped strings decode forward into
-// the scratch arena so value views stay pointer-stable.
+/**
+ * net/json.c, off-heap JSON documents (Legacy: net/JSON.java port).
+ *
+ * A single-pass recursive-descent parser over the caller's text. Depth is
+ * bounded by JSON_MAX_DEPTH; every pool exhaustion or syntax error flips
+ * JsonDoc_ok(doc) once and the parse unwinds. Escaped strings decode forward into
+ * the scratch arena so value views stay pointer-stable.
+ */
 
 #include "vex.h"
 #include "net/json.h"
+#include "net/json_internal.h"
+#include "re/primitive/char_sequence.h"
 
 #include <stdlib.h>
 
@@ -17,7 +21,7 @@
  * ============================================================================
  * Off-heap JSON documents (Legacy: net/JSON.java): a single-pass
  * recursive-descent parser over the caller's text that writes into a
- * caller-owned node pool and scratch arena — zero allocation of its own.
+ * caller-owned node pool and scratch arena, zero allocation of its own.
  * Depth is bounded by JSON_MAX_DEPTH; every pool exhaustion or syntax error
  * flips JsonDoc_ok(doc) once and the parse unwinds. Escaped strings decode forward
  * into the scratch arena so value views stay pointer-stable and contiguous,
@@ -50,8 +54,8 @@
  *     JsonNode *nodes; // caller-owned pool
  *     u32 nodeCap; // node pool state
  *     u32 nodeCount; // live entry count
- *     const char *src; // input text (must outlive all string views)
- *     char *scratch; // caller-owned: decoded escape copies
+ *     const utf8 *src; // input text (must outlive all string views)
+ *     utf8 *scratch; // caller-owned: decoded escape copies
  *     u32 scratchCap; // input/decode buffer state
  *     u32 scratchUsed; // input/decode buffer state
  *     JsonRef root; // root node ref
@@ -59,7 +63,7 @@
  *   }
  *   Parser {
  *     JsonDoc *doc;              // destination document being built
- *     const char *p;             // input cursor
+ *     const utf8 *p;             // input cursor
  *   }
  *
  * FUNCTION REGISTRY:
@@ -93,89 +97,188 @@
 
 
 ;;GETTER
-static inline u32 JsonDoc_nodeCap(const JsonDoc *s) { return (*s).nodeCap; }
+static inline u32 JsonDoc_nodeCap(const JsonDoc *s)
+{
+    return (*s).nodeCap;
+}
 ;;SETTER
-static inline fn JsonDoc_setNodeCap(JsonDoc *s, u32 v) { (*s).nodeCap = v; }
+static inline fn JsonDoc_setNodeCap(JsonDoc *s, u32 v)
+{
+    (*s).nodeCap = v;
+}
 ;;GETTER
-static inline u32 JsonDoc_nodeCount(const JsonDoc *s) { return (*s).nodeCount; }
+static inline u32 JsonDoc_nodeCount(const JsonDoc *s)
+{
+    return (*s).nodeCount;
+}
 ;;GETTER
-static inline u32 *JsonDoc_nodeCountMut(JsonDoc *s) { return &(*s).nodeCount; }
+static inline u32 *JsonDoc_nodeCountMut(JsonDoc *s)
+{
+    return &(*s).nodeCount;
+}
 ;;SETTER
-static inline fn JsonDoc_setNodeCount(JsonDoc *s, u32 v) { (*s).nodeCount = v; }
+static inline fn JsonDoc_setNodeCount(JsonDoc *s, u32 v)
+{
+    (*s).nodeCount = v;
+}
 ;;GETTER
-static inline JsonNode * JsonDoc_nodes(const JsonDoc *s) { return (*s).nodes; }
+static inline JsonNode * JsonDoc_nodes(const JsonDoc *s)
+{
+    return (*s).nodes;
+}
 ;;SETTER
-static inline fn JsonDoc_setNodes(JsonDoc *s, JsonNode * v) { (*s).nodes = v; }
+static inline fn JsonDoc_setNodes(JsonDoc *s, JsonNode * v)
+{
+    (*s).nodes = v;
+}
 ;;GETTER
-static inline bool JsonDoc_ok(const JsonDoc *s) { return (*s).ok; }
+static inline bool JsonDoc_ok(const JsonDoc *s)
+{
+    return (*s).ok;
+}
 ;;SETTER
-static inline fn JsonDoc_setOk(JsonDoc *s, bool v) { (*s).ok = v; }
+static inline fn JsonDoc_setOk(JsonDoc *s, bool v)
+{
+    (*s).ok = v;
+}
 ;;GETTER
-static inline JsonRef JsonDoc_root(const JsonDoc *s) { return (*s).root; }
+static inline JsonRef JsonDoc_root(const JsonDoc *s)
+{
+    return (*s).root;
+}
 ;;SETTER
-static inline fn JsonDoc_setRoot(JsonDoc *s, JsonRef v) { (*s).root = v; }
+static inline fn JsonDoc_setRoot(JsonDoc *s, JsonRef v)
+{
+    (*s).root = v;
+}
 ;;GETTER
-static inline char * JsonDoc_scratch(const JsonDoc *s) { return (*s).scratch; }
+static inline utf8 * JsonDoc_scratch(const JsonDoc *s)
+{
+    return (*s).scratch;
+}
 ;;SETTER
-static inline fn JsonDoc_setScratch(JsonDoc *s, char * v) { (*s).scratch = v; }
+static inline fn JsonDoc_setScratch(JsonDoc *s, utf8 * v)
+{
+    (*s).scratch = v;
+}
 ;;GETTER
-static inline u32 JsonDoc_scratchCap(const JsonDoc *s) { return (*s).scratchCap; }
+static inline u32 JsonDoc_scratchCap(const JsonDoc *s)
+{
+    return (*s).scratchCap;
+}
 ;;SETTER
-static inline fn JsonDoc_setScratchCap(JsonDoc *s, u32 v) { (*s).scratchCap = v; }
+static inline fn JsonDoc_setScratchCap(JsonDoc *s, u32 v)
+{
+    (*s).scratchCap = v;
+}
 ;;GETTER
-static inline u32 JsonDoc_scratchUsed(const JsonDoc *s) { return (*s).scratchUsed; }
+static inline u32 JsonDoc_scratchUsed(const JsonDoc *s)
+{
+    return (*s).scratchUsed;
+}
 ;;SETTER
-static inline fn JsonDoc_setScratchUsed(JsonDoc *s, u32 v) { (*s).scratchUsed = v; }
+static inline fn JsonDoc_setScratchUsed(JsonDoc *s, u32 v)
+{
+    (*s).scratchUsed = v;
+}
 ;;GETTER
-static inline const char * JsonDoc_src(const JsonDoc *s) { return (*s).src; }
+static inline const utf8 * JsonDoc_src(const JsonDoc *s)
+{
+    return (*s).src;
+}
 ;;SETTER
-static inline fn JsonDoc_setSrc(JsonDoc *s, const char * v) { (*s).src = v; }
+static inline fn JsonDoc_setSrc(JsonDoc *s, const utf8 * v)
+{
+    (*s).src = v;
+}
 
 ;;SETTER
-static inline fn JsonNode_setChild(JsonNode *s, JsonRef v) { (*s).child = v; }
+static inline fn JsonNode_setChild(JsonNode *s, JsonRef v)
+{
+    (*s).child = v;
+}
 ;;SETTER
-static inline fn JsonNode_setNext(JsonNode *s, JsonRef v) { (*s).next = v; }
+static inline fn JsonNode_setNext(JsonNode *s, JsonRef v)
+{
+    (*s).next = v;
+}
 
 ;;GETTER
-static inline bytes JsonWriter_cap(const JsonWriter *s) { return (*s).cap; }
+static inline bytes JsonWriter_cap(const JsonWriter *s)
+{
+    return (*s).cap;
+}
 ;;GETTER
-static inline i32 JsonWriter_depth(const JsonWriter *s) { return (*s).depth; }
+static inline i32 JsonWriter_depth(const JsonWriter *s)
+{
+    return (*s).depth;
+}
 ;;SETTER
-static inline fn JsonWriter_setDepth(JsonWriter *s, i32 v) { (*s).depth = v; }
+static inline fn JsonWriter_setDepth(JsonWriter *s, i32 v)
+{
+    (*s).depth = v;
+}
 ;;GETTER
-static inline bool *JsonWriter_needCommaMut(JsonWriter *s) { return (*s).needComma; }
+static inline bool *JsonWriter_needCommaMut(JsonWriter *s)
+{
+    return (*s).needComma;
+}
 ;;GETTER
-static inline bool JsonWriter_okRaw(const JsonWriter *s) { return (*s).ok; }
+static inline bool JsonWriter_okRaw(const JsonWriter *s)
+{
+    return (*s).ok;
+}
 ;;SETTER
-static inline fn JsonWriter_setOk(JsonWriter *s, bool v) { (*s).ok = v; }
+static inline fn JsonWriter_setOk(JsonWriter *s, bool v)
+{
+    (*s).ok = v;
+}
 ;;GETTER
-static inline char * JsonWriter_out(const JsonWriter *s) { return (*s).out; }
+static inline utf8 * JsonWriter_out(const JsonWriter *s)
+{
+    return (*s).out;
+}
 ;;GETTER
-static inline bytes JsonWriter_usedRaw(const JsonWriter *s) { return (*s).used; }
+static inline bytes JsonWriter_usedRaw(const JsonWriter *s)
+{
+    return (*s).used;
+}
 ;;GETTER
-static inline bytes *JsonWriter_usedMut(JsonWriter *s) { return &(*s).used; }
+static inline bytes *JsonWriter_usedMut(JsonWriter *s)
+{
+    return &(*s).used;
+}
 ;;SETTER
-static inline fn JsonWriter_setUsed(JsonWriter *s, bytes v) { (*s).used = v; }
+static inline fn JsonWriter_setUsed(JsonWriter *s, bytes v)
+{
+    (*s).used = v;
+}
 
-typedef struct Parser {
-    JsonDoc *doc;
-    const char *p;   // cursor
-} Parser;
+
 
 ;;GETTER
-static inline JsonDoc * Parser_doc(const Parser *s) { return (*s).doc; }
+static inline JsonDoc * Parser_doc(const Parser *s)
+{
+    return (*s).doc;
+}
 ;;GETTER
-static inline const char * Parser_p(const Parser *s) { return (*s).p; }
+static inline const utf8 * Parser_p(const Parser *s)
+{
+    return (*s).p;
+}
 ;;SETTER
-static inline fn Parser_setP(Parser *s, const char * v) { (*s).p = v; }
+static inline fn Parser_setP(Parser *s, const utf8 * v)
+{
+    (*s).p = v;
+}
 
 
 static JsonRef allocNode(Parser *ps) {
     JsonDoc *d = Parser_doc(ps);
-    if (JsonDoc_nodeCount(d) >= JsonDoc_nodeCap(d)) return -1;
+    if (JsonDoc_nodeCount(d) >= JsonDoc_nodeCap(d))
+        return -1;
     JsonNode *n = &JsonDoc_nodes(d)[JsonDoc_nodeCount(d)];
     memset(n, 0, sizeof(*n));
-    // Zero is a VALID ref (the root); terminals must be none-refs.
     JsonNode_setChild(n, -1);
     JsonNode_setNext(n, -1);
     return (JsonRef)(*JsonDoc_nodeCountMut(d))++;
@@ -191,37 +294,37 @@ static bool fail(JsonDoc *d) {
     return false;
 }
 
-// --- Strings ---
+/** --- Strings --- */
 
-// Decode a JSON string body starting after the opening quote. Unescaped
-// input is viewed in place; any escape forces a scratch copy of the whole
-// string so the returned view is always contiguous.
+/**
+ * Decode a JSON string body starting after the opening quote. Unescaped
+ * input is viewed in place; any escape forces a scratch copy of the whole
+ * string so the returned view is always contiguous.
+ */
 static bool parseStringBody(Parser *ps, u32 *offOut, u32 *lenOut, bool *scratchFlagOut) {
     JsonDoc *d = Parser_doc(ps);
-    const char *start = Parser_p(ps);
+    const utf8 *start = Parser_p(ps);
 
-    // Fast path: scan for the closing quote with no escapes.
-    const char *q = start;
+    const utf8 *q = start;
     while (*q && *q != '"' && *q != '\\') q++;
     if (*q == '"') {
-        // No escapes: the view points straight into the caller's text.
         *offOut = (u32)(start - JsonDoc_src(d));
         *lenOut = (u32)(q - start);
         *scratchFlagOut = false;
         Parser_setP(ps, q + 1);
         return true;
     }
-    if (!*q) return fail(d);
+    if (!*q)
+        return fail(d);
 
-    // Escape present: copy-decode into scratch.
-    char *dst = JsonDoc_scratch(d) + JsonDoc_scratchUsed(d);
+    utf8 *dst = JsonDoc_scratch(d) + JsonDoc_scratchUsed(d);
     bytes capLeft = JsonDoc_scratchCap(d) - JsonDoc_scratchUsed(d);
-    char *out = dst;
+    utf8 *out = dst;
     Parser_setP(ps, start);
     while (*Parser_p(ps) && *Parser_p(ps) != '"') {
-        char c = *Parser_p(ps);
+        utf8 c = *Parser_p(ps);
         if (c == '\\') {
-            Parser_setP(ps, Parser_p(ps) + 1u); // step onto the escape designator
+            Parser_setP(ps, Parser_p(ps) + 1u);
             switch (*Parser_p(ps)) {
                 case '"': c = '"'; Parser_setP(ps, Parser_p(ps) + 1); break;
                 case '\\': c = '\\'; Parser_setP(ps, Parser_p(ps) + 1); break;
@@ -232,62 +335,72 @@ static bool parseStringBody(Parser *ps, u32 *offOut, u32 *lenOut, bool *scratchF
                 case 'r': c = '\r'; Parser_setP(ps, Parser_p(ps) + 1); break;
                 case 't': c = '\t'; Parser_setP(ps, Parser_p(ps) + 1); break;
                 case 'u': {
-                    // \uXXXX => UTF-8 (BMP only)
                     u32 cp = 0;
                     for (i32 i = 0; i < 4; i++) {
                         Parser_setP(ps, Parser_p(ps) + 1u);
-                        char h = *Parser_p(ps);
+                        utf8 h = *Parser_p(ps);
                         cp <<= 4;
-                        if (h >= '0' && h <= '9') cp |= (u32)(h - '0');
-                        else if (h >= 'a' && h <= 'f') cp |= (u32)(h - 'a' + 10);
-                        else if (h >= 'A' && h <= 'F') cp |= (u32)(h - 'A' + 10);
-                        else return fail(d);
+                        if (h >= '0' && h <= '9')
+                            cp |= (u32)(h - '0');
+                        else if (h >= 'a' && h <= 'f')
+                            cp |= (u32)(h - 'a' + 10);
+                        else if (h >= 'A' && h <= 'F')
+                            cp |= (u32)(h - 'A' + 10);
+                        else
+                            return fail(d);
                     }
-                    Parser_setP(ps, Parser_p(ps) + 1u); // past the last hex digit
+                    Parser_setP(ps, Parser_p(ps) + 1u);
                     if (cp < 0x80) {
-                        if ((bytes)(out - dst) + 1 > capLeft) return fail(d);
-                        *out++ = (char)cp;
+                        if ((bytes)(out - dst) + 1 > capLeft)
+                            return fail(d);
+                        *out++ = (utf8)cp;
                     } else if (cp < 0x800) {
-                        if ((bytes)(out - dst) + 2 > capLeft) return fail(d);
-                        *out++ = (char)(0xC0 | (cp >> 6));
-                        *out++ = (char)(0x80 | (cp & 0x3F));
+                        if ((bytes)(out - dst) + 2 > capLeft)
+                            return fail(d);
+                        *out++ = (utf8)(0xC0 | (cp >> 6));
+                        *out++ = (utf8)(0x80 | (cp & 0x3F));
                     } else {
-                        if ((bytes)(out - dst) + 3 > capLeft) return fail(d);
-                        *out++ = (char)(0xE0 | (cp >> 12));
-                        *out++ = (char)(0x80 | ((cp >> 6) & 0x3F));
-                        *out++ = (char)(0x80 | (cp & 0x3F));
+                        if ((bytes)(out - dst) + 3 > capLeft)
+                            return fail(d);
+                        *out++ = (utf8)(0xE0 | (cp >> 12));
+                        *out++ = (utf8)(0x80 | ((cp >> 6) & 0x3F));
+                        *out++ = (utf8)(0x80 | (cp & 0x3F));
                     }
                     continue;
                 }
                 default: return fail(d);
             }
         } else {
-            Parser_setP(ps, Parser_p(ps) + 1u); // consume the plain character
+            Parser_setP(ps, Parser_p(ps) + 1u);
         }
-        if ((bytes)(out - dst) + 1 > capLeft) return fail(d);
+        if ((bytes)(out - dst) + 1 > capLeft)
+            return fail(d);
         *out++ = c;
     }
-    if (*Parser_p(ps) != '"') return fail(d);
-    Parser_setP(ps, Parser_p(ps) + 1u); // closing quote
+    if (*Parser_p(ps) != '"')
+        return fail(d);
+    Parser_setP(ps, Parser_p(ps) + 1u);
 
     *offOut = (u32)(dst - JsonDoc_scratch(d));
     *lenOut = (u32)(out - dst);
     *scratchFlagOut = true;
-    JsonDoc_setScratchUsed(d, JsonDoc_scratchUsed(d) + ((u32)(out - dst) + 1)); // keep NUL space per string
-    if (JsonDoc_scratchUsed(d) < JsonDoc_scratchCap(d)) JsonDoc_scratch(d)[JsonDoc_scratchUsed(d) - 1] = '\0';
+    JsonDoc_setScratchUsed(d, JsonDoc_scratchUsed(d) + ((u32)(out - dst) + 1));
+    if (JsonDoc_scratchUsed(d) < JsonDoc_scratchCap(d))
+        JsonDoc_scratch(d)[JsonDoc_scratchUsed(d) - 1] = '\0';
     return true;
 }
 
-// --- Values ---
+/** --- Values --- */
 
 static bool parseValue(Parser *ps, JsonRef *out, i32 depth);
 
 static bool parseObject(Parser *ps, JsonRef *out, i32 depth) {
     JsonDoc *d = Parser_doc(ps);
     JsonRef obj = allocNode(ps);
-    if (obj < 0) return fail(d);
+    if (obj < 0)
+        return fail(d);
     JsonDoc_nodes(d)[obj].type = JSON_OBJECT;
-    Parser_setP(ps, Parser_p(ps) + 1u); // '{'
+    Parser_setP(ps, Parser_p(ps) + 1u);
     skipWs(ps);
 
     JsonRef tail = -1;
@@ -295,25 +408,32 @@ static bool parseObject(Parser *ps, JsonRef *out, i32 depth) {
 
     while (true) {
         skipWs(ps);
-        if (*Parser_p(ps) != '"') return fail(d);
+        if (*Parser_p(ps) != '"')
+            return fail(d);
         Parser_setP(ps, Parser_p(ps) + 1u);
         u32 kOff, kLen;
         bool kScratch;
-        if (!parseStringBody(ps, &kOff, &kLen, &kScratch)) return fail(d);
+        if (!parseStringBody(ps, &kOff, &kLen, &kScratch))
+            return fail(d);
 
         skipWs(ps);
-        if (*Parser_p(ps) != ':') return fail(d);
+        if (*Parser_p(ps) != ':')
+            return fail(d);
         Parser_setP(ps, Parser_p(ps) + 1u);
 
         JsonRef member = allocNode(ps);
-        if (member < 0) return fail(d);
+        if (member < 0)
+            return fail(d);
         JsonDoc_nodes(d)[member].offset = kOff;
         JsonDoc_nodes(d)[member].length = kLen;
         JsonDoc_nodes(d)[member].inScratch = kScratch;
-        if (!parseValue(ps, &JsonDoc_nodes(d)[member].child, depth + 1)) return fail(d);
+        if (!parseValue(ps, &JsonDoc_nodes(d)[member].child, depth + 1))
+            return fail(d);
 
-        if (tail < 0) JsonDoc_nodes(d)[obj].child = member;
-        else JsonDoc_nodes(d)[tail].next = member;
+        if (tail < 0)
+            JsonDoc_nodes(d)[obj].child = member;
+        else
+            JsonDoc_nodes(d)[tail].next = member;
         tail = member;
 
         skipWs(ps);
@@ -328,9 +448,10 @@ static bool parseObject(Parser *ps, JsonRef *out, i32 depth) {
 static bool parseArray(Parser *ps, JsonRef *out, i32 depth) {
     JsonDoc *d = Parser_doc(ps);
     JsonRef arr = allocNode(ps);
-    if (arr < 0) return fail(d);
+    if (arr < 0)
+        return fail(d);
     JsonDoc_nodes(d)[arr].type = JSON_ARRAY;
-    Parser_setP(ps, Parser_p(ps) + 1u); // '['
+    Parser_setP(ps, Parser_p(ps) + 1u);
     skipWs(ps);
 
     JsonRef tail = -1;
@@ -338,11 +459,15 @@ static bool parseArray(Parser *ps, JsonRef *out, i32 depth) {
 
     while (true) {
         JsonRef element = allocNode(ps);
-        if (element < 0) return fail(d);
-        if (!parseValue(ps, &JsonDoc_nodes(d)[element].child, depth + 1)) return fail(d);
+        if (element < 0)
+            return fail(d);
+        if (!parseValue(ps, &JsonDoc_nodes(d)[element].child, depth + 1))
+            return fail(d);
 
-        if (tail < 0) JsonDoc_nodes(d)[arr].child = element;
-        else JsonDoc_nodes(d)[tail].next = element;
+        if (tail < 0)
+            JsonDoc_nodes(d)[arr].child = element;
+        else
+            JsonDoc_nodes(d)[tail].next = element;
         tail = element;
 
         skipWs(ps);
@@ -356,20 +481,25 @@ static bool parseArray(Parser *ps, JsonRef *out, i32 depth) {
 
 static bool parseValue(Parser *ps, JsonRef *out, i32 depth) {
     JsonDoc *d = Parser_doc(ps);
-    if (depth > JSON_MAX_DEPTH) return fail(d);
+    if (depth > JSON_MAX_DEPTH)
+        return fail(d);
     skipWs(ps);
 
-    char c = *Parser_p(ps);
-    if (c == '{') return parseObject(ps, out, depth);
-    if (c == '[') return parseArray(ps, out, depth);
+    utf8 c = *Parser_p(ps);
+    if (c == '{')
+        return parseObject(ps, out, depth);
+    if (c == '[')
+        return parseArray(ps, out, depth);
 
     if (c == '"') {
         Parser_setP(ps, Parser_p(ps) + 1u);
         u32 off, len;
         bool scratch;
-        if (!parseStringBody(ps, &off, &len, &scratch)) return fail(d);
+        if (!parseStringBody(ps, &off, &len, &scratch))
+            return fail(d);
         JsonRef s = allocNode(ps);
-        if (s < 0) return fail(d);
+        if (s < 0)
+            return fail(d);
         JsonDoc_nodes(d)[s].type = JSON_STRING;
         JsonDoc_nodes(d)[s].offset = off;
         JsonDoc_nodes(d)[s].length = len;
@@ -379,39 +509,46 @@ static bool parseValue(Parser *ps, JsonRef *out, i32 depth) {
     }
 
     if (c == 't') {
-        if (strncmp(Parser_p(ps), "true", 4) != 0) return fail(d);
+        if (!CharSequence_hasPrefix(CharSequence_cstr(Parser_p(ps)), "true"))
+            return fail(d);
         Parser_setP(ps, Parser_p(ps) + (4));
         JsonRef v = allocNode(ps);
-        if (v < 0) return fail(d);
+        if (v < 0)
+            return fail(d);
         JsonDoc_nodes(d)[v].type = JSON_TRUE;
         *out = v;
         return true;
     }
     if (c == 'f') {
-        if (strncmp(Parser_p(ps), "false", 5) != 0) return fail(d);
+        if (!CharSequence_hasPrefix(CharSequence_cstr(Parser_p(ps)), "false"))
+            return fail(d);
         Parser_setP(ps, Parser_p(ps) + (5));
         JsonRef v = allocNode(ps);
-        if (v < 0) return fail(d);
+        if (v < 0)
+            return fail(d);
         JsonDoc_nodes(d)[v].type = JSON_FALSE;
         *out = v;
         return true;
     }
     if (c == 'n') {
-        if (strncmp(Parser_p(ps), "null", 4) != 0) return fail(d);
+        if (!CharSequence_hasPrefix(CharSequence_cstr(Parser_p(ps)), "null"))
+            return fail(d);
         Parser_setP(ps, Parser_p(ps) + (4));
         JsonRef v = allocNode(ps);
-        if (v < 0) return fail(d);
+        if (v < 0)
+            return fail(d);
         JsonDoc_nodes(d)[v].type = JSON_NULL;
         *out = v;
         return true;
     }
 
-    // Number: strtod handles sign/exponent/fraction in one bite.
-    char *end = nullptr;
+    utf8 *end = nullptr;
     d64 num = strtod(Parser_p(ps), &end);
-    if (end == Parser_p(ps)) return fail(d);
+    if (end == Parser_p(ps))
+        return fail(d);
     JsonRef v = allocNode(ps);
-    if (v < 0) return fail(d);
+    if (v < 0)
+        return fail(d);
     JsonDoc_nodes(d)[v].type = JSON_NUMBER;
     JsonDoc_nodes(d)[v].number = num;
     Parser_setP(ps, end);
@@ -420,7 +557,7 @@ static bool parseValue(Parser *ps, JsonRef *out, i32 depth) {
 }
 
 bool Json_parse(JsonDoc *doc, JsonNode *nodes, u32 nodeCap,
-                char *scratch, u32 scratchCap, const char *text) {
+                utf8 *scratch, u32 scratchCap, const utf8 *text) {
     JsonDoc_setNodes(doc, nodes);
     JsonDoc_setNodeCap(doc, nodeCap);
     JsonDoc_setNodeCount(doc, 0);
@@ -431,7 +568,9 @@ bool Json_parse(JsonDoc *doc, JsonNode *nodes, u32 nodeCap,
     JsonDoc_setRoot(doc, -1);
     JsonDoc_setOk(doc, true);
 
-    Parser ps = { .doc = doc, .p = text };
+    Parser ps;
+    ps.doc = doc;
+    ps.p = text;
     JsonRef root = -1;
     if (!parseValue(&ps, &root, 0)) {
         JsonDoc_setOk(doc, false);
@@ -439,7 +578,7 @@ bool Json_parse(JsonDoc *doc, JsonNode *nodes, u32 nodeCap,
     }
     skipWs(&ps);
     if (*ps.p != '\0')
-        JsonDoc_setOk(doc, false); // trailing garbage
+        JsonDoc_setOk(doc, false);
     JsonDoc_setRoot(doc, root);
     return JsonDoc_ok(doc);
 }
@@ -452,12 +591,13 @@ bool Json_ok(const JsonDoc *doc) {
     return JsonDoc_ok(doc);
 }
 
-JsonRef Json_member(const JsonDoc *doc, JsonRef obj, const char *key) {
-    if (obj < 0 || JsonDoc_nodes(doc)[obj].type != JSON_OBJECT) return -1;
+JsonRef Json_member(const JsonDoc *doc, JsonRef obj, const utf8 *key) {
+    if (obj < 0 || JsonDoc_nodes(doc)[obj].type != JSON_OBJECT)
+        return -1;
     bytes klen = strlen(key);
     for (JsonRef m = JsonDoc_nodes(doc)[obj].child; m >= 0; m = JsonDoc_nodes(doc)[m].next) {
         u32 len = 0;
-        const char *base = Json_key(doc, m, &len);
+        const utf8 *base = Json_key(doc, m, &len);
         if (len == klen && memcmp(base, key, klen) == 0)
             return JsonDoc_nodes(doc)[m].child;
     }
@@ -465,73 +605,88 @@ JsonRef Json_member(const JsonDoc *doc, JsonRef obj, const char *key) {
 }
 
 JsonRef Json_at(const JsonDoc *doc, JsonRef node, u32 index) {
-    if (node < 0) return -1;
+    if (node < 0)
+        return -1;
     JsonType t = JsonDoc_nodes(doc)[node].type;
-    if (t != JSON_ARRAY && t != JSON_OBJECT) return -1;
+    if (t != JSON_ARRAY && t != JSON_OBJECT)
+        return -1;
     u32 i = 0;
     for (JsonRef e = JsonDoc_nodes(doc)[node].child; e >= 0; e = JsonDoc_nodes(doc)[e].next, i++)
-        if (i == index) return JsonDoc_nodes(doc)[e].child;
+        if (i == index)
+            return JsonDoc_nodes(doc)[e].child;
     return -1;
 }
 
 u32 Json_count(const JsonDoc *doc, JsonRef node) {
-    if (node < 0) return 0;
+    if (node < 0)
+        return 0;
     JsonType t = JsonDoc_nodes(doc)[node].type;
-    if (t != JSON_ARRAY && t != JSON_OBJECT) return 0;
+    if (t != JSON_ARRAY && t != JSON_OBJECT)
+        return 0;
     u32 n = 0;
     for (JsonRef e = JsonDoc_nodes(doc)[node].child; e >= 0; e = JsonDoc_nodes(doc)[e].next) n++;
     return n;
 }
 
 JsonType Json_type(const JsonDoc *doc, JsonRef ref) {
-    if (ref < 0) return JSON_NULL;
+    if (ref < 0)
+        return JSON_NULL;
     return JsonDoc_nodes(doc)[ref].type;
 }
 
 bool Json_bool(const JsonDoc *doc, JsonRef ref) {
-    if (ref < 0) return false;
+    if (ref < 0)
+        return false;
     return JsonDoc_nodes(doc)[ref].type == JSON_TRUE;
 }
 
 d64 Json_number(const JsonDoc *doc, JsonRef ref) {
-    if (ref < 0) return 0.0;
+    if (ref < 0)
+        return 0.0;
     return JsonDoc_nodes(doc)[ref].number;
 }
 
-const char *Json_string(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
-    if (lengthOut) *lengthOut = 0;
-    if (ref < 0 || JsonDoc_nodes(doc)[ref].type != JSON_STRING) return "";
-    if (lengthOut) *lengthOut = JsonDoc_nodes(doc)[ref].length;
+const utf8 *Json_string(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
+    if (lengthOut)
+        *lengthOut = 0;
+    if (ref < 0 || JsonDoc_nodes(doc)[ref].type != JSON_STRING)
+        return "";
+    if (lengthOut)
+        *lengthOut = JsonDoc_nodes(doc)[ref].length;
     if (JsonDoc_nodes(doc)[ref].inScratch)
         return JsonDoc_scratch(doc) + JsonDoc_nodes(doc)[ref].offset;
     return JsonDoc_src(doc) + JsonDoc_nodes(doc)[ref].offset;
 }
 
-const char *Json_key(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
-    if (lengthOut) *lengthOut = 0;
-    if (ref < 0) return "";
-    if (lengthOut) *lengthOut = JsonDoc_nodes(doc)[ref].length;
+const utf8 *Json_key(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
+    if (lengthOut)
+        *lengthOut = 0;
+    if (ref < 0)
+        return "";
+    if (lengthOut)
+        *lengthOut = JsonDoc_nodes(doc)[ref].length;
     if (JsonDoc_nodes(doc)[ref].inScratch)
         return JsonDoc_scratch(doc) + JsonDoc_nodes(doc)[ref].offset;
     return JsonDoc_src(doc) + JsonDoc_nodes(doc)[ref].offset;
 }
 
-// --- Writer ---
+/** --- Writer --- */
 
-i64 Json_writeNumber(char *out, bytes cap, d64 v) {
+i64 Json_writeNumber(utf8 *out, bytes cap, d64 v) {
     i64 asInt = (i64)v;
     if ((d64)asInt == v)
         return (i64)snprintf(out, cap, "%lld", asInt);
     return (i64)snprintf(out, cap, "%.17g", v);
 }
 
-i64 Json_writeString(char *out, bytes cap, const char *s) {
+i64 Json_writeString(utf8 *out, bytes cap, const utf8 *s) {
     bytes used = 0;
-    if (cap < 2) return -1;
+    if (cap < 2)
+        return -1;
     out[used++] = '"';
-    for (const char *p = s; *p; p++) {
-        char c = *p;
-        const char *esc = nullptr;
+    for (const utf8 *p = s; *p; p++) {
+        utf8 c = *p;
+        const utf8 *esc = nullptr;
         switch (c) {
             case '"': esc = "\\\""; break;
             case '\\': esc = "\\\\"; break;
@@ -544,38 +699,41 @@ i64 Json_writeString(char *out, bytes cap, const char *s) {
         }
         if (esc) {
             bytes l = strlen(esc);
-            if (used + l >= cap) return -1;
+            if (used + l >= cap)
+                return -1;
             memcpy(out + used, esc, l);
             used += l;
         } else {
-            if (used + 1 >= cap) return -1;
+            if (used + 1 >= cap)
+                return -1;
             out[used++] = c;
         }
     }
-    if (used + 2 >= cap) return -1;
+    if (used + 2 >= cap)
+        return -1;
     out[used++] = '"';
     out[used] = '\0';
     return (i64)used;
 }
 
-i64 Json_writeBool(char *out, bytes cap, bool v) {
+i64 Json_writeBool(utf8 *out, bytes cap, bool v) {
     return (i64)snprintf(out, cap, "%s", v ? "true" : "false");
 }
 
-// --- JS-flex helpers (defaults + paths, still zero-alloc) ---
+/** --- JS-flex helpers (defaults + paths, still zero-alloc) --- */
 
-bool Json_has(const JsonDoc *doc, JsonRef obj, const char *key) {
+bool Json_has(const JsonDoc *doc, JsonRef obj, const utf8 *key) {
     if (!doc || obj < 0 || !key)
         return false;
     return Json_member(doc, obj, key) >= 0;
 }
 
-JsonRef Json_path(const JsonDoc *doc, JsonRef root, const char *path) {
+JsonRef Json_path(const JsonDoc *doc, JsonRef root, const utf8 *path) {
     if (!doc || root < 0 || !path || (*path) == '\0')
         return -1;
     JsonRef cur = root;
-    const char *p = path;
-    char keyBuf[128];
+    const utf8 *p = path;
+    utf8 keyBuf[128];
     while (*p) {
         if ((*p) == '.') {
             p++;
@@ -648,7 +806,7 @@ JsonStringView Json_getString(const JsonDoc *doc, JsonRef ref) {
     return view;
 }
 
-// --- Streaming builder (~ JSON.stringify) ---
+/** --- Streaming builder (~ JSON.stringify) --- */
 
 static bool writerFail(JsonWriter *w) {
     JsonWriter_setOk(w, false);
@@ -663,7 +821,7 @@ static bool writerReserve(JsonWriter *w, bytes n) {
     return true;
 }
 
-static bool writerPut(JsonWriter *w, char c) {
+static bool writerPut(JsonWriter *w, utf8 c) {
     if (!writerReserve(w, 1))
         return false;
     JsonWriter_out(w)[(*JsonWriter_usedMut(w))++] = c;
@@ -671,7 +829,7 @@ static bool writerPut(JsonWriter *w, char c) {
     return true;
 }
 
-static bool writerAppend(JsonWriter *w, const char *s, bytes n) {
+static bool writerAppend(JsonWriter *w, const utf8 *s, bytes n) {
     if (n == 0)
         return true;
     if (!writerReserve(w, n))
@@ -682,10 +840,10 @@ static bool writerAppend(JsonWriter *w, const char *s, bytes n) {
     return true;
 }
 
-static bool writerStringBody(JsonWriter *w, const char *s) {
-    for (const char *p = s; *p; p++) {
-        char c = *p;
-        const char *esc = nullptr;
+static bool writerStringBody(JsonWriter *w, const utf8 *s) {
+    for (const utf8 *p = s; *p; p++) {
+        utf8 c = *p;
+        const utf8 *esc = nullptr;
         switch (c) {
             case '"': esc = "\\\""; break;
             case '\\': esc = "\\\\"; break;
@@ -707,7 +865,7 @@ static bool writerStringBody(JsonWriter *w, const char *s) {
     return true;
 }
 
-JsonWriter JsonWriter_2(char *out, bytes cap) {
+JsonWriter JsonWriter_2(utf8 *out, bytes cap) {
     JsonWriter result;
     memset(&result, 0, sizeof result);
     result.out = out;
@@ -803,7 +961,7 @@ bool Json_endArray(JsonWriter *w) {
     return writerValueClose(w);
 }
 
-bool Json_addKey(JsonWriter *w, const char *k) {
+bool Json_addKey(JsonWriter *w, const utf8 *k) {
     if (!w || !k || !JsonWriter_ok(w))
         return false;
     if (JsonWriter_depth(w) <= 0)
@@ -823,7 +981,7 @@ bool Json_addKey(JsonWriter *w, const char *k) {
     return true;
 }
 
-bool Json_stringVal(JsonWriter *w, const char *s) {
+bool Json_stringVal(JsonWriter *w, const utf8 *s) {
     if (!w || !s || !writerValueOpen(w))
         return false;
     if (!writerPut(w, '"'))
@@ -838,7 +996,7 @@ bool Json_stringVal(JsonWriter *w, const char *s) {
 bool Json_numberVal(JsonWriter *w, d64 v) {
     if (!w || !writerValueOpen(w))
         return false;
-    char tmp[32];
+    utf8 tmp[32];
     i64 asInt = (i64)v;
     i32 n = 0;
     if ((d64)asInt == v)
@@ -868,7 +1026,7 @@ bool Json_nullVal(JsonWriter *w) {
     return writerValueClose(w);
 }
 
-bool Json_rawVal(JsonWriter *w, const char *raw) {
+bool Json_rawVal(JsonWriter *w, const utf8 *raw) {
     if (!w || !raw || !writerValueOpen(w))
         return false;
     if (!writerAppend(w, raw, strlen(raw)))

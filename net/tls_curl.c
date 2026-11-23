@@ -21,7 +21,7 @@
  * ============================================================================
  * libcurl TLS backend for non-Apple platforms.
  *
- * STRUCT FIELDS: none — procedural (operates on TLS connection handles (opaque backend))
+ * STRUCT FIELDS: none, procedural (operates on TLS connection handles (opaque backend))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -36,25 +36,30 @@
 
 
 ;;SETTER
-static inline fn TlsConn_setBackend(TlsConn *s, i32 v) { (*s).backend = v; }
+static inline fn TlsConn_setBackend(TlsConn *s, i32 v)
+{
+    (*s).backend = v;
+}
 ;;SETTER
-static inline fn TlsConn_setOpaque(TlsConn *s, any v) { (*s).opaque = v; }
+static inline fn TlsConn_setOpaque(TlsConn *s, any v)
+{
+    (*s).opaque = v;
+}
 
-// net/tls_curl.c — libcurl TLS backend for non-Apple platforms.
+/** net/tls_curl.c, libcurl TLS backend for non-Apple platforms. */
 ;;DRAFT
 ;;INTENTION("libcurl https backend, fail closed until wired")
 
-bool Tls_connect(const char *host, i32 port, TlsConn **connOut) {
+bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
     if (!host || !connOut)
         return false;
     if (port <= 0)
         return false;
-    // Fail closed: libcurl handshake not wired yet. No Bytes are sent.
     (*connOut) = 0;
     return false;
 }
 
-bool Tls_send(TlsConn *conn, const char *buf, bytes len) {
+bool Tls_send(TlsConn *conn, const utf8 *buf, bytes len) {
     if (!conn || !buf)
         return false;
     if (len == 0)
@@ -62,7 +67,7 @@ bool Tls_send(TlsConn *conn, const char *buf, bytes len) {
     return false;
 }
 
-bool Tls_recv(TlsConn *conn, char *buf, bytes cap, bytes *gotOut) {
+bool Tls_recv(TlsConn *conn, utf8 *buf, bytes cap, bytes *gotOut) {
     if (!conn || !buf || !gotOut)
         return false;
     if (cap == 0)
@@ -71,9 +76,11 @@ bool Tls_recv(TlsConn *conn, char *buf, bytes cap, bytes *gotOut) {
     return false;
 }
 
-// Nothing is ever readable from a backend that produces no connection, so the
-// accessors exist only so a host compiles and links identically on every
-// platform and can see for itself that this backend answered nothing.
+/**
+ * Nothing is ever readable from a backend that produces no connection, so the
+ * accessors exist only so a host compiles and links identically on every
+ * platform and can see for itself that this backend answered nothing.
+ */
 bool Tls_readable(TlsConn *conn, u32 budgetMs) {
     (discard) conn;
     (discard) budgetMs;

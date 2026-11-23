@@ -1,4 +1,4 @@
-// regex/regex.c — the public Regex class: compile once, match in linear time.
+/** regex/regex.c, the public Regex class: compile once, match in linear time. */
 
 #include "vex.h"
 #include <stdarg.h>
@@ -9,6 +9,9 @@
 #include "oop/vexspoke_type.h"
 #include "regex/parser.h"
 #include "regex/vm.h"
+#include "nio/vexspoke_memory.h"
+
+#include "regex/regex_internal.h"
 
 ;;DEFINITION
 /**
@@ -17,9 +20,9 @@
  * ============================================================================
  * The public face of the regex subsystem: compile a pattern once, then answer
  * "does this text look like that shape?" in time bounded by the input. It
- * exists because the ecosystem keeps needing text shapes — find/replace in
+ * exists because the ecosystem keeps needing text shapes, find/replace in
  * editors, log and manifest scanning, connector input validation, syntax
- * tooling — and neither a hand-rolled strstr nor a backtracking matcher is an
+ * tooling, and neither a hand-rolled strstr nor a backtracking matcher is an
  * acceptable answer: the first cannot express the shape, the second hands a
  * hostile pattern a way to hang its caller.
  *
@@ -38,7 +41,7 @@
  *
  * Failure: a null pattern, an unsupported escape or group, an unbalanced
  * bracket, an invalid range, a malformed quantifier or any safety-ceiling
- * breach is a loud cold rejection (THROW) returning nullptr — nothing
+ * breach is a loud cold rejection (THROW) returning nullptr, nothing
  * half-compiled escapes, because a half-compiled pattern would match the wrong
  * language (the Cold-Strict, Hot-Minimal Validation Law).
  * ============================================================================
@@ -47,7 +50,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: Regex (regex/regex.c — defined in regex/regex.h)
+ * CLASS: Regex (regex/regex.c, defined in regex/regex.h)
  * ============================================================================
  * A compiled, byte-oriented regular expression: the public compile entry, the
  * public match surface, and the two string projections.
@@ -55,7 +58,7 @@
  * STRUCT FIELDS (Mirroring regex/regex.h):
  * ----------------------------------------------------------------------------
  *   Regex {
- *     char           *pattern;     // owned copy of the source pattern text
+ *     utf8           *pattern;     // owned copy of the source pattern text
  *     u32        flags;       // REGEX_* options used at compile time
  *     u32        groupCount;  // capturing groups (group 0 is the whole match)
  *     RegexProgram    program;     // the compiled instruction stream
@@ -65,7 +68,7 @@
  *
  * PRIVATE HELPERS:
  * ----------------------------------------------------------------------------
- *   RegexText { char *dest; bytes cap; bytes used; bool truncated; }
+ *   RegexText { utf8 *dest; bytes cap; bytes used; bool truncated; }
  *     Bounded-append cursor for the two string projections.
  *
  * FUNCTION REGISTRY:
@@ -95,60 +98,118 @@
 
 
 ;;GETTER
-static inline const RegexInst *RegexProgram_insts(const RegexProgram *s) { return (*s).insts; }
+static inline const RegexInst *RegexProgram_insts(const RegexProgram *s)
+{
+    return (*s).insts;
+}
 
 ;;SETTER
-static inline fn RegexSpan_setEnd(RegexSpan *s, bytes v) { (*s).end = v; }
+static inline fn RegexSpan_setEnd(RegexSpan *s, bytes v)
+{
+    (*s).end = v;
+}
 ;;SETTER
-static inline fn RegexSpan_setStart(RegexSpan *s, bytes v) { (*s).start = v; }
+static inline fn RegexSpan_setStart(RegexSpan *s, bytes v)
+{
+    (*s).start = v;
+}
 
 ;;GETTER
-static inline u32 Regex_classCountRaw(const Regex *s) { return (*s).classCount; }
+static inline u32 Regex_classCountRaw(const Regex *s)
+{
+    return (*s).classCount;
+}
 ;;SETTER
-static inline fn Regex_setClassCount(Regex *s, u32 v) { (*s).classCount = v; }
+static inline fn Regex_setClassCount(Regex *s, u32 v)
+{
+    (*s).classCount = v;
+}
 ;;GETTER
-static inline RegexCharClass * Regex_classes(const Regex *s) { return (*s).classes; }
+static inline RegexCharClass * Regex_classes(const Regex *s)
+{
+    return (*s).classes;
+}
 ;;SETTER
-static inline fn Regex_setClasses(Regex *s, RegexCharClass * v) { (*s).classes = v; }
+static inline fn Regex_setClasses(Regex *s, RegexCharClass * v)
+{
+    (*s).classes = v;
+}
 ;;GETTER
-static inline u32 Regex_flagsRaw(const Regex *s) { return (*s).flags; }
+static inline u32 Regex_flagsRaw(const Regex *s)
+{
+    return (*s).flags;
+}
 ;;SETTER
-static inline fn Regex_setFlags(Regex *s, u32 v) { (*s).flags = v; }
+static inline fn Regex_setFlags(Regex *s, u32 v)
+{
+    (*s).flags = v;
+}
 ;;GETTER
-static inline u32 Regex_groupCountRaw(const Regex *s) { return (*s).groupCount; }
+static inline u32 Regex_groupCountRaw(const Regex *s)
+{
+    return (*s).groupCount;
+}
 ;;SETTER
-static inline fn Regex_setGroupCount(Regex *s, u32 v) { (*s).groupCount = v; }
+static inline fn Regex_setGroupCount(Regex *s, u32 v)
+{
+    (*s).groupCount = v;
+}
 ;;GETTER
-static inline char * Regex_patternRaw(const Regex *s) { return (*s).pattern; }
+static inline utf8 * Regex_patternRaw(const Regex *s)
+{
+    return (*s).pattern;
+}
 ;;SETTER
-static inline fn Regex_setPattern(Regex *s, char * v) { (*s).pattern = v; }
+static inline fn Regex_setPattern(Regex *s, utf8 * v)
+{
+    (*s).pattern = v;
+}
 ;;GETTER
-static inline const RegexProgram *Regex_programPtr(const Regex *s) { return &(*s).program; }
+static inline const RegexProgram *Regex_programPtr(const Regex *s)
+{
+    return &(*s).program;
+}
 ;;GETTER
-static inline RegexProgram *Regex_programMut(Regex *s) { return &(*s).program; }
+static inline RegexProgram *Regex_programMut(Regex *s)
+{
+    return &(*s).program;
+}
 ;;SETTER
-static inline fn Regex_setProgram(Regex *s, RegexProgram v) { (*s).program = v; }
+static inline fn Regex_setProgram(Regex *s, RegexProgram v)
+{
+    (*s).program = v;
+}
 
-typedef struct RegexText {
-    char  *dest;       // caller buffer
-    bytes cap;        // caller capacity (always > 0 here)
-    bytes used;       // bytes written, excluding the NUL
-    bool   truncated;  // true once a write did not fit
-} RegexText;
+
 
 ;;GETTER
-static inline bytes RegexText_cap(const RegexText *s) { return (*s).cap; }
+static inline bytes RegexText_cap(const RegexText *s)
+{
+    return (*s).cap;
+}
 ;;GETTER
-static inline char * RegexText_dest(const RegexText *s) { return (*s).dest; }
+static inline utf8 * RegexText_dest(const RegexText *s)
+{
+    return (*s).dest;
+}
 ;;SETTER
-static inline fn RegexText_setTruncated(RegexText *s, bool v) { (*s).truncated = v; }
+static inline fn RegexText_setTruncated(RegexText *s, bool v)
+{
+    (*s).truncated = v;
+}
 ;;GETTER
-static inline bytes RegexText_used(const RegexText *s) { return (*s).used; }
+static inline bytes RegexText_used(const RegexText *s)
+{
+    return (*s).used;
+}
 ;;SETTER
-static inline fn RegexText_setUsed(RegexText *s, bytes v) { (*s).used = v; }
+static inline fn RegexText_setUsed(RegexText *s, bytes v)
+{
+    (*s).used = v;
+}
 
 
-// Maps the public flag word onto the VM's resolved options.
+/** Maps the public flag word onto the VM's resolved options. */
 static RegexOptions regexOptions(u32 flags) {
     RegexOptions options;
     options.ignoreCase = (flags & REGEX_CASE_INSENSITIVE) != 0;
@@ -157,8 +218,8 @@ static RegexOptions regexOptions(u32 flags) {
     return options;
 }
 
-// Runs one anchored or unanchored search and, on success, reports spans.
-static bool runSearch(const Regex *regex, const char *subject, bytes length,
+/** Runs one anchored or unanchored search and, on success, reports spans. */
+static bool runSearch(const Regex *regex, const utf8 *subject, bytes length,
                       bool anchored, RegexSpan *outSpans, bytes spanCapacity,
                       bytes *outGroupCount, bool *outTruncated) {
     if (!regex || !subject)
@@ -184,8 +245,8 @@ static bool runSearch(const Regex *regex, const char *subject, bytes length,
     return hit;
 }
 
-// Appends a NUL-terminated string, flagging a truncation instead of overrunning.
-static fn textAppend(RegexText *text, const char *s) {
+/** Appends a NUL-terminated string, flagging a truncation instead of overrunning. */
+static fn textAppend(RegexText *text, const utf8 *s) {
     bytes len = strlen(s);
     if (RegexText_used(text) + len >= RegexText_cap(text)) {
         bytes room = RegexText_cap(text) > RegexText_used(text) + 1u ? RegexText_cap(text) - RegexText_used(text) - 1u : 0;
@@ -201,8 +262,8 @@ static fn textAppend(RegexText *text, const char *s) {
     RegexText_dest(text)[RegexText_used(text)] = '\0';
 }
 
-static fn textPrintf(RegexText *text, const char *fmt, ...) {
-    char buffer[256];
+static fn textPrintf(RegexText *text, const utf8 *fmt, ...) {
+    utf8 buffer[256];
     va_list args;
     va_start(args, fmt);
     i32 n = vsnprintf(buffer, sizeof(buffer), fmt, args);
@@ -212,8 +273,8 @@ static fn textPrintf(RegexText *text, const char *fmt, ...) {
     textAppend(text, buffer);
 }
 
-// Writes a fixed string into a caller buffer with truncation reporting.
-static bool copyText(const char *text, char *dest, bytes cap, bool *outTruncated) {
+/** Writes a fixed string into a caller buffer with truncation reporting. */
+static bool copyText(const utf8 *text, utf8 *dest, bytes cap, bool *outTruncated) {
     if (!dest || cap == 0)
         return false;
     bytes len = strlen(text);
@@ -232,8 +293,8 @@ static bool copyText(const char *text, char *dest, bytes cap, bool *outTruncated
     return true;
 }
 
-// Parse, emit and adopt for one already-allocated Regex.
-static bool compilePattern(Regex *regex, const char *pattern, bytes length) {
+/** Parse, emit and adopt for one already-allocated Regex. */
+static bool compilePattern(Regex *regex, const utf8 *pattern, bytes length) {
     RegexParser parser = RegexParser(pattern, length,
                                      (Regex_flags(regex) & REGEX_CASE_INSENSITIVE) != 0);
     u32 root = RegexParser_parse(&parser);
@@ -248,7 +309,7 @@ static bool compilePattern(Regex *regex, const char *pattern, bytes length) {
         Regex_setClasses(regex, classes);
         Regex_setClassCount(regex, classCount);
     }
-    const char *error = RegexParser_error(&parser);
+    const utf8 *error = RegexParser_error(&parser);
     RegexParser_free(&parser);
     if (!ok && error)
         THROW("regex compile: %s: %s", pattern, error);
@@ -257,12 +318,12 @@ static bool compilePattern(Regex *regex, const char *pattern, bytes length) {
     return ok;
 }
 
-Regex *Regex_2(const char *pattern, u32 flags) {
+Regex *Regex_2(const utf8 *pattern, u32 flags) {
     if (!pattern) {
         THROW("regex compile: null pattern");
         return nullptr;
     }
-    Regex *regex = (Regex*) Memory_alloc(TYPE_REGEX, sizeof(Regex));
+    Regex *regex = (Regex*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), sizeof(Regex));
     if (!regex) {
         THROW("regex compile: out of memory");
         return nullptr;
@@ -272,7 +333,7 @@ Regex *Regex_2(const char *pattern, u32 flags) {
     Regex_setFlags(regex, flags);
 
     bytes length = strlen(pattern);
-    Regex_setPattern(regex, (char*) Memory_alloc(TYPE_REGEX, length + 1u));
+    Regex_setPattern(regex, (utf8*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), length + 1u));
     if (!Regex_patternRaw(regex)) {
         THROW("regex compile: out of memory");
         Memory_free(regex);
@@ -287,7 +348,7 @@ Regex *Regex_2(const char *pattern, u32 flags) {
     return regex;
 }
 
-Regex *Regex_1(const char *pattern) {
+Regex *Regex_1(const utf8 *pattern) {
     return Regex_2(pattern, REGEX_DEFAULT);
 }
 
@@ -302,7 +363,7 @@ fn Regex_free(Regex *regex) {
     Memory_free(regex);
 }
 
-const char *Regex_pattern(const Regex *regex) {
+const utf8 *Regex_pattern(const Regex *regex) {
     if (!regex)
         return "";
     return Regex_patternRaw(regex);
@@ -332,14 +393,14 @@ u32 Regex_classCount(const Regex *regex) {
     return Regex_classCountRaw(regex);
 }
 
-bool Regex_isMatch(const Regex *regex, const char *subject) {
+bool Regex_isMatch(const Regex *regex, const utf8 *subject) {
     if (!regex || !subject)
         return false;
     RegexSpan span;
     return runSearch(regex, subject, strlen(subject), false, &span, 1u, nullptr, nullptr);
 }
 
-bool Regex_isFullMatch(const Regex *regex, const char *subject) {
+bool Regex_isFullMatch(const Regex *regex, const utf8 *subject) {
     if (!regex || !subject)
         return false;
     bytes length = strlen(subject);
@@ -349,7 +410,7 @@ bool Regex_isFullMatch(const Regex *regex, const char *subject) {
     return whole.start == 0 && whole.end == length;
 }
 
-bool Regex_find(const Regex *regex, const char *subject, bytes length, RegexSpan *outMatch) {
+bool Regex_find(const Regex *regex, const utf8 *subject, bytes length, RegexSpan *outMatch) {
     if (!outMatch || !regex || !subject)
         return false;
     RegexSpan span = RegexSpan_none();
@@ -360,7 +421,7 @@ bool Regex_find(const Regex *regex, const char *subject, bytes length, RegexSpan
     return true;
 }
 
-bool Regex_findGroups(const Regex *regex, const char *subject, bytes length,
+bool Regex_findGroups(const Regex *regex, const utf8 *subject, bytes length,
                       RegexSpan *outSpans, bytes spanCapacity, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
@@ -369,7 +430,7 @@ bool Regex_findGroups(const Regex *regex, const char *subject, bytes length,
     return runSearch(regex, subject, length, false, outSpans, spanCapacity, nullptr, outTruncated);
 }
 
-bool Regex_toString(const Regex *regex, char *dest, bytes cap, bool *outTruncated) {
+bool Regex_toString(const Regex *regex, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!dest || cap == 0)
@@ -385,16 +446,19 @@ bool Regex_toString(const Regex *regex, char *dest, bytes cap, bool *outTruncate
     textAppend(&text, "/");
     textAppend(&text, Regex_pattern(regex));
     textAppend(&text, "/");
-    if (Regex_flags(regex) & REGEX_CASE_INSENSITIVE) textAppend(&text, "i");
-    if (Regex_flags(regex) & REGEX_DOTALL) textAppend(&text, "s");
-    if (Regex_flags(regex) & REGEX_MULTILINE) textAppend(&text, "m");
+    if (Regex_flags(regex) & REGEX_CASE_INSENSITIVE)
+        textAppend(&text, "i");
+    if (Regex_flags(regex) & REGEX_DOTALL)
+        textAppend(&text, "s");
+    if (Regex_flags(regex) & REGEX_MULTILINE)
+        textAppend(&text, "m");
     textPrintf(&text, " (groups=%u, insts=%u)", Regex_groupCount(regex), Regex_instCount(regex));
     if (outTruncated)
         *outTruncated = text.truncated;
     return !text.truncated;
 }
 
-bool Regex_toStringStruct(const Regex *regex, char *dest, bytes cap, bool *outTruncated) {
+bool Regex_toStringStruct(const Regex *regex, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!dest || cap == 0)

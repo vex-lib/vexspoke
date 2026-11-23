@@ -1,4 +1,4 @@
-// regex/charclass.c — the RegexCharClass 256-bit bitmap.
+/** regex/charclass.c, the RegexCharClass 256-bit bitmap. */
 
 #include "vex.h"
 #include "regex/charclass.h"
@@ -11,7 +11,7 @@
  * The byte-membership set used by bracket expressions and the \d \w \s
  * families. One 256-bit bitmap makes both compilation and matching trivial:
  * building a class is a bit set per member, and testing one at match time is a
- * shift, a mask and a load — no range list to walk and no ordering to keep, so
+ * shift, a mask and a load, no range list to walk and no ordering to keep, so
  * a class costs the same whether it names one byte or two hundred.
  *
  * Case folding happens where the bits are added: with an insensitive compile,
@@ -28,7 +28,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: RegexCharClass (regex/charclass.c — defined in regex/charclass.h)
+ * CLASS: RegexCharClass (regex/charclass.c, defined in regex/charclass.h)
  * ============================================================================
  * A 256-bit byte-membership bitmap with compile-time case folding.
  *
@@ -62,16 +62,22 @@
 
 
 ;;GETTER
-static inline u8 *RegexCharClass_bitsMut(RegexCharClass *s) { return (*s).bits; }
+static inline u8 *RegexCharClass_bitsMut(RegexCharClass *s)
+{
+    return (*s).bits;
+}
 ;;GETTER
-static inline const u8 *RegexCharClass_bits(const RegexCharClass *s) { return (*s).bits; }
+static inline const u8 *RegexCharClass_bits(const RegexCharClass *s)
+{
+    return (*s).bits;
+}
 
-// Sets one byte's bit.
+/** Sets one byte's bit. */
 static fn setBit(RegexCharClass *cls, u8 byte) {
     RegexCharClass_bitsMut(cls)[byte >> 3] |= (u8)(1u << (byte & 7u));
 }
 
-// Sets a byte and, when folding, its opposite ASCII case (letters only).
+/** Sets a byte and, when folding, its opposite ASCII case (letters only). */
 static fn addFoldedByte(RegexCharClass *cls, u8 byte, bool insensitive) {
     setBit(cls, byte);
     if (!insensitive)
@@ -98,12 +104,12 @@ fn RegexCharClass_addRange(RegexCharClass *cls, u8 lo, u8 hi, bool insensitive) 
         addFoldedByte(cls, (u8) c, insensitive);
 }
 
-bool RegexCharClass_isPredefined(char letter) {
+bool RegexCharClass_isPredefined(utf8 letter) {
     return letter == 'd' || letter == 'D' || letter == 'w' || letter == 'W' ||
            letter == 's' || letter == 'S';
 }
 
-fn RegexCharClass_addPredefined(RegexCharClass *cls, char letter) {
+fn RegexCharClass_addPredefined(RegexCharClass *cls, utf8 letter) {
     switch (letter) {
     case 'd':
         for (u32 c = '0'; c <= '9'; c++)

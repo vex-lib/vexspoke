@@ -1,10 +1,11 @@
-// regex/program.c — the RegexProgram Thompson emitter.
+/** regex/program.c, the RegexProgram Thompson emitter. */
 
 #include "vex.h"
 #include "regex/program.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -14,16 +15,16 @@
  * The compiled form of a pattern: one flat array of instructions that a
  * matcher can walk, produced here from the AST by Thompson's construction.
  * Thompson is the right construction for this engine because it never needs
- * to choose between alternatives at run time — alternation becomes a SPLIT,
- * repetition becomes a back-jump, and a capture becomes a SAVE — so the
+ * to choose between alternatives at run time, alternation becomes a SPLIT,
+ * repetition becomes a back-jump, and a capture becomes a SAVE, so the
  * resulting program has no backtracking behaviour to lose control of. That is
  * what lets the matcher stay linear on a hostile pattern (the Bounded Wait
  * Law), and it is why the AST is lowered here rather than interpreted.
  *
  * Emission is deliberately recursive over the AST: the parser caps group
  * nesting at REGEX_MAX_DEPTH, so the C stack depth is bounded by the pattern
- * that was already admitted. Repetition is expanded by copying the body —
- * {m,n} is m mandatory copies plus (n-m) optional ones — and the expansion is
+ * that was already admitted. Repetition is expanded by copying the body,
+ * {m,n} is m mandatory copies plus (n-m) optional ones, and the expansion is
  * capped by REGEX_MAX_PROGRAM, so a huge bound is a refusal, not an OOM.
  *
  * memory: one arena block stamped TYPE_REGEX, doubling on demand. The program
@@ -34,7 +35,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: RegexProgram (regex/program.c — defined in regex/program.h)
+ * CLASS: RegexProgram (regex/program.c, defined in regex/program.h)
  * ============================================================================
  * The flat instruction array a pattern compiles to, plus the Thompson
  * construction that emits it.
@@ -71,55 +72,112 @@
 
 
 ;;SETTER
-static inline fn RegexInst_setA(RegexInst *s, u32 v) { (*s).a = v; }
+static inline fn RegexInst_setA(RegexInst *s, u32 v)
+{
+    (*s).a = v;
+}
 ;;SETTER
-static inline fn RegexInst_setB(RegexInst *s, u32 v) { (*s).b = v; }
+static inline fn RegexInst_setB(RegexInst *s, u32 v)
+{
+    (*s).b = v;
+}
 ;;SETTER
-static inline fn RegexInst_setByte(RegexInst *s, u8 v) { (*s).byte = v; }
+static inline fn RegexInst_setByte(RegexInst *s, u8 v)
+{
+    (*s).byte = v;
+}
 ;;SETTER
-static inline fn RegexInst_setOp(RegexInst *s, u8 v) { (*s).op = v; }
+static inline fn RegexInst_setOp(RegexInst *s, u8 v)
+{
+    (*s).op = v;
+}
 ;;SETTER
-static inline fn RegexInst_setReserved(RegexInst *s, u16 v) { (*s).reserved = v; }
+static inline fn RegexInst_setReserved(RegexInst *s, u16 v)
+{
+    (*s).reserved = v;
+}
 
 ;;GETTER
-static inline u32 RegexNode_a(const RegexNode *s) { return (*s).a; }
+static inline u32 RegexNode_a(const RegexNode *s)
+{
+    return (*s).a;
+}
 ;;GETTER
-static inline u32 RegexNode_b(const RegexNode *s) { return (*s).b; }
+static inline u32 RegexNode_b(const RegexNode *s)
+{
+    return (*s).b;
+}
 ;;GETTER
-static inline u8 RegexNode_byte(const RegexNode *s) { return (*s).byte; }
+static inline u8 RegexNode_byte(const RegexNode *s)
+{
+    return (*s).byte;
+}
 ;;GETTER
-static inline u32 RegexNode_clsIndex(const RegexNode *s) { return (*s).clsIndex; }
+static inline u32 RegexNode_clsIndex(const RegexNode *s)
+{
+    return (*s).clsIndex;
+}
 ;;GETTER
-static inline u32 RegexNode_group(const RegexNode *s) { return (*s).group; }
+static inline u32 RegexNode_group(const RegexNode *s)
+{
+    return (*s).group;
+}
 ;;GETTER
-static inline u8 RegexNode_kind(const RegexNode *s) { return (*s).kind; }
+static inline u8 RegexNode_kind(const RegexNode *s)
+{
+    return (*s).kind;
+}
 ;;GETTER
-static inline u32 RegexNode_repMax(const RegexNode *s) { return (*s).repMax; }
+static inline u32 RegexNode_repMax(const RegexNode *s)
+{
+    return (*s).repMax;
+}
 ;;GETTER
-static inline u32 RegexNode_repMin(const RegexNode *s) { return (*s).repMin; }
+static inline u32 RegexNode_repMin(const RegexNode *s)
+{
+    return (*s).repMin;
+}
 
 ;;GETTER
-static inline u32 RegexProgram_capacity(const RegexProgram *s) { return (*s).capacity; }
+static inline u32 RegexProgram_capacity(const RegexProgram *s)
+{
+    return (*s).capacity;
+}
 ;;SETTER
-static inline fn RegexProgram_setCapacity(RegexProgram *s, u32 v) { (*s).capacity = v; }
+static inline fn RegexProgram_setCapacity(RegexProgram *s, u32 v)
+{
+    (*s).capacity = v;
+}
 ;;GETTER
-static inline u32 RegexProgram_countRaw(const RegexProgram *s) { return (*s).count; }
+static inline u32 RegexProgram_countRaw(const RegexProgram *s)
+{
+    return (*s).count;
+}
 ;;GETTER
-static inline u32 *RegexProgram_countMut(RegexProgram *s) { return &(*s).count; }
+static inline u32 *RegexProgram_countMut(RegexProgram *s)
+{
+    return &(*s).count;
+}
 ;;GETTER
-static inline RegexInst * RegexProgram_insts(const RegexProgram *s) { return (*s).insts; }
+static inline RegexInst * RegexProgram_insts(const RegexProgram *s)
+{
+    return (*s).insts;
+}
 ;;SETTER
-static inline fn RegexProgram_setInsts(RegexProgram *s, RegexInst * v) { (*s).insts = v; }
+static inline fn RegexProgram_setInsts(RegexProgram *s, RegexInst * v)
+{
+    (*s).insts = v;
+}
 
 #define REGEX_PROGRAM_SEED_CAPACITY 64u
 
 static any programGrow(any block, bytes bytes) {
     if (block)
         return Memory_realloc(block, bytes);
-    return Memory_alloc(TYPE_REGEX, bytes);
+    return Memory_alloc(TYPE_REGEX, Vexspoke_arena(), bytes);
 }
 
-// Appends one instruction; returns its index, or UINT32_MAX on refusal.
+/** Appends one instruction; returns its index, or UINT32_MAX on refusal. */
 static u32 emit(RegexProgram *program, u8 op, u8 byte, u32 a, u32 b) {
     if (RegexProgram_count(program) >= REGEX_MAX_PROGRAM)
         return UINT32_MAX;
@@ -147,9 +205,11 @@ static RegexInst *instAt(RegexProgram *program, u32 index) {
     return &RegexProgram_insts(program)[index];
 }
 
-// Emits the Thompson program for one AST node. Recursion is bounded by AST
-// nesting (capped by REGEX_MAX_DEPTH); concatenation and alternation spines
-// recurse once per level but their node count is capped by REGEX_MAX_NODES.
+/**
+ * Emits the Thompson program for one AST node. Recursion is bounded by AST
+ * nesting (capped by REGEX_MAX_DEPTH); concatenation and alternation spines
+ * recurse once per level but their node count is capped by REGEX_MAX_NODES.
+ */
 static bool emitNode(RegexProgram *program, const RegexNodeList *nodes, u32 index) {
     const RegexNode *node = RegexNodeList_at(nodes, index);
     if (!node)
@@ -227,7 +287,6 @@ static bool emitNode(RegexProgram *program, const RegexNodeList *nodes, u32 inde
             if (!emitNode(program, nodes, RegexNode_a(node)))
                 return false;
         if (max == REGEX_REP_INF) {
-            // {m,} is m copies followed by a star of the body.
             u32 split = emit(program, REGEX_OP_SPLIT, 0, 0, 0);
             if (split == UINT32_MAX)
                 return false;

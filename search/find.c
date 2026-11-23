@@ -9,7 +9,7 @@
  * DEFINITION: Find
  * ============================================================================
  * Evaluates text searches with flags: case-sensitivity, whole-word boundaries,
- * and SQL '%' and '_' wildcards. Pure procedural — no state, no allocation;
+ * and SQL '%' and '_' wildcards. Pure procedural, no state, no allocation;
  * every function walks caller-owned strings and returns a match index or
  * boolean. Private helpers implement the LIKE state machine, word-boundary
  * checks, and the substring scan with optional exact-word gating.
@@ -19,12 +19,12 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: Find (search/find.c — defined in search/find.h)
+ * CLASS: Find (search/find.c, defined in search/find.h)
  * ============================================================================
  * Evaluates text searches with flags: case-sensitivity, whole word boundaries,
  * and SQL '%' and '_' wildcards.
  *
- * STRUCT FIELDS: none — procedural (operates on caller-owned text/pattern
+ * STRUCT FIELDS: none, procedural (operates on caller-owned text/pattern
  * strings; no state)
  *
  * FUNCTION REGISTRY:
@@ -43,17 +43,17 @@
  * ============================================================================
  */
 
-// Returns c unchanged or lowercased for case-insensitive matching.
-static inline char normalize_char(char c, bool caseSensitive) {
-    return caseSensitive ? c : (char) tolower((u8) c);
+/** Returns c unchanged or lowercased for case-insensitive matching. */
+static inline utf8 normalize_char(utf8 c, bool caseSensitive) {
+    return caseSensitive ? c : (utf8) tolower((u8) c);
 }
 
-// Matches a NUL-terminated string against SQL-style '%' and '_' wildcards.
-static bool match_like(const char *t, const char *p, bool caseSensitive) {
-    const char *text = t;
-    const char *pattern = p;
-    const char *last_star = nullptr;
-    const char *last_match = nullptr;
+/** Matches a NUL-terminated string against SQL-style '%' and '_' wildcards. */
+static bool match_like(const utf8 *t, const utf8 *p, bool caseSensitive) {
+    const utf8 *text = t;
+    const utf8 *pattern = p;
+    const utf8 *last_star = nullptr;
+    const utf8 *last_match = nullptr;
 
     while (*text != '\0') {
         if (*pattern == '%') {
@@ -79,18 +79,21 @@ static bool match_like(const char *t, const char *p, bool caseSensitive) {
     return *pattern == '\0';
 }
 
-// Returns whether a character separates words for exact-word matching.
-static bool is_word_boundary(char c) {
+/** Returns whether a character separates words for exact-word matching. */
+static bool is_word_boundary(utf8 c) {
     return !isalnum((u8) c) && c != '_';
 }
 
-// Finds the first substring match, optionally requiring word boundaries; returns -1 when absent.
-static i32 find_substring(const char *text, const char *pattern, bool caseSensitive, bool exactWord) {
-    if (!text || !pattern) return -1;
+/** Finds the first substring match, optionally requiring word boundaries; returns -1 when absent. */
+static i32 find_substring(const utf8 *text, const utf8 *pattern, bool caseSensitive, bool exactWord) {
+    if (!text || !pattern)
+        return -1;
     bytes tlen = strlen(text);
     bytes plen = strlen(pattern);
-    if (plen == 0) return 0;
-    if (plen > tlen) return -1;
+    if (plen == 0)
+        return 0;
+    if (plen > tlen)
+        return -1;
 
     for (bytes i = 0; i <= tlen - plen; i++) {
         bool match = true;
@@ -114,9 +117,10 @@ static i32 find_substring(const char *text, const char *pattern, bool caseSensit
     return -1;
 }
 
-// Tests text using the requested case, whole-word, and wildcard flags.
-bool Search_match(const char *text, const char *pattern, u32 flags) {
-    if (!text || !pattern) return false;
+/** Tests text using the requested case, whole-word, and wildcard flags. */
+bool Search_match(const utf8 *text, const utf8 *pattern, u32 flags) {
+    if (!text || !pattern)
+        return false;
     bool caseSensitive = (flags & FIND_CASE_SENSITIVE) != 0;
     bool exactWord = (flags & FIND_EXACT_WORD) != 0;
     bool isLike = (flags & FIND_LIKE_WILDCARD) != 0;
@@ -130,22 +134,25 @@ bool Search_match(const char *text, const char *pattern, u32 flags) {
     return find_substring(text, pattern, caseSensitive, false) >= 0;
 }
 
-// Returns the first matching byte offset, or -1 when inputs or match are absent.
-i32 Search_findFirst(const char *text, const char *pattern, u32 flags) {
-    if (!text || !pattern) return -1;
+/** Returns the first matching byte offset, or -1 when inputs or match are absent. */
+i32 Search_findFirst(const utf8 *text, const utf8 *pattern, u32 flags) {
+    if (!text || !pattern)
+        return -1;
     bool caseSensitive = (flags & FIND_CASE_SENSITIVE) != 0;
     bool exactWord = (flags & FIND_EXACT_WORD) != 0;
     return find_substring(text, pattern, caseSensitive, exactWord);
 }
 
-// Tests text against a SQL-style wildcard pattern with optional case folding.
-bool Search_like(const char *text, const char *pattern, bool caseSensitive) {
-    if (!text || !pattern) return false;
+/** Tests text against a SQL-style wildcard pattern with optional case folding. */
+bool Search_like(const utf8 *text, const utf8 *pattern, bool caseSensitive) {
+    if (!text || !pattern)
+        return false;
     return match_like(text, pattern, caseSensitive);
 }
 
-// Tests whether word occurs as a complete word in text.
-bool Search_exactWord(const char *text, const char *word, bool caseSensitive) {
-    if (!text || !word) return false;
+/** Tests whether word occurs as a complete word in text. */
+bool Search_exactWord(const utf8 *text, const utf8 *word, bool caseSensitive) {
+    if (!text || !word)
+        return false;
     return find_substring(text, word, caseSensitive, true) >= 0;
 }

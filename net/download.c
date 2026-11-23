@@ -6,7 +6,7 @@
 #include <spawn.h>
 #include <sys/wait.h>
 
-extern char **environ;
+extern utf8 **environ;
 
 ;;DEFINITION
 /**
@@ -19,7 +19,7 @@ extern char **environ;
  * silent, user agent) are validated cold; the child is reaped with waitpid
  * and HTTP failures degrade to false with the response exit code recorded.
  * DownloadResponse owns its data buffer and must be freed with
- * DownloadResponse_free — the only allocation in the module.
+ * DownloadResponse_free, the only allocation in the module.
  * ============================================================================
  */
 
@@ -48,15 +48,30 @@ extern char **environ;
 
 
 ;;GETTER
-static inline char * DownloadResponse_data(const DownloadResponse *s) { return (*s).data; }
+static inline utf8 * DownloadResponse_data(const DownloadResponse *s)
+{
+    return (*s).data;
+}
 ;;SETTER
-static inline fn DownloadResponse_setData(DownloadResponse *s, char * v) { (*s).data = v; }
+static inline fn DownloadResponse_setData(DownloadResponse *s, utf8 * v)
+{
+    (*s).data = v;
+}
 ;;SETTER
-static inline fn DownloadResponse_setExit_code(DownloadResponse *s, i32 v) { (*s).exit_code = v; }
+static inline fn DownloadResponse_setExit_code(DownloadResponse *s, i32 v)
+{
+    (*s).exit_code = v;
+}
 ;;SETTER
-static inline fn DownloadResponse_setHttp_status(DownloadResponse *s, u32 v) { (*s).http_status = v; }
+static inline fn DownloadResponse_setHttp_status(DownloadResponse *s, u32 v)
+{
+    (*s).http_status = v;
+}
 ;;SETTER
-static inline fn DownloadResponse_setSize(DownloadResponse *s, bytes v) { (*s).size = v; }
+static inline fn DownloadResponse_setSize(DownloadResponse *s, bytes v)
+{
+    (*s).size = v;
+}
 
 ;;INTENTION("Reliable download manager leveraging system curl and HTTP/TLS stacks")
 
@@ -73,20 +88,20 @@ fn DownloadResponse_free(DownloadResponse *res) {
     DownloadResponse_setExit_code(res, 0);
 }
 
-bool Download_to_file(const char *url, const char *output_file, const DownloadOptions *opts) {
+bool Download_to_file(const utf8 *url, const utf8 *output_file, const DownloadOptions *opts) {
     if (!url || !output_file) {
         return false;
     }
 
     DownloadOptions local_opts = opts ? (*opts) : DownloadOptions();
 
-    char timeout_str[16];
+    utf8 timeout_str[16];
     snprintf(timeout_str, sizeof(timeout_str), "%u", local_opts.timeout_seconds);
 
-    const char *argv[16];
+    const utf8 *argv[16];
     i32 argc = 0;
     argv[argc++] = "curl";
-    argv[argc++] = "-f"; // Fail fast on HTTP errors (>=400)
+    argv[argc++] = "-f";
     if (local_opts.silent) {
         argv[argc++] = "-s";
     }
@@ -105,7 +120,7 @@ bool Download_to_file(const char *url, const char *output_file, const DownloadOp
     argv[argc] = nullptr;
 
     pid_t pid = 0;
-    i32 status = posix_spawnp(&pid, "curl", nullptr, nullptr, (char* const*) argv, environ);
+    i32 status = posix_spawnp(&pid, "curl", nullptr, nullptr, (utf8* const*) argv, environ);
     if (status != 0) {
         return false;
     }
@@ -122,7 +137,7 @@ bool Download_to_file(const char *url, const char *output_file, const DownloadOp
     return false;
 }
 
-bool Download_to_memory(const char *url, const DownloadOptions *opts, DownloadResponse *response_out) {
+bool Download_to_memory(const utf8 *url, const DownloadOptions *opts, DownloadResponse *response_out) {
     if (!url || !response_out) {
         return false;
     }
@@ -132,7 +147,7 @@ bool Download_to_memory(const char *url, const DownloadOptions *opts, DownloadRe
     DownloadResponse_setData(response_out, nullptr);
     DownloadResponse_setSize(response_out, 0);
 
-    char temp_path[] = "/tmp/vex_dl_XXXXXX";
+    utf8 temp_path[] = "/tmp/vex_dl_XXXXXX";
     i32 fd = mkstemp(temp_path);
     if (fd < 0) {
         return false;
@@ -161,7 +176,7 @@ bool Download_to_memory(const char *url, const DownloadOptions *opts, DownloadRe
         return false;
     }
 
-    char *buf = (char*) malloc((bytes) sz + 1);
+    utf8 *buf = (utf8*) malloc((bytes) sz + 1);
     if (!buf) {
         fclose(f);
         unlink(temp_path);
@@ -182,11 +197,11 @@ bool Download_to_memory(const char *url, const DownloadOptions *opts, DownloadRe
 }
 
 bool Download_fetch_cached(
-    const char *url,
-    const char *subsystem,
+    const utf8 *url,
+    const utf8 *subsystem,
     u64 ttl_sec,
     const DownloadOptions *opts,
-    char *cached_path_out,
+    utf8 *cached_path_out,
     bytes path_cap
 ) {
     (discard) url; (discard) subsystem; (discard) ttl_sec; (discard) opts;

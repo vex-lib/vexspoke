@@ -16,7 +16,12 @@
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+#include "nio/vexspoke_memory.h"
+#include "net/websocket_internal.h"
+#include "re/primitive/char_sequence.h"
 
+;;FINAL
+;;DECONSTRUCT
 ;;DEFINITION
 /**
  * ============================================================================
@@ -77,9 +82,9 @@
  *     u32 messageOpcode;        // TEXT/BINARY while fragments accumulate
  *     u8 control[125];          // ping/pong/close payload
  *     u16 closeCode;            // finalized close code (1005 when absent)
- *     char closeReason[128];         // bounded close reason text
+ *     utf8 closeReason[128];         // bounded close reason text
  *     bool closeReasonTruncated;     // the reason was cut to fit
- *     char error[128];               // bounded last-failure text
+ *     utf8 error[128];               // bounded last-failure text
  *     u64 framesIn;             // complete frames decoded
  *     u64 framesOut;            // complete frames encoded and sent
  *     u64 pongsSent;            // automatic pong replies
@@ -87,8 +92,8 @@
  *
  * PRIVATE HELPER RECORD (kept file-local, behaviorless):
  *   WsTarget {
- *     char host[256];  // authority host (userinfo stripped)
- *     char path[2048]; // request target, "/" when absent
+ *     utf8 host[256];  // authority host (userinfo stripped)
+ *     utf8 path[2048]; // request target, "/" when absent
  *     i32 port;        // 80 when the authority omits it
  *   }
  *
@@ -131,98 +136,211 @@
 
 
 ;;GETTER
-static inline u16 WebSocket_closeCodeRaw(const WebSocket *s) { return (*s).closeCode; }
+static inline u16 WebSocket_closeCodeRaw(const WebSocket *s)
+{
+    return (*s).closeCode;
+}
 ;;SETTER
-static inline fn WebSocket_setCloseCode(WebSocket *s, u16 v) { (*s).closeCode = v; }
+static inline fn WebSocket_setCloseCode(WebSocket *s, u16 v)
+{
+    (*s).closeCode = v;
+}
 ;;GETTER
-static inline char *WebSocket_closeReasonMut(WebSocket *s) { return (*s).closeReason; }
+static inline utf8 *WebSocket_closeReasonMut(WebSocket *s)
+{
+    return (*s).closeReason;
+}
 ;;GETTER
-static inline const char *WebSocket_closeReasonRaw(const WebSocket *s) { return (*s).closeReason; }
+static inline const utf8 *WebSocket_closeReasonRaw(const WebSocket *s)
+{
+    return (*s).closeReason;
+}
 ;;GETTER
-static inline bool WebSocket_closeReasonTruncated(const WebSocket *s) { return (*s).closeReasonTruncated; }
+static inline bool WebSocket_closeReasonTruncated(const WebSocket *s)
+{
+    return (*s).closeReasonTruncated;
+}
 ;;SETTER
-static inline fn WebSocket_setCloseReasonTruncated(WebSocket *s, bool v) { (*s).closeReasonTruncated = v; }
+static inline fn WebSocket_setCloseReasonTruncated(WebSocket *s, bool v)
+{
+    (*s).closeReasonTruncated = v;
+}
 ;;GETTER
-static inline u8 *WebSocket_controlMut(WebSocket *s) { return (*s).control; }
+static inline u8 *WebSocket_controlMut(WebSocket *s)
+{
+    return (*s).control;
+}
 ;;GETTER
-static inline char *WebSocket_errorMut(WebSocket *s) { return (*s).error; }
+static inline utf8 *WebSocket_errorMut(WebSocket *s)
+{
+    return (*s).error;
+}
 ;;GETTER
-static inline const char *WebSocket_errorRaw(const WebSocket *s) { return (*s).error; }
+static inline const utf8 *WebSocket_errorRaw(const WebSocket *s)
+{
+    return (*s).error;
+}
 ;;GETTER
-static inline i32 WebSocket_fd(const WebSocket *s) { return (*s).fd; }
+static inline i32 WebSocket_fd(const WebSocket *s)
+{
+    return (*s).fd;
+}
 ;;SETTER
-static inline fn WebSocket_setFd(WebSocket *s, i32 v) { (*s).fd = v; }
+static inline fn WebSocket_setFd(WebSocket *s, i32 v)
+{
+    (*s).fd = v;
+}
 ;;GETTER
-static inline u64 WebSocket_framesInRaw(const WebSocket *s) { return (*s).framesIn; }
+static inline u64 WebSocket_framesInRaw(const WebSocket *s)
+{
+    return (*s).framesIn;
+}
 ;;SETTER
-static inline fn WebSocket_setFramesIn(WebSocket *s, u64 v) { (*s).framesIn = v; }
+static inline fn WebSocket_setFramesIn(WebSocket *s, u64 v)
+{
+    (*s).framesIn = v;
+}
 ;;GETTER
-static inline u64 WebSocket_framesOutRaw(const WebSocket *s) { return (*s).framesOut; }
+static inline u64 WebSocket_framesOutRaw(const WebSocket *s)
+{
+    return (*s).framesOut;
+}
 ;;SETTER
-static inline fn WebSocket_setFramesOut(WebSocket *s, u64 v) { (*s).framesOut = v; }
+static inline fn WebSocket_setFramesOut(WebSocket *s, u64 v)
+{
+    (*s).framesOut = v;
+}
 ;;GETTER
-static inline bytes WebSocket_maxMessageBytesRaw(const WebSocket *s) { return (*s).maxMessageBytes; }
+static inline bytes WebSocket_maxMessageBytesRaw(const WebSocket *s)
+{
+    return (*s).maxMessageBytes;
+}
 ;;SETTER
-static inline fn WebSocket_setMaxMessageBytes(WebSocket *s, bytes v) { (*s).maxMessageBytes = v; }
+static inline fn WebSocket_setMaxMessageBytes(WebSocket *s, bytes v)
+{
+    (*s).maxMessageBytes = v;
+}
 ;;GETTER
-static inline u8 * WebSocket_message(const WebSocket *s) { return (*s).message; }
+static inline u8 * WebSocket_message(const WebSocket *s)
+{
+    return (*s).message;
+}
 ;;SETTER
-static inline fn WebSocket_setMessage(WebSocket *s, u8 * v) { (*s).message = v; }
+static inline fn WebSocket_setMessage(WebSocket *s, u8 * v)
+{
+    (*s).message = v;
+}
 ;;GETTER
-static inline bytes WebSocket_messageCap(const WebSocket *s) { return (*s).messageCap; }
+static inline bytes WebSocket_messageCap(const WebSocket *s)
+{
+    return (*s).messageCap;
+}
 ;;SETTER
-static inline fn WebSocket_setMessageCap(WebSocket *s, bytes v) { (*s).messageCap = v; }
+static inline fn WebSocket_setMessageCap(WebSocket *s, bytes v)
+{
+    (*s).messageCap = v;
+}
 ;;GETTER
-static inline bytes WebSocket_messageLength(const WebSocket *s) { return (*s).messageLength; }
+static inline bytes WebSocket_messageLength(const WebSocket *s)
+{
+    return (*s).messageLength;
+}
 ;;SETTER
-static inline fn WebSocket_setMessageLength(WebSocket *s, bytes v) { (*s).messageLength = v; }
+static inline fn WebSocket_setMessageLength(WebSocket *s, bytes v)
+{
+    (*s).messageLength = v;
+}
 ;;GETTER
-static inline u32 WebSocket_messageOpcode(const WebSocket *s) { return (*s).messageOpcode; }
+static inline u32 WebSocket_messageOpcode(const WebSocket *s)
+{
+    return (*s).messageOpcode;
+}
 ;;SETTER
-static inline fn WebSocket_setMessageOpcode(WebSocket *s, u32 v) { (*s).messageOpcode = v; }
+static inline fn WebSocket_setMessageOpcode(WebSocket *s, u32 v)
+{
+    (*s).messageOpcode = v;
+}
 ;;GETTER
-static inline u64 WebSocket_pongsSentRaw(const WebSocket *s) { return (*s).pongsSent; }
+static inline u64 WebSocket_pongsSentRaw(const WebSocket *s)
+{
+    return (*s).pongsSent;
+}
 ;;SETTER
-static inline fn WebSocket_setPongsSent(WebSocket *s, u64 v) { (*s).pongsSent = v; }
+static inline fn WebSocket_setPongsSent(WebSocket *s, u64 v)
+{
+    (*s).pongsSent = v;
+}
 ;;GETTER
-static inline WebSocketState WebSocket_stateRaw(const WebSocket *s) { return (*s).state; }
+static inline WebSocketState WebSocket_stateRaw(const WebSocket *s)
+{
+    return (*s).state;
+}
 ;;SETTER
-static inline fn WebSocket_setState(WebSocket *s, WebSocketState v) { (*s).state = v; }
+static inline fn WebSocket_setState(WebSocket *s, WebSocketState v)
+{
+    (*s).state = v;
+}
 ;;GETTER
-static inline u32 WebSocket_timeoutMs(const WebSocket *s) { return (*s).timeoutMs; }
+static inline u32 WebSocket_timeoutMs(const WebSocket *s)
+{
+    return (*s).timeoutMs;
+}
 ;;SETTER
-static inline fn WebSocket_setTimeoutMs(WebSocket *s, u32 v) { (*s).timeoutMs = v; }
+static inline fn WebSocket_setTimeoutMs(WebSocket *s, u32 v)
+{
+    (*s).timeoutMs = v;
+}
 ;;GETTER
-static inline TlsConn * WebSocket_tls(const WebSocket *s) { return (*s).tls; }
+static inline TlsConn * WebSocket_tls(const WebSocket *s)
+{
+    return (*s).tls;
+}
 ;;SETTER
-static inline fn WebSocket_setTls(WebSocket *s, TlsConn * v) { (*s).tls = v; }
+static inline fn WebSocket_setTls(WebSocket *s, TlsConn * v)
+{
+    (*s).tls = v;
+}
 
-// PRIVATE HELPER RECORD
 
-typedef struct WsTarget {
-    char host[WS_HOST_BYTES]; // authority host (userinfo stripped)
-    char path[WS_PATH_BYTES]; // request target, "/" when absent
-    i32 port;                 // 80 for ws://, 443 for wss://, when omitted
-    bool secure;              // true for wss://, decided by the scheme alone
-} WsTarget;
 
 ;;GETTER
-static inline char *WsTarget_hostMut(WsTarget *s) { return (*s).host; }
+static inline utf8 *WsTarget_hostMut(WsTarget *s)
+{
+    return (*s).host;
+}
 ;;GETTER
-static inline const char *WsTarget_host(const WsTarget *s) { return (*s).host; }
+static inline const utf8 *WsTarget_host(const WsTarget *s)
+{
+    return (*s).host;
+}
 ;;GETTER
-static inline char *WsTarget_pathMut(WsTarget *s) { return (*s).path; }
+static inline utf8 *WsTarget_pathMut(WsTarget *s)
+{
+    return (*s).path;
+}
 ;;GETTER
-static inline const char *WsTarget_path(const WsTarget *s) { return (*s).path; }
+static inline const utf8 *WsTarget_path(const WsTarget *s)
+{
+    return (*s).path;
+}
 ;;GETTER
-static inline i32 WsTarget_port(const WsTarget *s) { return (*s).port; }
+static inline i32 WsTarget_port(const WsTarget *s)
+{
+    return (*s).port;
+}
 ;;SETTER
-static inline fn WsTarget_setPort(WsTarget *s, i32 v) { (*s).port = v; }
+static inline fn WsTarget_setPort(WsTarget *s, i32 v)
+{
+    (*s).port = v;
+}
 ;;SETTER
-static inline fn WsTarget_setSecure(WsTarget *s, bool v) { (*s).secure = v; }
+static inline fn WsTarget_setSecure(WsTarget *s, bool v)
+{
+    (*s).secure = v;
+}
 
 
-// PRIVATE HELPERS
+/** PRIVATE HELPERS */
 
 /** Monotonic milliseconds; the only clock the frame loop trusts. */
 static u64 wsNowMs() {
@@ -234,7 +352,7 @@ static u64 wsNowMs() {
 /** Bound both directions of one socket by the same transport budget. */
 static fn wsSetTimeout(i32 fd, u32 timeoutMs) {
     struct timeval tv;
-    tv.tv_sec = (time_t) (timeoutMs / 1000u);
+    tv.tv_sec = (timestamp) (timeoutMs / 1000u);
     tv.tv_usec = (suseconds_t) ((timeoutMs % 1000u) * 1000u);
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
@@ -249,7 +367,7 @@ static i32 wsConnect(const WsTarget *target, u32 timeoutMs) {
     memset(&hints, 0, sizeof(hints));
     hints.ai_family = AF_UNSPEC;
     hints.ai_socktype = SOCK_STREAM;
-    char service[8];
+    utf8 service[8];
     snprintf(service, sizeof(service), "%d", WsTarget_port(target));
     struct addrinfo *resolved = nullptr;
     if (getaddrinfo(WsTarget_host(target), service, &hints, &resolved) != 0 ||
@@ -297,7 +415,7 @@ static i32 wsConnect(const WsTarget *target, u32 timeoutMs) {
 static bool wsSendAll(i32 fd, const u8 *data, bytes length) {
     bytes sent = 0u;
     while (sent < length) {
-        ssize_t written = send(fd, data + sent, length - sent, 0);
+        i64 written = send(fd, data + sent, length - sent, 0);
         if (written <= 0)
             return false;
         sent += (bytes) written;
@@ -310,7 +428,7 @@ static bool wsWrite(WebSocket *self, const u8 *data, bytes length) {
     if (self == nullptr)
         return false;
     if (WebSocket_tls(self) != nullptr)
-        return Tls_send(WebSocket_tls(self), (const char*) data, length);
+        return Tls_send(WebSocket_tls(self), (const utf8*) data, length);
     return WebSocket_fd(self) >= 0 && wsSendAll(WebSocket_fd(self), data, length);
 }
 
@@ -320,13 +438,13 @@ static bool wsReadExact(WebSocket *self, u8 *dest, bytes length) {
     while (got < length) {
         if (WebSocket_tls(self) != nullptr) {
             bytes taken = 0u;
-            if (!Tls_recv(WebSocket_tls(self), (char*) dest + got, length - got, &taken) ||
+            if (!Tls_recv(WebSocket_tls(self), (utf8*) dest + got, length - got, &taken) ||
                 taken == 0u)
                 return false;
             got += taken;
             continue;
         }
-        ssize_t taken = recv(WebSocket_fd(self), dest + got, length - got, 0);
+        i64 taken = recv(WebSocket_fd(self), dest + got, length - got, 0);
         if (taken <= 0)
             return false;
         got += (bytes) taken;
@@ -335,7 +453,7 @@ static bool wsReadExact(WebSocket *self, u8 *dest, bytes length) {
 }
 
 /** Index just past a complete "\r\n\r\n", or SIZE_MAX when it is absent. */
-static bytes wsFindHeaderEnd(const char *data, bytes length) {
+static bytes wsFindHeaderEnd(const utf8 *data, bytes length) {
     for (bytes i = 3u; i < length; i++) {
         if (data[i - 3u] == '\r' && data[i - 2u] == '\n' &&
             data[i - 1u] == '\r' && data[i] == '\n')
@@ -345,12 +463,14 @@ static bytes wsFindHeaderEnd(const char *data, bytes length) {
 }
 
 /** Case-insensitive ASCII compare of n Bytes. */
-static bool wsCiEq(const char *a, const char *b, bytes n) {
+static bool wsCiEq(const utf8 *a, const utf8 *b, bytes n) {
     for (bytes i = 0u; i < n; i++) {
-        char ca = a[i];
-        char cb = b[i];
-        if (ca >= 'A' && ca <= 'Z') ca = (char) (ca - 'A' + 'a');
-        if (cb >= 'A' && cb <= 'Z') cb = (char) (cb - 'A' + 'a');
+        utf8 ca = a[i];
+        utf8 cb = b[i];
+        if (ca >= 'A' && ca <= 'Z')
+            ca = (utf8) (ca - 'A' + 'a');
+        if (cb >= 'A' && cb <= 'Z')
+            cb = (utf8) (cb - 'A' + 'a');
         if (ca != cb)
             return false;
     }
@@ -362,19 +482,20 @@ static bool wsCiEq(const char *a, const char *b, bytes n) {
  * header is absent or the value would not fit. Names are matched
  * case-insensitively, as the RFC requires.
  */
-static bool wsHeaderValue(const char *block, const char *name, char *out, bytes cap) {
+static bool wsHeaderValue(const utf8 *block, const utf8 *name, utf8 *out, bytes cap) {
     bytes nameLength = strlen(name);
-    const char *line = block;
+    const utf8 *line = block;
     while (line != nullptr && *line != '\0') {
-        const char *end = strstr(line, "\r\n");
-        const char *stop = end == nullptr ? line + strlen(line) : end;
-        const char *colon = memchr(line, ':', (bytes) (stop - line));
+        bytes endIdx = CharSequence_find(CharSequence_cstr(line), CharSequence_cstr("\r\n"));
+        const utf8 *end = endIdx == SIZE_MAX ? nullptr : line + endIdx;
+        const utf8 *stop = end == nullptr ? line + strlen(line) : end;
+        const utf8 *colon = memchr(line, ':', (bytes) (stop - line));
         if (colon != nullptr && (bytes) (colon - line) == nameLength &&
             wsCiEq(line, name, nameLength)) {
-            const char *value = colon + 1;
+            const utf8 *value = colon + 1;
             while (value < stop && (*value == ' ' || *value == '\t'))
                 value++;
-            const char *tail = stop;
+            const utf8 *tail = stop;
             while (tail > value && (tail[-1] == ' ' || tail[-1] == '\t'))
                 tail--;
             bytes valueLength = (bytes) (tail - value);
@@ -392,43 +513,45 @@ static bool wsHeaderValue(const char *block, const char *name, char *out, bytes 
 }
 
 /** Split a ws:// URL into authority host, port and request target. */
-static bool wsParseUrl(const char *url, WsTarget *out) {
+static bool wsParseUrl(const utf8 *url, WsTarget *out) {
     if (url == nullptr)
         return false;
     bool secure = false;
-    const char *rest = nullptr;
-    if (strncmp(url, "wss://", 6u) == 0) {
+    const utf8 *rest = nullptr;
+    if (CharSequence_hasPrefix(CharSequence_cstr(url), "wss://")) {
         secure = true;
         rest = url + 6u;
-    } else if (strncmp(url, "ws://", 5u) == 0) {
+    } else if (CharSequence_hasPrefix(CharSequence_cstr(url), "ws://")) {
         rest = url + 5u;
     } else {
         return false;
     }
-    const char *slash = strchr(rest, '/');
+    bytes slashIdx = CharSequence_findChar(CharSequence_cstr(rest), '/');
+    const utf8 *slash = slashIdx == SIZE_MAX ? nullptr : rest + slashIdx;
     bytes authorityLength = slash == nullptr ? strlen(rest) : (bytes) (slash - rest);
     if (authorityLength == 0u || authorityLength >= WS_HOST_BYTES + 8u)
         return false;
-    char authority[WS_HOST_BYTES + 8u];
+    utf8 authority[WS_HOST_BYTES + 8u];
     memcpy(authority, rest, authorityLength);
     authority[authorityLength] = '\0';
 
-    const char *userInfo = strrchr(authority, '@');
-    const char *hostPort = userInfo == nullptr ? authority : userInfo + 1;
+    const utf8 *userInfo = strrchr(authority, '@');
+    const utf8 *hostPort = userInfo == nullptr ? authority : userInfo + 1;
 
     i32 port = secure ? 443 : 80;
     bytes hostLength = strlen(hostPort);
     if (*hostPort == '[') {
-        const char *close = strchr(hostPort, ']');
+        bytes closeIdx = CharSequence_findChar(CharSequence_cstr(hostPort), ']');
+        const utf8 *close = closeIdx == SIZE_MAX ? nullptr : hostPort + closeIdx;
         if (close == nullptr)
             return false;
         hostLength = (bytes) (close - hostPort - 1);
-        const char *after = close + 1;
+        const utf8 *after = close + 1;
         if (*after != '\0') {
             if (*after != ':')
                 return false;
             i32 value = 0;
-            for (const char *digit = after + 1; *digit != '\0'; digit++) {
+            for (const utf8 *digit = after + 1; *digit != '\0'; digit++) {
                 if (*digit < '0' || *digit > '9')
                     return false;
                 value = value * 10 + (*digit - '0');
@@ -443,14 +566,14 @@ static bool wsParseUrl(const char *url, WsTarget *out) {
         memcpy(WsTarget_hostMut(out), hostPort + 1, hostLength);
         WsTarget_hostMut(out)[hostLength] = '\0';
     } else {
-        const char *colon = strrchr(hostPort, ':');
+        const utf8 *colon = strrchr(hostPort, ':');
         if (colon != nullptr) {
             hostLength = (bytes) (colon - hostPort);
-            const char *digits = colon + 1;
+            const utf8 *digits = colon + 1;
             if (*digits == '\0')
                 return false;
             i32 value = 0;
-            for (const char *digit = digits; *digit != '\0'; digit++) {
+            for (const utf8 *digit = digits; *digit != '\0'; digit++) {
                 if (*digit < '0' || *digit > '9')
                     return false;
                 value = value * 10 + (*digit - '0');
@@ -466,7 +589,7 @@ static bool wsParseUrl(const char *url, WsTarget *out) {
         WsTarget_hostMut(out)[hostLength] = '\0';
     }
 
-    const char *path = slash == nullptr ? "/" : slash;
+    const utf8 *path = slash == nullptr ? "/" : slash;
     if (strlen(path) >= WS_PATH_BYTES)
         return false;
     memcpy(WsTarget_pathMut(out), path, strlen(path) + 1u);
@@ -476,7 +599,7 @@ static bool wsParseUrl(const char *url, WsTarget *out) {
 }
 
 /** Record a bounded diagnostic and make the connection terminal. */
-static fn wsFail(WebSocket *self, const char *reason) {
+static fn wsFail(WebSocket *self, const utf8 *reason) {
     if (self == nullptr)
         return;
     bytes cap = sizeof ((WebSocket){0}).error;
@@ -553,7 +676,7 @@ static bool wsAppendMessage(WebSocket *self, const u8 *data, bytes length) {
     return true;
 }
 
-/** True when this client owns a live transport — a socket or a TLS session. */
+/** True when this client owns a live transport, a socket or a TLS session. */
 static inline bool wsConnected(const WebSocket *self) {
     return self != nullptr && (WebSocket_fd(self) >= 0 || WebSocket_tls(self) != nullptr);
 }
@@ -591,8 +714,6 @@ static bool wsSendFrame(WebSocket *self, u8 opcode, bool fin,
     if (!wsWrite(self, header, headerLength))
         return false;
 
-    // Mask in bounded chunks: the mask index keeps running across chunks, so
-    // chunking cannot change a single payload Byte.
     u8 chunk[WS_RX_BYTES_DEFAULT];
     bytes sent = 0u;
     while (sent < length) {
@@ -771,7 +892,7 @@ static WebSocketMessage wsConsumeFrame(WebSocket *self) {
     }
     WebSocket_setFramesIn(self, WebSocket_framesIn(self) + 1u);
     if (!fin)
-        return result; // a fragmented message continues on the next frame
+        return result;
 
     if (WebSocket_messageOpcode(self) == WEBSOCKET_TEXT &&
         !wsUtf8Valid(WebSocket_message(self), WebSocket_messageLength(self))) {
@@ -801,7 +922,7 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
     }
     SecureRandom_free(random);
 
-    char key[32];
+    utf8 key[32];
     if (Url_base64(keyBytes, sizeof(keyBytes), key, sizeof(key)) < 0) {
         THROW("WebSocket_open: client key encoding failed");
         wsFail(self, "client key encoding failed");
@@ -813,14 +934,14 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
     Crypto_sha1Update(&digest, WS_HANDSHAKE_GUID, strlen(WS_HANDSHAKE_GUID));
     u8 hash[CRYPTO_SHA1_DIGEST_SIZE];
     Crypto_sha1Final(&digest, hash);
-    char accept[64];
+    utf8 accept[64];
     if (Url_base64(hash, CRYPTO_SHA1_DIGEST_SIZE, accept, sizeof(accept)) < 0) {
         THROW("WebSocket_open: accept hash encoding failed");
         wsFail(self, "accept hash encoding failed");
         return false;
     }
 
-    char request[WS_PATH_BYTES + 512u];
+    utf8 request[WS_PATH_BYTES + 512u];
     i32 written = snprintf(request, sizeof(request),
         "GET %s HTTP/1.1\r\n"
         "Host: %s:%d\r\n"
@@ -841,11 +962,7 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
         return false;
     }
 
-    // Read the response one Byte at a time: a server may send its first frame in
-    // the same segment, and a bulk read would swallow those Bytes. Nothing is
-    // buffered past the header, so the frame stream resumes exactly at the next
-    // recv.
-    char response[WS_HANDSHAKE_MAX_BYTES + 1u];
+    utf8 response[WS_HANDSHAKE_MAX_BYTES + 1u];
     bytes used = 0u;
     bool complete = false;
     while (used < WS_HANDSHAKE_MAX_BYTES) {
@@ -864,13 +981,13 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
         wsFail(self, "handshake response incomplete");
         return false;
     }
-    if (strncmp(response, "HTTP/1.1 101", 12u) != 0 &&
-        strncmp(response, "HTTP/1.0 101", 12u) != 0) {
+    if (!CharSequence_hasPrefix(CharSequence_cstr(response), "HTTP/1.1 101") &&
+        !CharSequence_hasPrefix(CharSequence_cstr(response), "HTTP/1.0 101")) {
         THROW("WebSocket_open: handshake rejected (expected 101)");
         wsFail(self, "handshake rejected: no 101");
         return false;
     }
-    char value[256];
+    utf8 value[256];
     if (!wsHeaderValue(response, "Upgrade", value, sizeof(value)) ||
         !wsCiEq(value, "websocket", strlen("websocket"))) {
         THROW("WebSocket_open: handshake lacks Upgrade: websocket");
@@ -884,7 +1001,7 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
         return false;
     }
     if (!wsHeaderValue(response, "Sec-WebSocket-Accept", value, sizeof(value)) ||
-        strcmp(value, accept) != 0) {
+        !CharSequence_equals(CharSequence_cstr(value), CharSequence_cstr(accept))) {
         THROW("WebSocket_open: handshake accept hash mismatch");
         wsFail(self, "handshake accept hash mismatch");
         return false;
@@ -892,10 +1009,10 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
     return true;
 }
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
 /** Connect, handshake, and leave the client OPEN, or fail closed. */
-bool WebSocket_open(WebSocket *self, const char *url, WebSocketConfig config) {
+bool WebSocket_open(WebSocket *self, const utf8 *url, WebSocketConfig config) {
     if (self == nullptr || url == nullptr) {
         THROW("WebSocket_open: null argument");
         return false;
@@ -938,7 +1055,7 @@ bool WebSocket_open(WebSocket *self, const char *url, WebSocketConfig config) {
         }
         WebSocket_setFd(self, fd);
     }
-    WebSocket_setMessage(self, (u8*) Memory_alloc(TYPE_BYTE_ARRAY, 1024u));
+    WebSocket_setMessage(self, (u8*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), 1024u));
     if (WebSocket_message(self) == nullptr) {
         THROW("WebSocket_open: reassembly buffer allocation failed");
         wsFail(self, "reassembly buffer allocation failed");
@@ -979,7 +1096,7 @@ fn WebSocket_close(WebSocket *self) {
     WebSocket_setState(self, WEBSOCKET_CLOSED);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 /** Read frames within the budget; control frames act inline. */
 WebSocketMessage WebSocket_poll(WebSocket *self, u32 budgetMs) {
@@ -1010,12 +1127,8 @@ WebSocketMessage WebSocket_poll(WebSocket *self, u32 budgetMs) {
             return result;
         u32 slice = (u32) (deadline - now);
         if (slice > 100u)
-            slice = 100u; // bounded slices: re-check the budget, never park
+            slice = 100u;
         if (WebSocket_tls(self) != nullptr) {
-            // A TLS connection has no descriptor to poll, so ask the transport
-            // for readiness instead. A quiet budget keeps the connection healthy
-            // and simply yields nothing this step; a broken peer is reported by
-            // the read or write that actually fails.
             Tls_setBudget(WebSocket_tls(self), slice);
             if (!Tls_readable(WebSocket_tls(self), slice))
                 continue;
@@ -1038,12 +1151,10 @@ WebSocketMessage WebSocket_poll(WebSocket *self, u32 budgetMs) {
 }
 
 /** Send one final text frame; the payload must already be valid UTF-8. */
-bool WebSocket_writeText(WebSocket *self, const char *text, bytes length) {
+bool WebSocket_writeText(WebSocket *self, const utf8 *text, bytes length) {
     if (!wsConnected(self) || text == nullptr)
         return false;
     if (!wsUtf8Valid((const u8*) text, length)) {
-        // A locally rejected payload is not a transport fault: the connection
-        // stays usable and the caller may send something valid next.
         THROW("WebSocket_writeText: payload is not valid UTF-8");
         return false;
     }
@@ -1081,7 +1192,7 @@ bool WebSocket_writePing(WebSocket *self, const u8 *payload, bytes length) {
 }
 
 /** Send a close frame and move to CLOSING; the reason is cut and flagged. */
-bool WebSocket_writeClose(WebSocket *self, u16 code, const char *reason) {
+bool WebSocket_writeClose(WebSocket *self, u16 code, const utf8 *reason) {
     if (!wsConnected(self))
         return false;
     u8 payload[2u + WS_CLOSE_REASON_BYTES];
@@ -1106,7 +1217,7 @@ bool WebSocket_writeClose(WebSocket *self, u16 code, const char *reason) {
     return true;
 }
 
-// GETTERS (the Symmetric Getter/Setter Completeness Law: null-safe)
+/** GETTERS (the Symmetric Getter/Setter Completeness Law: null-safe) */
 
 /** The connection state, or CLOSED for a null client. */
 WebSocketState WebSocket_state(const WebSocket *self) {
@@ -1119,7 +1230,7 @@ bool WebSocket_isOpen(const WebSocket *self) {
 }
 
 /** The bounded last-failure text, or "" when there is none. */
-const char *WebSocket_lastError(const WebSocket *self) {
+const utf8 *WebSocket_lastError(const WebSocket *self) {
     return self == nullptr ? "" : WebSocket_errorRaw(self);
 }
 
@@ -1129,7 +1240,7 @@ u16 WebSocket_closeCode(const WebSocket *self) {
 }
 
 /** The bounded close reason text, or "" when there is none. */
-const char *WebSocket_closeReason(const WebSocket *self) {
+const utf8 *WebSocket_closeReason(const WebSocket *self) {
     return self == nullptr ? "" : WebSocket_closeReasonRaw(self);
 }
 
@@ -1153,10 +1264,10 @@ u64 WebSocket_pongsSent(const WebSocket *self) {
     return self == nullptr ? 0u : WebSocket_pongsSentRaw(self);
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
 /** The state's stable name for the projections. */
-static const char *wsStateName(WebSocketState state) {
+static const utf8 *wsStateName(WebSocketState state) {
     switch (state) {
         case WEBSOCKET_OPEN: return "OPEN";
         case WEBSOCKET_CLOSING: return "CLOSING";
@@ -1167,7 +1278,7 @@ static const char *wsStateName(WebSocketState state) {
 }
 
 /** The VALUE string: the live connection summary. */
-fn WebSocket_toString(const WebSocket *self, char *dest, bytes cap, bool *outTruncated) {
+fn WebSocket_toString(const WebSocket *self, utf8 *dest, bytes cap, bool *outTruncated) {
     Str out = Str(dest, cap);
     if (self == nullptr) {
         Str_put(&out, "nullptr");
@@ -1185,7 +1296,7 @@ fn WebSocket_toString(const WebSocket *self, char *dest, bytes cap, bool *outTru
 }
 
 /** The STRUCTURE string: this class's own fields, one layer, no recursion. */
-fn WebSocket_toStringStruct(const WebSocket *self, char *dest, bytes cap,
+fn WebSocket_toStringStruct(const WebSocket *self, utf8 *dest, bytes cap,
                               bool *outTruncated) {
     Str out = Str(dest, cap);
     if (self == nullptr) {

@@ -1,11 +1,13 @@
-// regex/parser.c — the RegexParser: pattern bytes to a flat AST plus bitmaps.
+/** regex/parser.c, the RegexParser: pattern bytes to a flat AST plus bitmaps. */
 
 #include "vex.h"
 #include "regex/parser.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
+;;FINAL
 ;;DEFINITION
 /**
  * ============================================================================
@@ -15,14 +17,14 @@
  * regex/nodelist.h plus the character-class bitmaps in regex/charclass.h. It
  * exists as its own unit because parsing is where every hostile input arrives:
  * an unbalanced bracket, a malformed quantifier, an inverted range, an
- * unsupported group — all of them are decided here, once, before any program
+ * unsupported group, all of them are decided here, once, before any program
  * is emitted. Each rejection is recorded as one reason string and the parse
  * stops producing anything usable (the Cold-Strict, Hot-Minimal Validation
  * Law's cold half: validate exhaustively where input enters).
  *
  * Precedence, lowest to highest: alternation, concatenation, repetition, atom.
  * Concatenation and alternation are built by LOOPS (left-nested), so only
- * group nesting recurses — and that depth is capped at REGEX_MAX_DEPTH, which
+ * group nesting recurses, and that depth is capped at REGEX_MAX_DEPTH, which
  * keeps the C stack bounded on a pathological pattern like '((((...'.
  *
  * memory: owns the node list and a doubling class-bitmap array, both in the
@@ -36,7 +38,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: RegexParser (regex/parser.c — defined in regex/parser.h)
+ * CLASS: RegexParser (regex/parser.c, defined in regex/parser.h)
  * ============================================================================
  * Pattern bytes -> AST nodes + class bitmaps, with one recorded reason per
  * rejection.
@@ -44,7 +46,7 @@
  * STRUCT FIELDS (Mirroring regex/parser.h):
  * ----------------------------------------------------------------------------
  *   RegexParser {
- *     const char     *pattern;       // borrowed pattern text (not owned)
+ *     const utf8     *pattern;       // borrowed pattern text (not owned)
  *     bytes          length;        // pattern byte length
  *     bytes          pos;           // parse cursor
  *     bool            ignoreCase;    // fold ASCII case while building the AST
@@ -55,7 +57,7 @@
  *     u32        groupCount;    // capturing groups seen
  *     u32        depth;         // current group nesting depth
  *     bool            failed;        // a rejection was recorded
- *     const char     *error;         // first rejection reason (static text)
+ *     const utf8     *error;         // first rejection reason (static text)
  *   }
  *
  * FUNCTION REGISTRY:
@@ -93,87 +95,177 @@
 
 
 ;;SETTER
-static inline fn RegexNode_setA(RegexNode *s, u32 v) { (*s).a = v; }
+static inline fn RegexNode_setA(RegexNode *s, u32 v)
+{
+    (*s).a = v;
+}
 ;;SETTER
-static inline fn RegexNode_setB(RegexNode *s, u32 v) { (*s).b = v; }
+static inline fn RegexNode_setB(RegexNode *s, u32 v)
+{
+    (*s).b = v;
+}
 ;;SETTER
-static inline fn RegexNode_setByte(RegexNode *s, u8 v) { (*s).byte = v; }
+static inline fn RegexNode_setByte(RegexNode *s, u8 v)
+{
+    (*s).byte = v;
+}
 ;;SETTER
-static inline fn RegexNode_setClsIndex(RegexNode *s, u32 v) { (*s).clsIndex = v; }
+static inline fn RegexNode_setClsIndex(RegexNode *s, u32 v)
+{
+    (*s).clsIndex = v;
+}
 ;;SETTER
-static inline fn RegexNode_setGroup(RegexNode *s, u32 v) { (*s).group = v; }
+static inline fn RegexNode_setGroup(RegexNode *s, u32 v)
+{
+    (*s).group = v;
+}
 ;;SETTER
-static inline fn RegexNode_setRepMax(RegexNode *s, u32 v) { (*s).repMax = v; }
+static inline fn RegexNode_setRepMax(RegexNode *s, u32 v)
+{
+    (*s).repMax = v;
+}
 ;;SETTER
-static inline fn RegexNode_setRepMin(RegexNode *s, u32 v) { (*s).repMin = v; }
+static inline fn RegexNode_setRepMin(RegexNode *s, u32 v)
+{
+    (*s).repMin = v;
+}
 
 ;;GETTER
-static inline u32 RegexParser_classCapacity(const RegexParser *s) { return (*s).classCapacity; }
+static inline u32 RegexParser_classCapacity(const RegexParser *s)
+{
+    return (*s).classCapacity;
+}
 ;;SETTER
-static inline fn RegexParser_setClassCapacity(RegexParser *s, u32 v) { (*s).classCapacity = v; }
+static inline fn RegexParser_setClassCapacity(RegexParser *s, u32 v)
+{
+    (*s).classCapacity = v;
+}
 ;;GETTER
-static inline u32 RegexParser_classCount(const RegexParser *s) { return (*s).classCount; }
+static inline u32 RegexParser_classCount(const RegexParser *s)
+{
+    return (*s).classCount;
+}
 ;;GETTER
-static inline u32 *RegexParser_classCountMut(RegexParser *s) { return &(*s).classCount; }
+static inline u32 *RegexParser_classCountMut(RegexParser *s)
+{
+    return &(*s).classCount;
+}
 ;;SETTER
-static inline fn RegexParser_setClassCount(RegexParser *s, u32 v) { (*s).classCount = v; }
+static inline fn RegexParser_setClassCount(RegexParser *s, u32 v)
+{
+    (*s).classCount = v;
+}
 ;;GETTER
-static inline RegexCharClass * RegexParser_classes(const RegexParser *s) { return (*s).classes; }
+static inline RegexCharClass * RegexParser_classes(const RegexParser *s)
+{
+    return (*s).classes;
+}
 ;;SETTER
-static inline fn RegexParser_setClasses(RegexParser *s, RegexCharClass * v) { (*s).classes = v; }
+static inline fn RegexParser_setClasses(RegexParser *s, RegexCharClass * v)
+{
+    (*s).classes = v;
+}
 ;;GETTER
-static inline u32 RegexParser_depth(const RegexParser *s) { return (*s).depth; }
+static inline u32 RegexParser_depth(const RegexParser *s)
+{
+    return (*s).depth;
+}
 ;;SETTER
-static inline fn RegexParser_setDepth(RegexParser *s, u32 v) { (*s).depth = v; }
+static inline fn RegexParser_setDepth(RegexParser *s, u32 v)
+{
+    (*s).depth = v;
+}
 ;;GETTER
-static inline const char * RegexParser_errorRaw(const RegexParser *s) { return (*s).error; }
+static inline const utf8 * RegexParser_errorRaw(const RegexParser *s)
+{
+    return (*s).error;
+}
 ;;SETTER
-static inline fn RegexParser_setError(RegexParser *s, const char * v) { (*s).error = v; }
+static inline fn RegexParser_setError(RegexParser *s, const utf8 * v)
+{
+    (*s).error = v;
+}
 ;;GETTER
-static inline bool RegexParser_failed(const RegexParser *s) { return (*s).failed; }
+static inline bool RegexParser_failed(const RegexParser *s)
+{
+    return (*s).failed;
+}
 ;;SETTER
-static inline fn RegexParser_setFailed(RegexParser *s, bool v) { (*s).failed = v; }
+static inline fn RegexParser_setFailed(RegexParser *s, bool v)
+{
+    (*s).failed = v;
+}
 ;;GETTER
-static inline u32 RegexParser_groupCountRaw(const RegexParser *s) { return (*s).groupCount; }
+static inline u32 RegexParser_groupCountRaw(const RegexParser *s)
+{
+    return (*s).groupCount;
+}
 ;;GETTER
-static inline u32 *RegexParser_groupCountMut(RegexParser *s) { return &(*s).groupCount; }
+static inline u32 *RegexParser_groupCountMut(RegexParser *s)
+{
+    return &(*s).groupCount;
+}
 ;;GETTER
-static inline bool RegexParser_ignoreCase(const RegexParser *s) { return (*s).ignoreCase; }
+static inline bool RegexParser_ignoreCase(const RegexParser *s)
+{
+    return (*s).ignoreCase;
+}
 ;;GETTER
-static inline bytes RegexParser_length(const RegexParser *s) { return (*s).length; }
+static inline bytes RegexParser_length(const RegexParser *s)
+{
+    return (*s).length;
+}
 ;;GETTER
-static inline RegexNodeList RegexParser_nodesRaw(const RegexParser *s) { return (*s).nodes; }
+static inline RegexNodeList RegexParser_nodesRaw(const RegexParser *s)
+{
+    return (*s).nodes;
+}
 ;;GETTER
-static inline RegexNodeList *RegexParser_nodesMut(RegexParser *s) { return &(*s).nodes; }
+static inline RegexNodeList *RegexParser_nodesMut(RegexParser *s)
+{
+    return &(*s).nodes;
+}
 ;;GETTER
-static inline const char * RegexParser_pattern(const RegexParser *s) { return (*s).pattern; }
+static inline const utf8 * RegexParser_pattern(const RegexParser *s)
+{
+    return (*s).pattern;
+}
 ;;GETTER
-static inline bytes RegexParser_pos(const RegexParser *s) { return (*s).pos; }
+static inline bytes RegexParser_pos(const RegexParser *s)
+{
+    return (*s).pos;
+}
 ;;GETTER
-static inline bytes *RegexParser_posMut(RegexParser *s) { return &(*s).pos; }
+static inline bytes *RegexParser_posMut(RegexParser *s)
+{
+    return &(*s).pos;
+}
 ;;SETTER
-static inline fn RegexParser_setPos(RegexParser *s, bytes v) { (*s).pos = v; }
+static inline fn RegexParser_setPos(RegexParser *s, bytes v)
+{
+    (*s).pos = v;
+}
 
-// ASCII-only lowercase; deliberately not locale-sensitive (byte patterns).
+/** ASCII-only lowercase; deliberately not locale-sensitive (byte patterns). */
 static u8 lowerByte(u8 c) {
     if (c >= (u8) 'A' && c <= (u8) 'Z')
         return (u8)(c + 32u);
     return c;
 }
 
-static bool isAsciiDigit(char c) {
+static bool isAsciiDigit(utf8 c) {
     return c >= '0' && c <= '9';
 }
 
-// Records the first rejection reason; later ones are ignored.
-static fn parserFail(RegexParser *parser, const char *message) {
+/** Records the first rejection reason; later ones are ignored. */
+static fn parserFail(RegexParser *parser, const utf8 *message) {
     if (!RegexParser_failed(parser)) {
         RegexParser_setFailed(parser, true);
         RegexParser_setError(parser, message);
     }
 }
 
-// Appends a zeroed AST node under the node ceiling.
+/** Appends a zeroed AST node under the node ceiling. */
 static u32 parserNode(RegexParser *parser, u8 kind) {
     RegexNodeList nodes = RegexParser_nodesRaw(parser);
     if (nodes.count >= REGEX_MAX_NODES) {
@@ -186,7 +278,7 @@ static u32 parserNode(RegexParser *parser, u8 kind) {
     return index;
 }
 
-// Adds one cleared class bitmap under the class ceiling; UINT32_MAX on refusal.
+/** Adds one cleared class bitmap under the class ceiling; UINT32_MAX on refusal. */
 static u32 parserAddClass(RegexParser *parser) {
     if (RegexParser_classCount(parser) >= REGEX_MAX_CLASSES) {
         parserFail(parser, "too many character classes");
@@ -196,8 +288,11 @@ static u32 parserAddClass(RegexParser *parser) {
         u32 next = RegexParser_classCapacity(parser) ? RegexParser_classCapacity(parser) * 2u : 8u;
         if (next > REGEX_MAX_CLASSES)
             next = REGEX_MAX_CLASSES;
-        RegexCharClass *grown = (RegexCharClass*) Memory_realloc(
-            RegexParser_classes(parser), (bytes) next * sizeof(RegexCharClass));
+        RegexCharClass *old = RegexParser_classes(parser);
+        bytes allocBytes = (bytes) next * sizeof(RegexCharClass);
+        RegexCharClass *grown = (RegexCharClass*) (old
+            ? Memory_realloc(old, allocBytes)
+            : Memory_alloc(TYPE_REGEX, Vexspoke_arena(), allocBytes));
         if (!grown) {
             parserFail(parser, "out of memory");
             return UINT32_MAX;
@@ -210,14 +305,16 @@ static u32 parserAddClass(RegexParser *parser) {
     return index;
 }
 
-// Reads the escape body after a backslash and yields a literal byte. A
-// predefined family is recognised by the caller before this runs.
+/**
+ * Reads the escape body after a backslash and yields a literal byte. A
+ * predefined family is recognised by the caller before this runs.
+ */
 static bool parseEscapeByte(RegexParser *parser, u8 *outByte) {
     if (RegexParser_pos(parser) >= RegexParser_length(parser)) {
         parserFail(parser, "trailing backslash");
         return false;
     }
-    char c = RegexParser_pattern(parser)[(*RegexParser_posMut(parser))++];
+    utf8 c = RegexParser_pattern(parser)[(*RegexParser_posMut(parser))++];
     switch (c) {
     case 'n': *outByte = (u8) '\n'; return true;
     case 'r': *outByte = (u8) '\r'; return true;
@@ -230,16 +327,22 @@ static bool parseEscapeByte(RegexParser *parser, u8 *outByte) {
             parserFail(parser, "malformed \\x escape");
             return false;
         }
-        char h = RegexParser_pattern(parser)[RegexParser_pos(parser)];
-        char l = RegexParser_pattern(parser)[RegexParser_pos(parser) + 1u];
+        utf8 h = RegexParser_pattern(parser)[RegexParser_pos(parser)];
+        utf8 l = RegexParser_pattern(parser)[RegexParser_pos(parser) + 1u];
         u32 hi, lo;
-        if (h >= '0' && h <= '9') hi = (u32)(h - '0');
-        else if (h >= 'a' && h <= 'f') hi = (u32)(h - 'a' + 10);
-        else if (h >= 'A' && h <= 'F') hi = (u32)(h - 'A' + 10);
+        if (h >= '0' && h <= '9')
+            hi = (u32)(h - '0');
+        else if (h >= 'a' && h <= 'f')
+            hi = (u32)(h - 'a' + 10);
+        else if (h >= 'A' && h <= 'F')
+            hi = (u32)(h - 'A' + 10);
         else { parserFail(parser, "malformed \\x escape"); return false; }
-        if (l >= '0' && l <= '9') lo = (u32)(l - '0');
-        else if (l >= 'a' && l <= 'f') lo = (u32)(l - 'a' + 10);
-        else if (l >= 'A' && l <= 'F') lo = (u32)(l - 'A' + 10);
+        if (l >= '0' && l <= '9')
+            lo = (u32)(l - '0');
+        else if (l >= 'a' && l <= 'f')
+            lo = (u32)(l - 'a' + 10);
+        else if (l >= 'A' && l <= 'F')
+            lo = (u32)(l - 'A' + 10);
         else { parserFail(parser, "malformed \\x escape"); return false; }
         RegexParser_setPos(parser, RegexParser_pos(parser) + (2u));
         *outByte = (u8)((hi << 4) | lo);
@@ -251,7 +354,6 @@ static bool parseEscapeByte(RegexParser *parser, u8 *outByte) {
             parserFail(parser, "unsupported escape");
             return false;
         }
-        // Every other escaped byte is that literal byte (\\. \\* \\\\ ...).
         *outByte = (u8) c;
         return true;
     }
@@ -259,9 +361,9 @@ static bool parseEscapeByte(RegexParser *parser, u8 *outByte) {
 
 static u32 parseAlternation(RegexParser *parser);
 
-// Parses "(...)" or "(?:...)" into a group node.
+/** Parses "(...)" or "(?:...)" into a group node. */
 static u32 parseGroup(RegexParser *parser) {
-    RegexParser_setPos(parser, RegexParser_pos(parser) + 1u); // consume '('
+    RegexParser_setPos(parser, RegexParser_pos(parser) + 1u);
     bool capturing = true;
     if (RegexParser_pos(parser) + 1u < RegexParser_length(parser) && RegexParser_pattern(parser)[RegexParser_pos(parser)] == '?' &&
         RegexParser_pattern(parser)[RegexParser_pos(parser) + 1u] == ':') {
@@ -299,9 +401,9 @@ static u32 parseGroup(RegexParser *parser) {
     return node;
 }
 
-// Parses "[...]" into a class bitmap index; UINT32_MAX on failure.
+/** Parses "[...]" into a class bitmap index; UINT32_MAX on failure. */
 static u32 parseClass(RegexParser *parser) {
-    RegexParser_setPos(parser, RegexParser_pos(parser) + 1u); // consume '['
+    RegexParser_setPos(parser, RegexParser_pos(parser) + 1u);
     bool negate = false;
     if (RegexParser_pos(parser) < RegexParser_length(parser) && RegexParser_pattern(parser)[RegexParser_pos(parser)] == '^') {
         negate = true;
@@ -315,7 +417,7 @@ static u32 parseClass(RegexParser *parser) {
     bool first = true;
     bool closed = false;
     while (RegexParser_pos(parser) < RegexParser_length(parser)) {
-        char c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
+        utf8 c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
         if (c == ']' && !first) {
             RegexParser_setPos(parser, RegexParser_pos(parser) + 1u);
             closed = true;
@@ -342,9 +444,9 @@ static u32 parseClass(RegexParser *parser) {
             continue;
         if (RegexParser_pos(parser) + 1u < RegexParser_length(parser) && RegexParser_pattern(parser)[RegexParser_pos(parser)] == '-' &&
             RegexParser_pattern(parser)[RegexParser_pos(parser) + 1u] != ']') {
-            RegexParser_setPos(parser, RegexParser_pos(parser) + 1u); // consume '-'
+            RegexParser_setPos(parser, RegexParser_pos(parser) + 1u);
             u8 hi = 0;
-            char hc = RegexParser_pattern(parser)[RegexParser_pos(parser)];
+            utf8 hc = RegexParser_pattern(parser)[RegexParser_pos(parser)];
             if (hc == '\\') {
                 RegexParser_setPos(parser, RegexParser_pos(parser) + 1u);
                 if (RegexParser_pos(parser) < RegexParser_length(parser) &&
@@ -376,9 +478,9 @@ static u32 parseClass(RegexParser *parser) {
     return index;
 }
 
-// Parses one atom: a literal, '.', an anchor, a group, a class or an escape.
+/** Parses one atom: a literal, '.', an anchor, a group, a class or an escape. */
 static u32 parseAtom(RegexParser *parser) {
-    char c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
+    utf8 c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
     switch (c) {
     case '(':
         return parseGroup(parser);
@@ -447,8 +549,10 @@ static u32 parseAtom(RegexParser *parser) {
     }
 }
 
-// Parses "{m}", "{m,}" or "{m,n}". 1 = quantifier consumed, 0 = a literal
-// '{', -1 = a malformed quantifier (already recorded).
+/**
+ * Parses "{m}", "{m,}" or "{m,n}". 1 = quantifier consumed, 0 = a literal
+ * '{', -1 = a malformed quantifier (already recorded).
+ */
 static i32 parseBraces(RegexParser *parser, u32 *outMin, u32 *outMax, bool *outHasMax) {
     bytes i = RegexParser_pos(parser) + 1u;
     if (i >= RegexParser_length(parser) || !isAsciiDigit(RegexParser_pattern(parser)[i]))
@@ -495,7 +599,7 @@ static i32 parseBraces(RegexParser *parser, u32 *outMin, u32 *outMax, bool *outH
     return 1;
 }
 
-// Parses an atom plus any trailing quantifiers into one node.
+/** Parses an atom plus any trailing quantifiers into one node. */
 static u32 parseRepeat(RegexParser *parser) {
     u32 atom = parseAtom(parser);
     if (atom == REGEX_NODE_NONE)
@@ -503,7 +607,7 @@ static u32 parseRepeat(RegexParser *parser) {
     for (;;) {
         if (RegexParser_pos(parser) >= RegexParser_length(parser))
             break;
-        char c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
+        utf8 c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
         u8 wrapKind = 0;
         u32 min = 0, max = 0;
         bool hasMax = false;
@@ -521,7 +625,7 @@ static u32 parseRepeat(RegexParser *parser) {
             if (braces < 0)
                 return REGEX_NODE_NONE;
             if (braces == 0)
-                break; // a literal '{' — leave it for the concatenation loop
+                break;
             wrapKind = REGEX_NODE_REPEAT;
         } else {
             break;
@@ -537,7 +641,7 @@ static u32 parseRepeat(RegexParser *parser) {
         }
         atom = wrap;
         if (RegexParser_pos(parser) < RegexParser_length(parser)) {
-            char next = RegexParser_pattern(parser)[RegexParser_pos(parser)];
+            utf8 next = RegexParser_pattern(parser)[RegexParser_pos(parser)];
             if (next == '*' || next == '+' || next == '?' ||
                 (next == '{' && RegexParser_pos(parser) + 1u < RegexParser_length(parser) &&
                  isAsciiDigit(RegexParser_pattern(parser)[RegexParser_pos(parser) + 1u]))) {
@@ -550,13 +654,13 @@ static u32 parseRepeat(RegexParser *parser) {
     return atom;
 }
 
-// Parses a run of repeat atoms into a left-nested concatenation.
+/** Parses a run of repeat atoms into a left-nested concatenation. */
 static u32 parseConcat(RegexParser *parser) {
     u32 head = REGEX_NODE_NONE;
     for (;;) {
         if (RegexParser_pos(parser) >= RegexParser_length(parser))
             break;
-        char c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
+        utf8 c = RegexParser_pattern(parser)[RegexParser_pos(parser)];
         if (c == '|' || c == ')')
             break;
         u32 piece = parseRepeat(parser);
@@ -579,7 +683,7 @@ static u32 parseConcat(RegexParser *parser) {
     return head;
 }
 
-// Parses a run of concatenations separated by '|' into a left-nested alternation.
+/** Parses a run of concatenations separated by '|' into a left-nested alternation. */
 static u32 parseAlternation(RegexParser *parser) {
     u32 left = parseConcat(parser);
     if (left == REGEX_NODE_NONE)
@@ -600,7 +704,7 @@ static u32 parseAlternation(RegexParser *parser) {
     return left;
 }
 
-RegexParser RegexParser_3(const char *pattern, bytes length, bool ignoreCase) {
+RegexParser RegexParser_3(const utf8 *pattern, bytes length, bool ignoreCase) {
     RegexParser parser;
     parser.pattern = pattern;
     parser.length = length;
@@ -619,7 +723,7 @@ RegexParser RegexParser_3(const char *pattern, bytes length, bool ignoreCase) {
 
 u32 RegexParser_parse(RegexParser *parser) {
     if (RegexParser_length(parser) == 0)
-        return parseAlternation(parser); // the empty pattern is the empty node
+        return parseAlternation(parser);
     u32 root = parseAlternation(parser);
     if (root == REGEX_NODE_NONE || RegexParser_failed(parser))
         return REGEX_NODE_NONE;
@@ -634,7 +738,7 @@ bool RegexParser_ok(const RegexParser *parser) {
     return !RegexParser_failed(parser);
 }
 
-const char *RegexParser_error(const RegexParser *parser) {
+const utf8 *RegexParser_error(const RegexParser *parser) {
     return RegexParser_errorRaw(parser);
 }
 

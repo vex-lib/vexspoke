@@ -78,48 +78,70 @@
 
 
 ;;GETTER
-static inline i32 TlsConn_backend(const TlsConn *s) { return (*s).backend; }
+static inline i32 TlsConn_backend(const TlsConn *s)
+{
+    return (*s).backend;
+}
 ;;GETTER
-static inline i32 *TlsConn_backendMut(TlsConn *s) { return &(*s).backend; }
+static inline i32 *TlsConn_backendMut(TlsConn *s)
+{
+    return &(*s).backend;
+}
 ;;SETTER
-static inline fn TlsConn_setBackend(TlsConn *s, i32 v) { (*s).backend = v; }
+static inline fn TlsConn_setBackend(TlsConn *s, i32 v)
+{
+    (*s).backend = v;
+}
 ;;GETTER
-static inline any TlsConn_opaque(const TlsConn *s) { return (*s).opaque; }
+static inline any TlsConn_opaque(const TlsConn *s)
+{
+    return (*s).opaque;
+}
 ;;GETTER
-static inline any *TlsConn_opaqueMut(TlsConn *s) { return &(*s).opaque; }
+static inline any *TlsConn_opaqueMut(TlsConn *s)
+{
+    return &(*s).opaque;
+}
 ;;SETTER
-static inline fn TlsConn_setOpaque(TlsConn *s, any v) { (*s).opaque = v; }
+static inline fn TlsConn_setOpaque(TlsConn *s, any v)
+{
+    (*s).opaque = v;
+}
 
-// The seam's own budgets. A connect or an IO burst never waits longer than its
-// constant here; the seam carries no per-call budget, so these are the contract.
-// A refused or unresolvable peer is reported when this budget runs out rather
-// than immediately, because Network.framework holds such a connection in
-// `waiting` instead of `failed` -- so the budget IS the worst-case connect cost,
-// and it is deliberately kept small for that reason.
+/**
+ * The seam's own budgets. A connect or an IO burst never waits longer than its
+ * constant here; the seam carries no per-call budget, so these are the contract.
+ * A refused or unresolvable peer is reported when this budget runs out rather
+ * than immediately, because Network.framework holds such a connection in
+ * `waiting` instead of `failed` -- so the budget IS the worst-case connect cost,
+ * and it is deliberately kept small for that reason.
+ */
 #define VEX_TLS_CONNECT_TIMEOUT_MS 5000u
 #define VEX_TLS_IO_TIMEOUT_MS 10000u
 
 static TlsBackendKind s_lastBackend = TLS_BACKEND_NONE;
 
 /** One connection's retained state; owned by TlsConn.opaque via a bridge cast. */
-// The session's read slot. Network.framework permits ONE outstanding receive per
-// connection: arming a second one aborts the connection, which is exactly how a
-// timed-out readiness probe used to kill a healthy session. So every read goes
-// through this single slot, and a wait that expires leaves the receive armed with
-// its Bytes intact instead of abandoning it.
+/**
+ * The session's read slot. Network.framework permits ONE outstanding receive per
+ * connection: arming a second one aborts the connection, which is exactly how a
+ * timed-out readiness probe used to kill a healthy session. So every read goes
+ * through this single slot, and a wait that expires leaves the receive armed with
+ * its Bytes intact instead of abandoning it.
+ */
 #define VEX_TLS_READ_BYTES 4096u
 
 @interface VexTlsSession : NSObject
 @property (nonatomic, strong) nw_connection_t connection;
 @property (nonatomic, strong) dispatch_queue_t queue;
-@property (nonatomic) u32 budgetMs;      // per-operation IO budget in force
-@property (nonatomic) bool readArmed;         // a receive is outstanding
-@property (nonatomic) bool readReady;         // it completed with Bytes waiting
-@property (nonatomic) bool readFailed;        // the connection will deliver no more
-@property (nonatomic, strong) dispatch_semaphore_t readSettled; // signalled on completion
-@property (nonatomic) u8 *readBytes;     // malloc'd VEX_TLS_READ_BYTES
-@property (nonatomic) bytes readOffset;      // Bytes already handed to the caller
-@property (nonatomic) bytes readLength;      // Bytes this receive produced
+@property (nonatomic) u32 budgetMs; /** per-operation IO budget in force */
+@property (nonatomic) bool readArmed; /** a receive is outstanding */
+@property (nonatomic) bool readReady; /** it completed with Bytes waiting */
+@property (nonatomic) bool readFailed; /** the connection will deliver no more */
+@property (nonatomic, strong) dispatch_semaphore_t readSettled; /** signalled on completion */
+@property (nonatomic) u8 *readBytes; /** malloc'd VEX_TLS_READ_BYTES */
+@property (nonatomic) bytes readOffset; /** Bytes already handed to the caller */
+@property (nonatomic) bytes readLength; /** Bytes this receive produced */
 @end
 
 @implementation VexTlsSession
@@ -158,7 +180,7 @@ static bool vexWaitForReady(nw_connection_t connection, dispatch_queue_t queue,
     });
     nw_connection_start(connection);
     if (dispatch_semaphore_wait(settled, vexDeadline(timeoutMs)) != 0) {
-        nw_connection_cancel(connection); // unblock the handler we are abandoning
+        nw_connection_cancel(connection);
         return false;
     }
     return ready;
@@ -212,7 +234,7 @@ static fn vexArmRead(VexTlsSession *session) {
         ^(dispatch_data_t content, nw_content_context_t context, bool is_complete,
           nw_error_t error) {
             (discard) context;
-            session.readArmed = false; // the slot is free again
+            session.readArmed = false;
             if (error == nullptr && content != nullptr) {
                 __block bytes got = 0u;
                 dispatch_data_apply(content, ^bool(dispatch_data_t region, bytes offset,
@@ -227,7 +249,7 @@ static fn vexArmRead(VexTlsSession *session) {
                 session.readLength = got;
                 session.readReady = got > 0u;
                 if (got == 0u && is_complete)
-                    session.readFailed = true; // a clean end of stream
+                    session.readFailed = true;
             } else {
                 session.readFailed = true;
             }
@@ -236,13 +258,13 @@ static fn vexArmRead(VexTlsSession *session) {
 }
 
 /**
- * Wait, bounded, for Bytes to be available — readiness WITHOUT consuming: the
+ * Wait, bounded, for Bytes to be available, readiness WITHOUT consuming: the
  * Bytes stay in the slot. False means the budget expired (the receive is still
  * armed, so nothing was lost) or the connection will deliver no more.
  */
 static bool vexAwaitRead(VexTlsSession *session, u32 budgetMs) {
     if (session.readOffset < session.readLength)
-        return true; // Bytes are already buffered
+        return true;
     if (session.readFailed)
         return false;
     vexArmRead(session);
@@ -250,7 +272,7 @@ static bool vexAwaitRead(VexTlsSession *session, u32 budgetMs) {
     if (settled == nil)
         return false;
     if (dispatch_semaphore_wait(settled, vexDeadline(budgetMs)) != 0)
-        return false; // still armed; the Bytes are not lost
+        return false;
     return session.readOffset < session.readLength;
 }
 
@@ -262,14 +284,14 @@ static inline VexTlsSession *vexSession(const TlsConn *conn) {
     return (__bridge VexTlsSession*) TlsConn_opaque(conn);
 }
 
-// THE SEAM
+/** THE SEAM */
 
 /**
  * Open a TLS connection and complete the handshake within the budget. The
  * framework performs certificate verification against the system trust anchors;
  * an untrusted peer fails here and yields no connection.
  */
-bool Tls_connect(const char *host, i32 port, TlsConn **connOut) {
+bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
     if (connOut == nullptr) {
         THROW("Tls_connect: null output");
         return false;
@@ -280,14 +302,13 @@ bool Tls_connect(const char *host, i32 port, TlsConn **connOut) {
         return false;
     }
     @autoreleasepool {
-        char service[16];
+        utf8 service[16];
         snprintf(service, sizeof(service), "%d", port);
         nw_endpoint_t endpoint = nw_endpoint_create_host(host, service);
         if (endpoint == nullptr) {
             THROW("Tls_connect: endpoint creation failed");
             return false;
         }
-        // Secure TCP: TLS over TCP with the default (verifying) TLS options.
         nw_parameters_t parameters = nw_parameters_create_secure_tcp(
             NW_PARAMETERS_DEFAULT_CONFIGURATION, NW_PARAMETERS_DEFAULT_CONFIGURATION);
         if (parameters == nullptr) {
@@ -325,7 +346,7 @@ bool Tls_connect(const char *host, i32 port, TlsConn **connOut) {
             return false;
         }
         TlsConn_setBackend(conn, (i32) TLS_BACKEND_APPLE);
-        TlsConn_setOpaque(conn, (__bridge_retained any) session); // released by Tls_close
+        TlsConn_setOpaque(conn, (__bridge_retained any) session);
         s_lastBackend = TLS_BACKEND_APPLE;
         *connOut = conn;
     }
@@ -333,7 +354,7 @@ bool Tls_connect(const char *host, i32 port, TlsConn **connOut) {
 }
 
 /** Send a whole buffer, bounded. False on a null/closing connection or timeout. */
-bool Tls_send(TlsConn *conn, const char *buf, bytes len) {
+bool Tls_send(TlsConn *conn, const utf8 *buf, bytes len) {
     VexTlsSession *session = vexSession(conn);
     if (session == nullptr || (buf == nullptr && len != 0u))
         return false;
@@ -349,7 +370,7 @@ bool Tls_send(TlsConn *conn, const char *buf, bytes len) {
  * readiness probe already fetched are served from the session's slot, so probing
  * never costs or duplicates a Byte.
  */
-bool Tls_recv(TlsConn *conn, char *buf, bytes cap, bytes *gotOut) {
+bool Tls_recv(TlsConn *conn, utf8 *buf, bytes cap, bytes *gotOut) {
     if (gotOut != nullptr)
         *gotOut = 0u;
     VexTlsSession *session = vexSession(conn);
@@ -364,7 +385,6 @@ bool Tls_recv(TlsConn *conn, char *buf, bytes cap, bytes *gotOut) {
         session.readOffset += copy;
         *gotOut = copy;
         if (session.readOffset == session.readLength) {
-            // Fully consumed: release the slot so the next read re-arms cleanly.
             session.readReady = false;
             session.readOffset = 0u;
             session.readLength = 0u;
@@ -376,7 +396,7 @@ bool Tls_recv(TlsConn *conn, char *buf, bytes cap, bytes *gotOut) {
 /**
  * Report whether a Byte can be read within the budget, without consuming it: the
  * probed Byte is held in the session and handed to the next Tls_recv. False means
- * the budget was quiet OR the connection is broken — a poll loop only needs the
+ * the budget was quiet OR the connection is broken, a poll loop only needs the
  * first question answered, and it stops asking as soon as it reads.
  */
 bool Tls_readable(TlsConn *conn, u32 budgetMs) {
@@ -412,7 +432,7 @@ fn Tls_close(TlsConn *conn) {
             VexTlsSession *session = (__bridge_transfer VexTlsSession*) TlsConn_opaque(conn);
             if (session.connection != nullptr)
                 nw_connection_cancel(session.connection);
-            session = nil; // ARC releases the session and its connection here
+            session = nil;
         }
     }
     TlsConn_setOpaque(conn, nullptr);

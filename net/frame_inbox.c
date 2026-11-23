@@ -1,11 +1,13 @@
 #include "vex.h"
 #include "frame_inbox.h"
-// Vexspoke net; caller-fed bounded frame ABI preserved.
+/** Vexspoke net; caller-fed bounded frame ABI preserved. */
 
 #include <time.h>
 
 #include "re/nio/mem.h"
+#include "nio/vexspoke_memory.h"
 
+;;FINAL
 ;;DEFINITION
 /**
  * ============================================================================
@@ -13,7 +15,7 @@
  * ============================================================================
  * A bounded, thread-free frame inbox for the caller (legacy API name:
  * FrameInbox). This is not a WebSocket implementation. Fixed rx
- * buffer, connection state, cancel flag, and timeout — zero steady-state
+ * buffer, connection state, cancel flag, and timeout, zero steady-state
  * allocation, no threads, no sockets. Bytes arrive via FrameInbox_feed from a
  * caller; no socket adapter is wired to this inbox in the current workspace.
  * FrameInbox_poll drains pending Bytes with a
@@ -30,7 +32,7 @@
  * ============================================================================
  * A bounded, thread-free frame inbox for the caller (legacy API name:
  * FrameInbox). This is not a WebSocket implementation.
- * Fixed rx buffer, connection state, cancel flag, and timeout — zero
+ * Fixed rx buffer, connection state, cancel flag, and timeout, zero
  * steady-state allocation, no threads, no sockets. Bytes arrive via
  * FrameInbox_feed from its caller; a socket adapter is not implemented here.
  * FrameInbox_poll
@@ -38,7 +40,7 @@
  * FRAME_INBOX_POLL_MAX_NS (100ms, Rule 27), ~1ms nanosleep slices,
  * cancel flag re-checked each slice, false (drop-degrade) on timeout.
  *
- * STRUCT FIELDS (Mirroring net/frame_inbox.h — exactly this file's class):
+ * STRUCT FIELDS (Mirroring net/frame_inbox.h, exactly this file's class):
  * ----------------------------------------------------------------------------
  *   FrameInbox {
  *     FrameInboxState state;             // IDLE/CONNECTING/OPEN/CLOSING/CLOSED
@@ -76,26 +78,55 @@
 
 
 ;;GETTER
-static inline bool FrameInbox_cancelled(const FrameInbox *s) { return (*s).cancelled; }
+static inline bool FrameInbox_cancelled(const FrameInbox *s)
+{
+    return (*s).cancelled;
+}
 ;;SETTER
-static inline fn FrameInbox_setCancelledRaw(FrameInbox *s, bool v) { (*s).cancelled = v; }
+static inline fn FrameInbox_setCancelledRaw(FrameInbox *s, bool v)
+{
+    (*s).cancelled = v;
+}
 ;;GETTER
-static inline u8 *FrameInbox_rxBufMut(FrameInbox *s) { return (*s).rxBuf; }
+static inline u8 *FrameInbox_rxBufMut(FrameInbox *s)
+{
+    return (*s).rxBuf;
+}
 ;;GETTER
-static inline u32 FrameInbox_rxLen(const FrameInbox *s) { return (*s).rxLen; }
+static inline u32 FrameInbox_rxLen(const FrameInbox *s)
+{
+    return (*s).rxLen;
+}
 ;;SETTER
-static inline fn FrameInbox_setRxLen(FrameInbox *s, u32 v) { (*s).rxLen = v; }
+static inline fn FrameInbox_setRxLen(FrameInbox *s, u32 v)
+{
+    (*s).rxLen = v;
+}
 ;;GETTER
-static inline FrameInboxState FrameInbox_state(const FrameInbox *s) { return (*s).state; }
+static inline FrameInboxState FrameInbox_state(const FrameInbox *s)
+{
+    return (*s).state;
+}
 ;;SETTER
-static inline fn FrameInbox_setStateRaw(FrameInbox *s, FrameInboxState v) { (*s).state = v; }
+static inline fn FrameInbox_setStateRaw(FrameInbox *s, FrameInboxState v)
+{
+    (*s).state = v;
+}
 ;;GETTER
-static inline u64 FrameInbox_timeoutNs(const FrameInbox *s) { return (*s).timeoutNs; }
+static inline u64 FrameInbox_timeoutNs(const FrameInbox *s)
+{
+    return (*s).timeoutNs;
+}
 ;;SETTER
-static inline fn FrameInbox_setTimeoutNsRaw(FrameInbox *s, u64 v) { (*s).timeoutNs = v; }
+static inline fn FrameInbox_setTimeoutNsRaw(FrameInbox *s, u64 v)
+{
+    (*s).timeoutNs = v;
+}
 
-// net/frame_inbox.c — legacy FrameInbox API for a caller-fed bounded frame inbox; never blocks
-// past FRAME_INBOX_POLL_MAX_NS and never touches a socket or a thread.
+/**
+ * net/frame_inbox.c, legacy FrameInbox API for a caller-fed bounded frame inbox; never blocks
+ * past FRAME_INBOX_POLL_MAX_NS and never touches a socket or a thread.
+ */
 
 /** Read the monotonic clock in nanoseconds for the poll timeout budget. */
 static u64 frameInboxNowNs() {
@@ -114,7 +145,7 @@ static fn frameInboxSleepSlice() {
 
 /** Allocate and initialize a client slot, clamping its default timeout to the supported maximum. */
 static FrameInbox *frameInboxCreate(u64 timeoutNs) {
-    FrameInbox *self = (FrameInbox*) Memory_alloc(TYPE_FRAME_INBOX_SINGLETON, sizeof(FrameInbox));
+    FrameInbox *self = (FrameInbox*) Memory_alloc(TYPE_FRAME_INBOX_SINGLETON, Vexspoke_arena(), sizeof(FrameInbox));
     if (!self)
         return nullptr;
     FrameInbox_setStateRaw(self, FRAME_INBOX_IDLE);
@@ -126,7 +157,7 @@ static FrameInbox *frameInboxCreate(u64 timeoutNs) {
     return self;
 }
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 /** Construct a client with a zero-duration default poll timeout. */
 FrameInbox *FrameInbox_0() {
     return frameInboxCreate(ZERO);
@@ -137,7 +168,7 @@ FrameInbox *FrameInbox_1(u64 timeoutNs) {
     return frameInboxCreate(timeoutNs);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 /** Release the arena-backed client slot; callers must exclude concurrent polling. */
 fn FrameInbox_free(FrameInbox *self) {
     if (!self)
@@ -204,7 +235,7 @@ fn FrameInbox_clear(FrameInbox *self) {
     FrameInbox_setRxLen(self, 0);
 }
 
-// SETTERS
+/** SETTERS */
 /** Replace the stored connection state when the client pointer is non-null. */
 fn FrameInbox_setState(FrameInbox *self, FrameInboxState state) {
     if (!self)
@@ -228,7 +259,7 @@ fn FrameInbox_setCancelled(FrameInbox *self, bool cancelled) {
     FrameInbox_setCancelledRaw(self, cancelled);
 }
 
-// GETTERS
+/** GETTERS */
 /** Return the stored state, using CLOSED as the null-pointer default. */
 FrameInboxState FrameInbox_getState(const FrameInbox *self) {
     if (!self)
