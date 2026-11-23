@@ -195,9 +195,8 @@ bool Thread_run(Thread *self) {
     i32 expected = 0;
     if (!atomic_compare_exchange_strong(Thread_stateMut(self), &expected, 1))
         return true;
-    if (Thread_platformStarted(self)) {
+    if (Thread_platformStarted(self))
         Thread_setPlatformStarted(self, false);
-    }
     if (pthread_create(Thread_platformMut(self), nullptr, platform_main, self) != 0) {
         atomic_store(Thread_stateMut(self), 0);
         return false;
@@ -322,7 +321,7 @@ bytes Thread_count() {
     return s_workers ? Map_size(s_workers) : 0;
 }
 
-const utf8 *ThreadRole_name(ThreadRole role) {
+string ThreadRole_name(ThreadRole role) {
     switch (role) {
         case THREAD_ROLE_MAIN:       return "_main";
         case THREAD_ROLE_ENGINE:     return "engine";

@@ -25,22 +25,31 @@
  * table stores the value as an opaque u32 tag (re/thread/thread.h).
  */
 
-/** Role tags. 0 = untagged. */
+/**
+ * Role tags. 0 = untagged.
+ *
+ * THREAD_ROLE_MAIN    - Thread 0: owns AppKit / the OS event pump
+ * THREAD_ROLE_ENGINE  - the fixed-timestep engine Loop
+ * THREAD_ROLE_DRAW    - render loop owner
+ * THREAD_ROLE_PRESENT - swapchain blit cadence owner
+ * THREAD_ROLE_UI      - darling layout/draw when it lands
+ * THREAD_ROLE_USER    - user-generated threads
+ */
 typedef enum ThreadRole {
     THREAD_ROLE_NONE       = 0,
-    THREAD_ROLE_MAIN       = 1, /** Thread 0: owns AppKit / the OS event pump */
-    THREAD_ROLE_ENGINE     = 2, /** the fixed-timestep engine Loop */
-    THREAD_ROLE_DRAW       = 3, /** render loop owner */
-    THREAD_ROLE_PRESENT    = 4, /** swapchain blit cadence owner */
+    THREAD_ROLE_MAIN       = 1,
+    THREAD_ROLE_ENGINE     = 2,
+    THREAD_ROLE_DRAW       = 3,
+    THREAD_ROLE_PRESENT    = 4,
     THREAD_ROLE_NETWORKING = 5,
     THREAD_ROLE_SCRIPTING  = 6,
     THREAD_ROLE_CONSOLE    = 7,
-    THREAD_ROLE_UI         = 8, /** darling layout/draw when it lands */
-    THREAD_ROLE_USER       = 9, /** user-generated threads */
+    THREAD_ROLE_UI         = 8,
+    THREAD_ROLE_USER       = 9,
 } ThreadRole;
 
 /** Stable symbolic name, e.g. "draw". Unknown and untagged roles read "none". */
-const utf8 *ThreadRole_name(ThreadRole role);
+string ThreadRole_name(ThreadRole role);
 
 typedef struct Thread Thread;
 
