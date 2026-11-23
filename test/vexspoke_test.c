@@ -162,13 +162,13 @@
 static i32 s_header_veto_g_failures = 0;
 
 #define CHECK(name, cond) do { \
-    if (cond) { printf("[header_veto_test] PASS %s\n", name); } \
-    else { printf("[header_veto_test] FAIL %s\n", name); s_header_veto_g_failures++; } \
+    if (cond) { print("[header_veto_test] PASS ", name); } \
+    else { print("[header_veto_test] FAIL ", name); s_header_veto_g_failures++; } \
 } while (0)
 
 /** Exercises memory-header integrity vetoes, invalidation, size classes, and reuse. */
 static i32 suite_header_veto() {
-    printf("=== Running Header Veto Test Suite ===\n");
+    print("=== Running Header Veto Test Suite ===");
     MemoryArena *arena = MemoryArena(64u << 20);
     CHECK("arena created", arena != nullptr);
 
@@ -199,12 +199,10 @@ static i32 suite_header_veto() {
 
     CHECK("interior pointer fails", Memory_length((u8*) b + 8) == 0);
     CHECK("interior similar fails", Memory_similar((u8*) b + 8, b) == false);
-    any foreign = malloc(64);
-    pointer fu = (pointer) foreign;
-    any alignedForeign = (any) ((fu + 15) & ~15ull);
+    alignas(32) u8 foreignBuf[64] = {0};
+    any alignedForeign = (any) foreignBuf;
     CHECK("foreign fails", Memory_length(alignedForeign) == 0 && Memory_type(alignedForeign) == 0);
     CHECK("foreign similar fails", Memory_similar(alignedForeign, b) == false);
-    free(foreign);
 
     MemoryArena_free(arena, c);
     CHECK("freed reads fail", Memory_length(c) == 0 && Memory_type(c) == 0);
@@ -241,7 +239,7 @@ static i32 suite_header_veto() {
     CHECK("realloc moved old dead", r2 == r || Memory_length(r) == 0);
 
     MemoryArena_destroy(arena);
-    printf("\n=== Header Veto Test Summary: %d failures ===\n", s_header_veto_g_failures);
+    print("\n=== Header Veto Test Summary: ", s_header_veto_g_failures, " failures ===");
     return s_header_veto_g_failures > 0 ? 1 : 0;
 }
 #undef CHECK
@@ -326,7 +324,7 @@ static inline BespokeState Bespoke_graphicsState(const Bespoke *s)
 }
 
 ;;GETTER
-static inline const utf8 * HttpExchange_body(const HttpExchange *s)
+static inline string  HttpExchange_body(const HttpExchange *s)
 {
     return (*s).body;
 }
@@ -336,12 +334,12 @@ static inline bytes HttpExchange_bodyLen(const HttpExchange *s)
     return (*s).bodyLen;
 }
 ;;GETTER
-static inline const utf8 *HttpExchange_method(const HttpExchange *s)
+static inline string HttpExchange_method(const HttpExchange *s)
 {
     return (*s).method;
 }
 ;;GETTER
-static inline const utf8 *HttpExchange_path(const HttpExchange *s)
+static inline string HttpExchange_path(const HttpExchange *s)
 {
     return (*s).path;
 }
@@ -349,7 +347,7 @@ static inline const utf8 *HttpExchange_path(const HttpExchange *s)
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_net_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -360,11 +358,11 @@ static const utf8 CANNED_JSON[] =
 
 static fn handler(const HttpExchange *ex, i32 fd, any ud) {
     (discard) ud;
-    if (strcmp(HttpExchange_path(ex), "/hello") == 0 && strcmp(HttpExchange_method(ex), "GET") == 0) {
+    if (string_equals(HttpExchange_path(ex), "/hello") && string_equals(HttpExchange_method(ex), "GET")) {
         Http_respond(fd, 200, "text/plain", "hello from anti", 15);
-    } else if (strcmp(HttpExchange_path(ex), "/json") == 0 && strcmp(HttpExchange_method(ex), "GET") == 0) {
+    } else if (string_equals(HttpExchange_path(ex), "/json") && string_equals(HttpExchange_method(ex), "GET")) {
         Http_respond(fd, 200, "application/json", CANNED_JSON, strlen(CANNED_JSON));
-    } else if (strcmp(HttpExchange_path(ex), "/echo") == 0 && strcmp(HttpExchange_method(ex), "POST") == 0) {
+    } else if (string_equals(HttpExchange_path(ex), "/echo") && string_equals(HttpExchange_method(ex), "POST")) {
         Http_respond(fd, 201, "text/plain", HttpExchange_body(ex) ? HttpExchange_body(ex) : "", HttpExchange_bodyLen(ex));
     } else {
         Http_respond(fd, 404, "text/plain", "nope", 4);
@@ -376,34 +374,34 @@ static i32 suite_net(i32 argc, utf8 **argv) {
     CHECK(downloadOptions.timeout_seconds == 30u);
     CHECK(downloadOptions.follow_redirects);
     CHECK(downloadOptions.silent);
-    CHECK(strcmp(downloadOptions.user_agent, "vexgraph/1.0 (Homebrew/Tooling Client)") == 0);
+    CHECK(string_equals(downloadOptions.user_agent, "vexgraph/1.0 (Homebrew/Tooling Client)"));
     DownloadOptions_setSilent(&downloadOptions, false);
     CHECK(!downloadOptions.silent);
     Bespoke *bridge = Bespoke();
     CHECK(bridge != nullptr);
     CHECK(bridge && Bespoke_graphicsState(bridge) == BESPOKE_ABSENT);
 
-    if (argc == 2 && strcmp(argv[1], "--constructors-only") == 0)
+    if (argc == 2 && string_equals(argv[1], "--constructors-only"))
         return s_net_g_failures == 0 ? 0 : 1;
 
     utf8 buf[1024];
     CHECK(NetUrl_build(nullptr, "anti.dev", 0, nullptr, buf, sizeof(buf)) > 0);
-    CHECK(strcmp(buf, "http://anti.dev/") == 0);
+    CHECK(string_equals(buf, "http://anti.dev/"));
 
     NetUrl_build("https", "api.anti.dev", 8443, "v1/engines", buf, sizeof(buf));
-    CHECK(strcmp(buf, "https://api.anti.dev:8443/v1/engines") == 0);
+    CHECK(string_equals(buf, "https://api.anti.dev:8443/v1/engines"));
 
     CHECK(NetUrl_base64((const u8*)"foobar", 6, buf, sizeof(buf)) == 8);
-    CHECK(strcmp(buf, "Zm9vYmFy") == 0);
+    CHECK(string_equals(buf, "Zm9vYmFy"));
 
     NetUrl_basicAuth("user", "pass", buf, sizeof(buf));
-    CHECK(strcmp(buf, "Basic dXNlcjpwYXNz") == 0);
+    CHECK(string_equals(buf, "Basic dXNlcjpwYXNz"));
 
     NetUrl_bearerAuth("tok123", buf, sizeof(buf));
-    CHECK(strcmp(buf, "Bearer tok123") == 0);
+    CHECK(string_equals(buf, "Bearer tok123"));
 
     Json_writeString(buf, sizeof(buf), "a\"b\nc");
-    CHECK(strcmp(buf, "\"a\\\"b\\nc\"") == 0);
+    CHECK(string_equals(buf, "\"a\\\"b\\nc\""));
 
     HttpServer server;
     i32 port = 0;
@@ -413,16 +411,16 @@ static i32 suite_net(i32 argc, utf8 **argv) {
     buf[0] = '\0';
     i64 status = Net_get("127.0.0.1", port, "/hello", buf, sizeof(buf));
     if (status == -1) {
-        printf("net_test: loopback connect blocked by sandbox environment, skipping live socket round-trips\n");
+        print("net_test: loopback connect blocked by sandbox environment, skipping live socket round-trips");
     } else {
         CHECK(status == 200);
-        CHECK(strcmp(buf, "hello from anti") == 0);
+        CHECK(string_equals(buf, "hello from anti"));
 
         CHECK(Net_get("127.0.0.1", port, "/missing", buf, sizeof(buf)) == 404);
 
         status = Net_postJson("127.0.0.1", port, "/echo", "{\"ping\":1}", buf, sizeof(buf));
         CHECK(status == 201);
-        CHECK(strcmp(buf, "{\"ping\":1}") == 0);
+        CHECK(string_equals(buf, "{\"ping\":1}"));
     }
 
     static JsonNode nodes[64];
@@ -440,19 +438,19 @@ static i32 suite_net(i32 argc, utf8 **argv) {
     CHECK(Json_type(&doc, root) == JSON_OBJECT);
 
     u32 len = 0;
-    const utf8 *name = Json_string(&doc, Json_member(&doc, root, "name"), &len);
-    CHECK(len == 4 && strncmp(name, "anti", 4) == 0);
+    string name = Json_string(&doc, Json_member(&doc, root, "name"), &len);
+    CHECK(len == 4 && string_startsWith(name, "anti", 4));
 
     CHECK(Json_number(&doc, Json_member(&doc, root, "n")) == 42.0);
     CHECK(Json_number(&doc, Json_member(&doc, root, "pi")) == 3.5);
 
     JsonRef quote = Json_member(&doc, root, "quote");
-    const utf8 *q = Json_string(&doc, quote, &len);
-    CHECK(len == 8 && strncmp(q, "a\"b\nline", 8) == 0);
+    string q = Json_string(&doc, quote, &len);
+    CHECK(len == 8 && string_startsWith(q, "a\"b\nline", 8));
 
     JsonRef tags = Json_member(&doc, root, "tags");
     CHECK(Json_type(&doc, tags) == JSON_ARRAY && Json_count(&doc, tags) == 2);
-    const utf8 *t1 = Json_string(&doc, Json_at(&doc, tags, 1), &len);
+    string t1 = Json_string(&doc, Json_at(&doc, tags, 1), &len);
     CHECK(len == 1 && t1[0] == 'y');
 
     JsonRef nested = Json_member(&doc, root, "nested");
@@ -468,9 +466,9 @@ static i32 suite_net(i32 argc, utf8 **argv) {
     HttpServer_stop(&server);
 
     if (s_net_g_failures == 0)
-        printf("net_test: all checks passed\n");
+        print("net_test: all checks passed");
     else
-        printf("net_test: %d FAILURES\n", s_net_g_failures);
+        print("net_test: ", s_net_g_failures, " FAILURES");
     return s_net_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -509,7 +507,7 @@ static i32 s_tls_apple_g_checks = 0;
         s_tls_apple_g_checks++;                                                             \
         if (!(condition)) {                                                     \
             s_tls_apple_g_failures++;                                                       \
-            printf("  FAIL line %d: %s\n", __LINE__, #condition);               \
+            print("  FAIL line ", __LINE__, ": ", #condition);               \
         }                                                                       \
     } while (0)
 
@@ -544,7 +542,7 @@ static i32 s_tls_apple_closedPort() {
 }
 
 static i32 suite_tls_apple() {
-    printf("=== TLS Apple backend owner (refusal paths) ===\n");
+    print("=== TLS Apple backend owner (refusal paths) ===");
 
     CHECK(Tls_backend() == TLS_BACKEND_NONE);
 
@@ -568,7 +566,7 @@ static i32 suite_tls_apple() {
         u64 started = nowMs();
         bool connected = Tls_connect("127.0.0.1", port, &conn);
         u64 elapsed = nowMs() - started;
-        printf("  refused connect returned in %llu ms\n", (u64) elapsed);
+        print("  refused connect returned in ", (u64) elapsed, " ms");
         CHECK(!connected);
         CHECK(conn == nullptr);
         CHECK(elapsed < 6000u);
@@ -604,11 +602,10 @@ static i32 suite_tls_apple() {
     mislabelled.opaque = (any) &forged;
     CHECK(!Tls_send(&mislabelled, "x", 1u));
 
-    printf("%d checks, %d failed\n", s_tls_apple_g_checks, s_tls_apple_g_failures);
+    print(s_tls_apple_g_checks, " checks, ", s_tls_apple_g_failures, " failed");
     if (s_tls_apple_g_failures == 0)
-        printf("=== TLS Apple backend owner: ALL PASS ===\n");
-    printf("GAP: no completed handshake is proved here; that needs a trusted "
-           "endpoint and is not claimed.\n");
+        print("=== TLS Apple backend owner: ALL PASS ===");
+    print("GAP: no completed handshake is proved here; that needs a trusted endpoint and is not claimed.");
     return s_tls_apple_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -633,17 +630,17 @@ static i32 s_url_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_url_g_failures++;                                                  \
         }                                                                  \
     } while (0)
 
 /** Checks URL-safe base64 encoding against a fixed expected output string. */
-static fn test_base64(const utf8 *in, const utf8 *want) {
+static fn test_base64(string in, string want) {
     utf8 out[64];
     i64 n = Url_base64((const u8*) in, strlen(in), out, sizeof(out));
     CHECK(n == (i64) strlen(want));
-    CHECK(strcmp(out, want) == 0);
+    CHECK(string_equals(out, want));
     bytes need = 4 * ((strlen(in) + 2) / 3);
     utf8 exact[64];
     CHECK(Url_base64((const u8*) in, strlen(in), exact, need + 1) == (i64) need);
@@ -664,15 +661,15 @@ static fn test_auth() {
     utf8 out[256];
     i64 n = Url_basicAuth("Aladdin", "open sesame", out, sizeof(out));
     CHECK(n == (i64) strlen("Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="));
-    CHECK(strcmp(out, "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==") == 0);
+    CHECK(string_equals(out, "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ=="));
 
     CHECK(Url_basicAuth(nullptr, nullptr, out, sizeof(out)) == (i64) strlen("Basic Og=="));
-    CHECK(strcmp(out, "Basic Og==") == 0);
+    CHECK(string_equals(out, "Basic Og=="));
 
     CHECK(Url_bearerAuth("abc.def", out, sizeof(out)) == (i64) strlen("Bearer abc.def"));
-    CHECK(strcmp(out, "Bearer abc.def") == 0);
+    CHECK(string_equals(out, "Bearer abc.def"));
     CHECK(Url_bearerAuth(nullptr, out, sizeof(out)) == 7);
-    CHECK(strcmp(out, "Bearer ") == 0);
+    CHECK(string_equals(out, "Bearer "));
 
     CHECK(Url_bearerAuth("token", out, 4) == -1);
     CHECK(Url_basicAuth("a", "b.sh", out, 4) == -1);
@@ -683,20 +680,20 @@ static fn test_build() {
     utf8 out[256];
     i64 n = Url_build("https", "example.com", 0, "/path", out, sizeof(out));
     CHECK(n == (i64) strlen("https://example.com/path"));
-    CHECK(strcmp(out, "https://example.com/path") == 0);
+    CHECK(string_equals(out, "https://example.com/path"));
 
     CHECK(Url_build("https", "example.com", 443, "/", out, sizeof(out)) > 0);
-    CHECK(strcmp(out, "https://example.com/") == 0);
+    CHECK(string_equals(out, "https://example.com/"));
     CHECK(Url_build("https", "example.com", 8443, "/x", out, sizeof(out)) > 0);
-    CHECK(strcmp(out, "https://example.com:8443/x") == 0);
+    CHECK(string_equals(out, "https://example.com:8443/x"));
     CHECK(Url_build("http", "h", 80, "/", out, sizeof(out)) > 0);
-    CHECK(strcmp(out, "http://h/") == 0);
+    CHECK(string_equals(out, "http://h/"));
     CHECK(Url_build("http", "h", 8080, "/", out, sizeof(out)) > 0);
-    CHECK(strcmp(out, "http://h:8080/") == 0);
+    CHECK(string_equals(out, "http://h:8080/"));
     CHECK(Url_build("http", "h", 0, "seg", out, sizeof(out)) > 0);
-    CHECK(strcmp(out, "http://h/seg") == 0);
+    CHECK(string_equals(out, "http://h/seg"));
     CHECK(Url_build(nullptr, nullptr, 0, nullptr, out, sizeof(out)) > 0);
-    CHECK(strcmp(out, "http:///") == 0);
+    CHECK(string_equals(out, "http:///"));
 
     CHECK(Url_build("https", "example.com", 0, "/path", out, 4) == -1);
     CHECK(Url_build("https", "example.com", 0, "/path", out, 0) == -1);
@@ -716,10 +713,10 @@ static i32 suite_url() {
     test_build();
 
     if (s_url_g_failures == 0) {
-        printf("url_test: all assertions held\n");
+        print("url_test: all assertions held");
         return 0;
     }
-    printf("url_test: %d FAILURES\n", s_url_g_failures);
+    print("url_test: ", s_url_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -755,7 +752,7 @@ static i32 s_websocket_smoke_g_checks = 0;
         s_websocket_smoke_g_checks++;                                                             \
         if (!(condition)) {                                                     \
             s_websocket_smoke_g_failures++;                                                       \
-            printf("  FAIL line %d: %s\n", __LINE__, #condition);               \
+            print("  FAIL line ", __LINE__, ": ", #condition);               \
         }                                                                       \
     } while (0)
 
@@ -828,14 +825,14 @@ static i32 s_websocket_smoke_peerRun(i32 readyWriteFd, u32 quietMillis) {
             break;
         used += (bytes) n;
         request[used] = '\0';
-        if (used >= 4u && strstr(request, "\r\n\r\n") != nullptr)
+        if (used >= 4u && string_contains(request, "\r\n\r\n"))
             break;
     }
-    const utf8 *key = strstr(request, "Sec-WebSocket-Key: ");
+    string key = string_find(request, "Sec-WebSocket-Key: ");
     if (key == nullptr)
         return 96;
     key += strlen("Sec-WebSocket-Key: ");
-    const utf8 *keyEnd = strstr(key, "\r\n");
+    string keyEnd = string_find(key, "\r\n");
     if (keyEnd == nullptr)
         return 97;
     utf8 value[64];
@@ -865,7 +862,7 @@ static i32 s_websocket_smoke_peerRun(i32 readyWriteFd, u32 quietMillis) {
     struct timespec quiet = { .tv_sec = (timestamp) (quietMillis / 1000u),
                               .tv_nsec = (i64) ((quietMillis % 1000u) * 1000000L) };
     nanosleep(&quiet, nullptr);
-    const utf8 *late = "late";
+    string late = "late";
     u8 header[4] = { 0x81u, 0x04u, 0u, 0u };
     if (!s_websocket_smoke_peerWrite(peer, header, 2u) || !s_websocket_smoke_peerWrite(peer, late, 4u))
         return 101;
@@ -878,7 +875,7 @@ static i32 s_websocket_smoke_peerRun(i32 readyWriteFd, u32 quietMillis) {
 
 /** An idle session must cost ~no CPU and must still wake on a late message. */
 static fn testIdleCost() {
-    printf("[1] idle cost: a quiet session must not burn CPU\n");
+    print("[1] idle cost: a quiet session must not burn CPU");
     const u32 quietMillis = 3000u;
     i32 fds[2];
     if (pipe(fds) != 0) {
@@ -919,8 +916,7 @@ static fn testIdleCost() {
     u64 cpuSpent = selfCpuMs() - cpuBefore;
     u64 elapsed = s2_nowMs() - started;
 
-    printf("  idled %llu ms over %u polls, self CPU %llu ms\n",
-           (u64) elapsed, polls, (u64) cpuSpent);
+    print("  idled ", (u64) elapsed, " ms over ", polls, " polls, self CPU ", (u64) cpuSpent, " ms");
     CHECK(cpuSpent < elapsed / 10u + 20u);
     CHECK(polls >= 20u);
     CHECK(message.kind == WS_MESSAGE_TEXT);
@@ -939,27 +935,27 @@ static fn testIdleCost() {
  * handshake and a foreign server's framing are proved.
  */
 static fn testLiveRoundTrip() {
-    const utf8 *url = getenv("WS_SMOKE_URL");
+    string url = getenv("WS_SMOKE_URL");
     if (url == nullptr || url[0] == '\0') {
-        printf("[2] live round-trip: SKIP (set WS_SMOKE_URL to run it)\n");
+        print("[2] live round-trip: SKIP (set WS_SMOKE_URL to run it)");
         return;
     }
-    printf("[2] live round-trip against %s\n", url);
+    print("[2] live round-trip against ", url);
     WebSocket client = WebSocket();
     WebSocketConfig config;
     memset(&config, 0, sizeof config);
     config.timeoutMs = 10000u;
     config.maxMessageBytes = 1u << 20;
     if (!WebSocket_open(&client, url, config)) {
-        printf("  open failed: %s\n", WebSocket_lastError(&client));
+        print("  open failed: ", WebSocket_lastError(&client));
         s_websocket_smoke_g_failures++;
         s_websocket_smoke_g_checks++;
         return;
     }
-    printf("  handshake accepted\n");
-    const utf8 *probe = "vexgraph-websocket-smoke";
+    print("  handshake accepted");
+    string probe = "vexgraph-websocket-smoke";
     CHECK(WebSocket_writeText(&client, probe, strlen(probe)));
-    const utf8 *second = "second-frame";
+    string second = "second-frame";
     CHECK(WebSocket_writeText(&client, second, strlen(second)));
     u64 started = s2_nowMs();
     WebSocketMessage message = WebSocket_poll(&client, 5000u);
@@ -969,12 +965,14 @@ static fn testLiveRoundTrip() {
         bytes shown = message.length < 120u ? message.length : 120u;
         bool echoed = message.length == strlen(probe) &&
                       memcmp(message.payload, probe, message.length) == 0;
-        printf("  first frame: %llu Bytes%s\n", (u64) message.length,
-               echoed ? " (echoed our probe)" : "");
-        printf("  payload: %.*s\n", (i32) shown, (const utf8*) message.payload);
+        print("  first frame: ", (u64) message.length, " Bytes", echoed ? " (echoed our probe)" : "");
+        utf8 preview[121];
+        memcpy(preview, message.payload, shown);
+        preview[shown] = '\0';
+        print("  payload: ", preview);
         CHECK(message.length > 0u);
     } else {
-        printf("  no frame: kind=%d error=%s\n", (i32) message.kind, message.error);
+        print("  no frame: kind=", (i32) message.kind, " error=", message.error);
         CHECK(message.kind == WS_MESSAGE_TEXT);
     }
     WebSocket_close(&client);
@@ -990,22 +988,22 @@ static fn testLiveRoundTrip() {
  */
 static fn testDiscordGateway() {
     if (getenv("WS_SMOKE_DISCORD") == nullptr) {
-        printf("[3] discord gateway: SKIP (set WS_SMOKE_DISCORD=1 to run it)\n");
+        print("[3] discord gateway: SKIP (set WS_SMOKE_DISCORD=1 to run it)");
         return;
     }
-    printf("[3] discord gateway, no token\n");
+    print("[3] discord gateway, no token");
     WebSocket client = WebSocket();
     WebSocketConfig config;
     memset(&config, 0, sizeof config);
     config.timeoutMs = 10000u;
     config.maxMessageBytes = 1u << 20;
     if (!WebSocket_open(&client, "wss://gateway.discord.gg/?v=10&encoding=json", config)) {
-        printf("  open failed: %s\n", WebSocket_lastError(&client));
+        print("  open failed: ", WebSocket_lastError(&client));
         s_websocket_smoke_g_failures++;
         s_websocket_smoke_g_checks++;
         return;
     }
-    printf("  handshake accepted\n");
+    print("  handshake accepted");
 
     WebSocketMessage hello = WebSocket_poll(&client, 5000u);
     CHECK(hello.kind == WS_MESSAGE_TEXT);
@@ -1013,21 +1011,19 @@ static fn testDiscordGateway() {
         memmem(hello.payload, hello.length, "\"op\":10", 7u) != nullptr;
     bool hasInterval = hello.kind == WS_MESSAGE_TEXT &&
         memmem(hello.payload, hello.length, "\"heartbeat_interval\"", 20u) != nullptr;
-    printf("  HELLO: %llu Bytes, op10=%s, heartbeat_interval=%s\n",
-           (u64) hello.length, isHello ? "yes" : "NO",
-           hasInterval ? "present" : "MISSING");
+    print("  HELLO: ", (u64) hello.length, " Bytes, op10=", isHello ? "yes" : "NO", ", heartbeat_interval=", hasInterval ? "present" : "MISSING");
     CHECK(isHello);
     CHECK(hasInterval);
 
-    const utf8 *beat = "{\"op\":1,\"d\":null}";
+    string beat = "{\"op\":1,\"d\":null}";
     CHECK(WebSocket_writeText(&client, beat, strlen(beat)));
     WebSocketMessage ack = WebSocket_poll(&client, 5000u);
     bool acked = ack.kind == WS_MESSAGE_TEXT &&
         memmem(ack.payload, ack.length, "\"op\":11", 7u) != nullptr;
-    printf("  heartbeat: kind=%d%s\n", (i32) ack.kind, acked ? ", op 11 ACK" : "");
+    print("  heartbeat: kind=", (i32) ack.kind, acked ? ", op 11 ACK" : "");
     CHECK(acked);
 
-    const utf8 *identify =
+    string identify =
         "{\"op\":2,\"d\":{\"token\":\"vexgraph-smoke-invalid\",\"intents\":0,"
         "\"properties\":{\"os\":\"macos\",\"browser\":\"vexgraph\","
         "\"device\":\"vexgraph\"}}}";
@@ -1036,26 +1032,24 @@ static fn testDiscordGateway() {
     bool invalidSession = refused.kind == WS_MESSAGE_TEXT &&
         memmem(refused.payload, refused.length, "\"op\":9", 6u) != nullptr;
     bool closed = refused.kind == WS_MESSAGE_CLOSE;
-    printf("  invalid IDENTIFY: kind=%d closeCode=%u%s\n", (i32) refused.kind,
-           (u32) refused.closeCode, invalidSession ? " (op 9 invalid session)" : "");
+    print("  invalid IDENTIFY: kind=", (i32) refused.kind, " closeCode=", (u32) refused.closeCode, invalidSession ? " (op 9 invalid session)" : "");
     CHECK(closed || invalidSession);
     if (closed)
-        printf("  refused with close code %u: \"%s\"\n",
-               (u32) WebSocket_closeCode(&client), WebSocket_closeReason(&client));
+        print("  refused with close code ", (u32) WebSocket_closeCode(&client), ": \"", WebSocket_closeReason(&client), "\"");
 
     CHECK(WebSocket_framesIn(&client) >= 2u);
     WebSocket_close(&client);
 }
 
 static i32 suite_websocket_smoke() {
-    printf("=== WebSocket smoke: idle cost, live round-trip, discord gateway ===\n");
+    print("=== WebSocket smoke: idle cost, live round-trip, discord gateway ===");
     signal(SIGPIPE, SIG_IGN);
     testIdleCost();
     testLiveRoundTrip();
     testDiscordGateway();
-    printf("%d checks, %d failed\n", s_websocket_smoke_g_checks, s_websocket_smoke_g_failures);
+    print(s_websocket_smoke_g_checks, " checks, ", s_websocket_smoke_g_failures, " failed");
     if (s_websocket_smoke_g_failures == 0)
-        printf("=== WebSocket smoke: ALL PASS ===\n");
+        print("=== WebSocket smoke: ALL PASS ===");
     return s_websocket_smoke_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -1089,26 +1083,43 @@ static i32 s_websocket_g_checks = 0;
         s_websocket_g_checks++;                                                             \
         if (!(condition)) {                                                     \
             s_websocket_g_failures++;                                                       \
-            printf("  FAIL line %d: %s\n", __LINE__, #condition);               \
+            print("  FAIL line ", __LINE__, ": ", #condition);               \
         }                                                                       \
     } while (0)
 
-/** Scenarios the scripted peer can play. Each one is one exchange. */
+/**
+ * Scenarios the scripted peer can play. Each one is one exchange.
+ *
+ * SCENARIO_ECHO_TEXT          - valid 101, one text frame, verify request shape
+ * SCENARIO_PING_THEN_TEXT     - ping (client must pong), then a text frame
+ * SCENARIO_FRAGMENTS          - one text message split across three frames
+ * SCENARIO_CLOSE              - close frame with code and reason
+ * SCENARIO_BINARY             - one binary frame with a NUL inside
+ * SCENARIO_BAD_ACCEPT         - 101 with a wrong accept hash
+ * SCENARIO_NOT_101            - 200 instead of 101
+ * SCENARIO_NO_UPGRADE         - 101 without Upgrade: websocket
+ * SCENARIO_MASKED_FRAME       - a server frame carrying a mask bit
+ * SCENARIO_CONTROL_TOO_LONG   - 126-byte control payload
+ * SCENARIO_STRAY_CONTINUATION - continuation with no start frame
+ * SCENARIO_LENGTH_HIGH_BIT    - 64-bit length with bit 63 set
+ * SCENARIO_BAD_UTF8           - text frame whose payload is not UTF-8
+ * SCENARIO_OVERSIZE           - frame larger than the client's cap
+ */
 typedef enum Scenario {
-    SCENARIO_ECHO_TEXT = 0, /** valid 101, one text frame, verify request shape */
-    SCENARIO_PING_THEN_TEXT, /** ping (client must pong), then a text frame */
-    SCENARIO_FRAGMENTS, /** one text message split across three frames */
-    SCENARIO_CLOSE, /** close frame with code and reason */
-    SCENARIO_BINARY, /** one binary frame with a NUL inside */
-    SCENARIO_BAD_ACCEPT, /** 101 with a wrong accept hash */
-    SCENARIO_NOT_101, /** 200 instead of 101 */
-    SCENARIO_NO_UPGRADE, /** 101 without Upgrade: websocket */
-    SCENARIO_MASKED_FRAME, /** a server frame carrying a mask bit */
-    SCENARIO_CONTROL_TOO_LONG, /** 126-byte control payload */
-    SCENARIO_STRAY_CONTINUATION, /** continuation with no start frame */
-    SCENARIO_LENGTH_HIGH_BIT, /** 64-bit length with bit 63 set */
-    SCENARIO_BAD_UTF8, /** text frame whose payload is not UTF-8 */
-    SCENARIO_OVERSIZE, /** frame larger than the client's cap */
+    SCENARIO_ECHO_TEXT = 0,
+    SCENARIO_PING_THEN_TEXT,
+    SCENARIO_FRAGMENTS,
+    SCENARIO_CLOSE,
+    SCENARIO_BINARY,
+    SCENARIO_BAD_ACCEPT,
+    SCENARIO_NOT_101,
+    SCENARIO_NO_UPGRADE,
+    SCENARIO_MASKED_FRAME,
+    SCENARIO_CONTROL_TOO_LONG,
+    SCENARIO_STRAY_CONTINUATION,
+    SCENARIO_LENGTH_HIGH_BIT,
+    SCENARIO_BAD_UTF8,
+    SCENARIO_OVERSIZE,
 } Scenario;
 
 /** --- Byte-level peer helpers (deliberately independent of the library) --- */
@@ -1171,23 +1182,23 @@ static bytes peerReadRequest(i32 fd, utf8 *dest, bytes cap) {
             break;
         used += (bytes) n;
         dest[used] = '\0';
-        if (strstr(dest, "\r\n\r\n") != nullptr)
+        if (string_contains(dest, "\r\n\r\n"))
             break;
     }
     return used;
 }
 
-static bool peerContains(const utf8 *haystack, const utf8 *needle) {
-    return strstr(haystack, needle) != nullptr;
+static bool peerContains(string haystack, string needle) {
+    return string_contains(haystack, needle);
 }
 
 /** The accept hash the client must verify: base64(SHA1(key || GUID)). */
-static bool peerAcceptHash(const utf8 *request, utf8 *out, bytes cap) {
-    const utf8 *key = strstr(request, "Sec-WebSocket-Key: ");
+static bool peerAcceptHash(string request, utf8 *out, bytes cap) {
+    string key = string_find(request, "Sec-WebSocket-Key: ");
     if (key == nullptr)
         return false;
     key += strlen("Sec-WebSocket-Key: ");
-    const utf8 *end = strstr(key, "\r\n");
+    string end = string_find(key, "\r\n");
     if (end == nullptr)
         return false;
     utf8 value[64];
@@ -1206,7 +1217,7 @@ static bool peerAcceptHash(const utf8 *request, utf8 *out, bytes cap) {
     return Url_base64(hash, CRYPTO_SHA1_DIGEST_SIZE, out, cap) > 0;
 }
 
-static bool peerRespond(i32 fd, i32 status, const utf8 *accept, bool upgrade,
+static bool peerRespond(i32 fd, i32 status, string accept, bool upgrade,
                         bool connection) {
     utf8 response[512];
     i32 written;
@@ -1303,7 +1314,7 @@ static i32 s_websocket_peerRun(Scenario scenario, i32 readyWriteFd) {
         return 0;
     }
 
-    const utf8 *greeting = "hello websocket";
+    string greeting = "hello websocket";
     switch (scenario) {
         case SCENARIO_ECHO_TEXT:
             if (!peerFrame(peer, true, WEBSOCKET_TEXT,
@@ -1448,7 +1459,7 @@ static i32 peerFinish(PeerContext *context) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-static bool openClient(WebSocket *client, const utf8 *url) {
+static bool openClient(WebSocket *client, string url) {
     WebSocketConfig config;
     memset(&config, 0, sizeof config);
     config.timeoutMs = WS_TEST_TIMEOUT_MS;
@@ -1458,7 +1469,7 @@ static bool openClient(WebSocket *client, const utf8 *url) {
 
 /** The happy path: handshake, one text frame, then a clean close. */
 static fn testTextExchange() {
-    printf("[1] handshake, masked client frame, text message\n");
+    print("[1] handshake, masked client frame, text message");
     utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_ECHO_TEXT, url, sizeof(url))) {
@@ -1489,7 +1500,7 @@ static fn testTextExchange() {
 
 /** A ping is answered by the client itself and never surfaces as a message. */
 static fn testPingPong() {
-    printf("[2] a ping is answered inline and the text still arrives\n");
+    print("[2] a ping is answered inline and the text still arrives");
     utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_PING_THEN_TEXT, url, sizeof(url))) {
@@ -1508,7 +1519,7 @@ static fn testPingPong() {
 
 /** Three frames must reassemble into one message. */
 static fn testFragments() {
-    printf("[3] continuation frames reassemble into one message\n");
+    print("[3] continuation frames reassemble into one message");
     utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_FRAGMENTS, url, sizeof(url))) {
@@ -1528,7 +1539,7 @@ static fn testFragments() {
 
 /** Binary payloads keep embedded NUL Bytes intact. */
 static fn testBinary() {
-    printf("[4] binary message keeps embedded NUL Bytes\n");
+    print("[4] binary message keeps embedded NUL Bytes");
     utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_BINARY, url, sizeof(url))) {
@@ -1550,7 +1561,7 @@ static fn testBinary() {
 
 /** A peer close reports its code and reason and ends the connection. */
 static fn testPeerClose() {
-    printf("[5] peer close reports code and reason\n");
+    print("[5] peer close reports code and reason");
     utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_CLOSE, url, sizeof(url))) {
@@ -1563,7 +1574,7 @@ static fn testPeerClose() {
     CHECK(message.kind == WS_MESSAGE_CLOSE);
     CHECK(message.closeCode == 1000u);
     CHECK(WebSocket_closeCode(&client) == 1000u);
-    CHECK(strcmp(WebSocket_closeReason(&client), "by") == 0);
+    CHECK(string_equals(WebSocket_closeReason(&client), "by"));
     CHECK(WebSocket_state(&client) == WEBSOCKET_CLOSED);
     WebSocket_close(&client);
     CHECK(peerFinish(&peer) == 0);
@@ -1571,8 +1582,8 @@ static fn testPeerClose() {
 
 /** Handshake refusals: a bad accept hash, a non-101, a missing Upgrade. */
 static fn testHandshakeRefusals() {
-    printf("[6] handshake refusals\n");
-    struct { Scenario scenario; const utf8 *label; } cases[] = {
+    print("[6] handshake refusals");
+    struct { Scenario scenario; string label; } cases[] = {
         { SCENARIO_BAD_ACCEPT, "bad accept hash" },
         { SCENARIO_NOT_101, "status 200" },
         { SCENARIO_NO_UPGRADE, "missing Upgrade" },
@@ -1618,7 +1629,7 @@ static i32 s_websocket_closedPort() {
 
 /** Unsupported URLs are refused before any socket is opened. */
 static fn testUrlRefusals() {
-    printf("[7] unsupported and malformed URLs\n");
+    print("[7] unsupported and malformed URLs");
     WebSocket client = WebSocket();
     WebSocketConfig config;
     memset(&config, 0, sizeof config);
@@ -1631,7 +1642,7 @@ static fn testUrlRefusals() {
     CHECK(!WebSocket_open(nullptr, "ws://127.0.0.1:1/", config));
     CHECK(!WebSocket_open(&client, nullptr, config));
     CHECK(!WebSocket_open(&client, "ws://127.0.0.1:1/live", config));
-    CHECK(strstr(WebSocket_lastError(&client), "connect failed") != nullptr);
+    CHECK(string_contains(WebSocket_lastError(&client), "connect failed"));
 
     i32 closed = s_websocket_closedPort();
     CHECK(closed > 0);
@@ -1639,14 +1650,14 @@ static fn testUrlRefusals() {
         utf8 secure[128];
         snprintf(secure, sizeof(secure), "wss://127.0.0.1:%d/live", closed);
         CHECK(!WebSocket_open(&client, secure, config));
-        CHECK(strstr(WebSocket_lastError(&client), "TLS connect failed") != nullptr);
+        CHECK(string_contains(WebSocket_lastError(&client), "TLS connect failed"));
         CHECK(WebSocket_state(&client) != WEBSOCKET_OPEN);
     }
     WebSocket empty = WebSocket();
     CHECK(WebSocket_state(nullptr) == WEBSOCKET_CLOSED);
     CHECK(!WebSocket_isOpen(nullptr));
-    CHECK(strcmp(WebSocket_lastError(nullptr), "") == 0);
-    CHECK(strcmp(WebSocket_closeReason(nullptr), "") == 0);
+    CHECK(string_equals(WebSocket_lastError(nullptr), ""));
+    CHECK(string_equals(WebSocket_closeReason(nullptr), ""));
     CHECK(WebSocket_closeCode(nullptr) == 1005u);
     CHECK(WebSocket_framesIn(nullptr) == 0u && WebSocket_framesOut(nullptr) == 0u);
     CHECK(WebSocket_maxMessageBytes(nullptr) == 0u);
@@ -1659,8 +1670,8 @@ static fn testUrlRefusals() {
 
 /** Protocol violations must fail closed with their OWN refusal, not any error. */
 static fn testHostileFrames() {
-    printf("[8] hostile frames fail closed on their own guard\n");
-    struct { Scenario scenario; const utf8 *label; const utf8 *expect; } cases[] = {
+    print("[8] hostile frames fail closed on their own guard");
+    struct { Scenario scenario; string label; string expect; } cases[] = {
         { SCENARIO_MASKED_FRAME, "masked server frame",
           "server frames must not be masked" },
         { SCENARIO_CONTROL_TOO_LONG, "oversize control frame",
@@ -1685,11 +1696,10 @@ static fn testHostileFrames() {
         CHECK(openClient(&client, url));
         WebSocketMessage message = WebSocket_poll(&client, 500u);
         if (message.kind != WS_MESSAGE_ERROR ||
-            strstr(message.error, cases[i].expect) == nullptr)
-            printf("  case %s: kind=%d error=\"%s\"\n", cases[i].label,
-                   (i32) message.kind, message.error);
+            !string_contains(message.error, cases[i].expect))
+            print("  case ", cases[i].label, ": kind=", (i32) message.kind, " error=\"", message.error, "\"");
         CHECK(message.kind == WS_MESSAGE_ERROR);
-        CHECK(strstr(message.error, cases[i].expect) != nullptr);
+        CHECK(string_contains(message.error, cases[i].expect));
         CHECK(WebSocket_state(&client) == WEBSOCKET_FAILED);
         CHECK(WebSocket_poll(&client, 10u).kind == WS_MESSAGE_ERROR);
         WebSocket_close(&client);
@@ -1700,7 +1710,7 @@ static fn testHostileFrames() {
 
 /** Outbound text must be valid UTF-8 and control payloads stay in budget. */
 static fn testOutboundRefusals() {
-    printf("[9] outbound refusals and projections\n");
+    print("[9] outbound refusals and projections");
     utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_ECHO_TEXT, url, sizeof(url))) {
@@ -1719,12 +1729,12 @@ static fn testOutboundRefusals() {
     utf8 text[256];
     bool truncated = true;
     WebSocket_toString(&client, text, sizeof(text), &truncated);
-    CHECK(strstr(text, "WebSocket {") != nullptr && strstr(text, "state=OPEN") != nullptr);
+    CHECK(string_contains(text, "WebSocket {") && string_contains(text, "state=OPEN"));
     WebSocket_toStringStruct(&client, text, sizeof(text), &truncated);
-    CHECK(strstr(text, "maxMessageBytes=") != nullptr && strstr(text, "messageOpcode=") != nullptr);
+    CHECK(string_contains(text, "maxMessageBytes=") && string_contains(text, "messageOpcode="));
     truncated = true;
     WebSocket_toString(nullptr, text, sizeof(text), &truncated);
-    CHECK(strcmp(text, "nullptr") == 0);
+    CHECK(string_equals(text, "nullptr"));
     utf8 tiny[8];
     WebSocket_toString(&client, tiny, sizeof(tiny), &truncated);
     CHECK(truncated);
@@ -1733,7 +1743,7 @@ static fn testOutboundRefusals() {
 }
 
 static i32 suite_websocket() {
-    printf("=== WebSocket owner ===\n");
+    print("=== WebSocket owner ===");
     signal(SIGPIPE, SIG_IGN);
     testTextExchange();
     testPingPong();
@@ -1744,9 +1754,9 @@ static i32 suite_websocket() {
     testUrlRefusals();
     testHostileFrames();
     testOutboundRefusals();
-    printf("%d checks, %d failed\n", s_websocket_g_checks, s_websocket_g_failures);
+    print(s_websocket_g_checks, " checks, ", s_websocket_g_failures, " failed");
     if (s_websocket_g_failures == 0)
-        printf("=== WebSocket owner: ALL PASS ===\n");
+        print("=== WebSocket owner: ALL PASS ===");
     return s_websocket_g_failures == 0 ? 0 : 1;
 }
 #undef WS_TEST_TIMEOUT_MS
@@ -1770,7 +1780,7 @@ static i32 s_arrays_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_arrays_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -1833,10 +1843,10 @@ static i32 suite_arrays() {
     CHECK(memcmp(buf, dst, sizeof buf) == 0);
 
     if (s_arrays_g_failures == 0) {
-        printf("arrays_test: all assertions held\n");
+        print("arrays_test: all assertions held");
         return 0;
     }
-    printf("arrays_test: %d FAILURES\n", s_arrays_g_failures);
+    print("arrays_test: ", s_arrays_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -1861,7 +1871,7 @@ static i32 s_random_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_random_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -1972,10 +1982,10 @@ static i32 suite_random() {
     Random_free(w);
 
     if (s_random_g_failures == 0) {
-        printf("random_test: all assertions held\n");
+        print("random_test: all assertions held");
         return 0;
     }
-    printf("random_test: %d FAILURES\n", s_random_g_failures);
+    print("random_test: ", s_random_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -2016,11 +2026,11 @@ static i32 suite_argon2() {
     assert(Argon2id_derive(&params, password, sizeof password, salt, sizeof salt,
                            secret, sizeof secret, associated, sizeof associated,
                            tag, sizeof tag));
-    static const utf8 *expected =
+    static string expected =
         "0d640df58d78766c08c037a34a8b53c9d01ef0452d75b65eb52520e96b01e659";
     utf8 hex[129];
     s_argon2_toHex(tag, 32u, hex);
-    assert(strcmp(hex, expected) == 0);
+    assert(string_equals(hex, expected));
 
     u8 again[ARGON2_TAG_MAX];
     assert(Argon2id_derive(&params, password, sizeof password, salt, sizeof salt,
@@ -2051,7 +2061,7 @@ static i32 suite_argon2() {
     assert(!Argon2id_derive(&params, nullptr, 0u, salt, sizeof salt,
                             nullptr, 0u, nullptr, 0u, tag, sizeof tag));
 
-    printf("argon2_test: OK\n");
+    print("argon2_test: OK");
     return 0;
 }
 
@@ -2060,7 +2070,7 @@ static i32 suite_argon2() {
 
 
 
-static fn roundTrip(const utf8 *text) {
+static fn roundTrip(string text) {
     u8 raw[64];
     bytes len = 0;
     assert(Base32_decode(text, strlen(text), raw, sizeof raw, &len));
@@ -2068,11 +2078,11 @@ static fn roundTrip(const utf8 *text) {
     bool cut = true;
     assert(Base32_encode(raw, len, back, sizeof back, &cut));
     assert(!cut);
-    assert(strcmp(back, text) == 0);
+    assert(string_equals(back, text));
 }
 
 static i32 suite_base32() {
-    static const struct { const utf8 *plain, *encoded; } cases[] = {
+    static const struct { string plain, encoded; } cases[] = {
         { "f",      "MY======" },
         { "fo",     "MZXQ====" },
         { "foo",    "MZXW6===" },
@@ -2086,7 +2096,7 @@ static i32 suite_base32() {
         assert(Base32_encode((const u8*) cases[i].plain, strlen(cases[i].plain),
                              out, sizeof out, &cut));
         assert(!cut);
-        assert(strcmp(out, cases[i].encoded) == 0);
+        assert(string_equals(out, cases[i].encoded));
         roundTrip(cases[i].encoded);
     }
 
@@ -2128,7 +2138,7 @@ static i32 suite_base32() {
     assert(truncated);
     assert(!Base32_encode(nullptr, 4, encoded, sizeof encoded, nullptr));
     assert(!Base32_decode(nullptr, 4, decoded, sizeof decoded, &n));
-    printf("base32_test: PASS\n");
+    print("base32_test: PASS");
     return 0;
 }
 
@@ -2150,22 +2160,22 @@ static fn s_blake2b_toHex(const u8 *data, bytes len, utf8 *out) {
     out[len * 2u] = '\0';
 }
 
-static fn checkDigest(const u8 *data, bytes len, const utf8 *hex) {
+static fn checkDigest(const u8 *data, bytes len, string hex) {
     utf8 got[129];
     s_blake2b_toHex(data, len, got);
-    assert(strcmp(got, hex) == 0);
+    assert(string_equals(got, hex));
 }
 
 static i32 suite_blake2b() {
     u8 out[BLAKE2B_DIGEST_MAX];
 
-    static const utf8 *abc =
+    static string abc =
         "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1"
         "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923";
     assert(Blake2b_digest("abc", 3u, BLAKE2B_DIGEST_DEFAULT, out, sizeof out));
     checkDigest(out, BLAKE2B_DIGEST_DEFAULT, abc);
 
-    static const utf8 *empty =
+    static string empty =
         "786a02f742015903c6c6fd852552d272912f4740e15847618a86e217f71f5419"
         "d25e1031afee585313896444934eb04b903a685b1448b755d56f701afe9be2ce";
     assert(Blake2b_digest("", 0u, BLAKE2B_DIGEST_DEFAULT, out, sizeof out));
@@ -2174,7 +2184,7 @@ static i32 suite_blake2b() {
     u8 key[BLAKE2B_KEY_MAX];
     for (u32 i = 0; i < BLAKE2B_KEY_MAX; ++i)
         key[i] = (u8) i;
-    static const utf8 *keyedEmpty =
+    static string keyedEmpty =
         "10ebb67700b1868efb4417987acf4690ae9d972fb7a590c2f02871799aaa4786"
         "b5e996e8f0f4eb981fc214b005f42d2ff4233499391653df7aefcbc13fc51568";
     Blake2b keyed = Blake2b_0();
@@ -2205,7 +2215,7 @@ static i32 suite_blake2b() {
     assert(!Blake2b_digest("abc", 3u, 0u, out, sizeof out));
     assert(!Blake2b_digest("abc", 3u, 65u, out, sizeof out));
 
-    printf("blake2b_test: OK\n");
+    print("blake2b_test: OK");
     return 0;
 }
 
@@ -2220,9 +2230,9 @@ static i32 suite_blake2b() {
 
 
 
-static bytes s_chacha20_fromHex(const utf8 *hex, u8 *out, bytes cap) {
+static bytes s_chacha20_fromHex(string hex, u8 *out, bytes cap) {
     bytes n = 0;
-    for (const utf8 *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
+    for (string p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
         u32 byte = 0;
         assert(sscanf(p, "%2x", &byte) == 1);
         assert(n < cap);
@@ -2246,17 +2256,17 @@ static i32 suite_chacha20() {
     assert(s_chacha20_fromHex("000000090000004a00000000", nonce, sizeof nonce) == 12u);
     u8 block[CHACHA20_BLOCK_SIZE];
     ChaCha20_block(block, key, 1u, nonce);
-    static const utf8 *blockHex =
+    static string blockHex =
         "10f1e7e4d13b5915500fdd1fa32071c4c7d1f4c733c068030422aa9ac3d46c4e"
         "d2826446079faa0914c2d705d98b02a2b5129cd1de164eb9cbd083e8a2503c4e";
     utf8 got[129];
     s_chacha20_toHex(block, sizeof block, got);
-    assert(strcmp(got, blockHex) == 0);
+    assert(string_equals(got, blockHex));
 
-    static const utf8 *plain =
+    static string plain =
         "Ladies and Gentlemen of the class of '99: If I could offer you only "
         "one tip for the future, sunscreen would be it.";
-    static const utf8 *cipherHex =
+    static string cipherHex =
         "6e2e359a2568f98041ba0728dd0d6981e97e7aec1d4360c20a27afccfd9fae0b"
         "f91b65c5524733ab8f593dabcd62b3571639d624e65152ab8f530c359f0861d8"
         "07ca0dbf500d6a6156a38e088a22b65e52bc514d16ccf806818ce91ab7793736"
@@ -2274,7 +2284,7 @@ static i32 suite_chacha20() {
     ChaCha20_xor(buffer, plainLen, key, 1u, nonce);
     assert(memcmp(buffer, plain, plainLen) == 0);
 
-    printf("chacha20_test: OK\n");
+    print("chacha20_test: OK");
     return 0;
 }
 
@@ -2290,9 +2300,9 @@ static i32 suite_chacha20() {
 
 
 
-static bytes s_chacha20poly1305_fromHex(const utf8 *hex, u8 *out, bytes cap) {
+static bytes s_chacha20poly1305_fromHex(string hex, u8 *out, bytes cap) {
     bytes n = 0;
-    for (const utf8 *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
+    for (string p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
         u32 byte = 0;
         assert(sscanf(p, "%2x", &byte) == 1);
         assert(n < cap);
@@ -2308,7 +2318,7 @@ static fn s_chacha20poly1305_toHex(const u8 *data, bytes len, utf8 *out) {
 }
 
 static i32 suite_chacha20poly1305() {
-    static const utf8 *plain =
+    static string plain =
         "Ladies and Gentlemen of the class of '99: If I could offer you only "
         "one tip for the future, sunscreen would be it.";
     u8 key[32], nonce[12], aad[12];
@@ -2316,12 +2326,12 @@ static i32 suite_chacha20poly1305() {
                    key, sizeof key) == 32u);
     assert(s_chacha20poly1305_fromHex("070000004041424344454647", nonce, sizeof nonce) == 12u);
     assert(s_chacha20poly1305_fromHex("50515253c0c1c2c3c4c5c6c7", aad, sizeof aad) == 12u);
-    static const utf8 *cipherHex =
+    static string cipherHex =
         "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d6"
         "3dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3"
         "692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7b"
         "c3ff4def08e4b7a9de576d26586cec64b6116";
-    static const utf8 *tagHex = "1ae10b594f09e26a7e902ecbd0600691";
+    static string tagHex = "1ae10b594f09e26a7e902ecbd0600691";
 
     u8 ciphertext[128], tag[16];
     bytes plainLen = strlen(plain);
@@ -2333,7 +2343,7 @@ static i32 suite_chacha20poly1305() {
     assert(memcmp(ciphertext, expected, plainLen) == 0);
     utf8 hex[33];
     s_chacha20poly1305_toHex(tag, sizeof tag, hex);
-    assert(strcmp(hex, tagHex) == 0);
+    assert(string_equals(hex, tagHex));
 
     u8 recovered[128];
     assert(ChaCha20Poly1305_decrypt(key, nonce, aad, sizeof aad,
@@ -2361,7 +2371,7 @@ static i32 suite_chacha20poly1305() {
     assert(!ChaCha20Poly1305_decrypt(key, nonce, otherAad, sizeof otherAad,
                                      ciphertext, plainLen, tag, recovered));
 
-    printf("chacha20poly1305_test: OK\n");
+    print("chacha20poly1305_test: OK");
     return 0;
 }
 
@@ -2370,31 +2380,31 @@ static i32 s_crypto_security_g_failures = 0;
 
 #define TEST_ASSERT(expr, msg) do { \
     if (!(expr)) { \
-        fprintf(stderr, "[crypto_security_test] FAIL: %s (line %d)\n", msg, __LINE__); \
+        fprint(stderr, "[crypto_security_test] FAIL: ", msg, " (line ", __LINE__, ")"); \
         s_crypto_security_g_failures++; \
     } else { \
-        printf("[crypto_security_test] PASS %s\n", msg); \
+        print("[crypto_security_test] PASS ", msg); \
     } \
 } while (0)
 
 /** Compares one-shot and chunked SHA-256 output with published NIST vectors. */
 static fn test_sha256_nist_vectors() {
-    printf("\n--- Testing NIST FIPS 180-4 SHA-256 Vectors ---\n");
+    print("\n--- Testing NIST FIPS 180-4 SHA-256 Vectors ---");
 
     utf8 hex1[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex("", 0, hex1);
-    TEST_ASSERT(strcmp(hex1, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == 0,
+    TEST_ASSERT(string_equals(hex1, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
                 "SHA-256 empty string matches NIST vector");
 
     utf8 hex2[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex("abc", 3, hex2);
-    TEST_ASSERT(strcmp(hex2, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0,
+    TEST_ASSERT(string_equals(hex2, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
                 "SHA-256 'abc' matches NIST vector");
 
-    const utf8 *v3 = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    string v3 = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     utf8 hex3[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex(v3, strlen(v3), hex3);
-    TEST_ASSERT(strcmp(hex3, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1") == 0,
+    TEST_ASSERT(string_equals(hex3, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
                 "SHA-256 56-byte message matches NIST vector");
 
     CryptoSha256 ctx;
@@ -2406,13 +2416,13 @@ static fn test_sha256_nist_vectors() {
     Crypto_sha256Final(&ctx, digestStream);
     utf8 hexStream[CRYPTO_SHA256_HEX_SIZE];
     Crypto_toHex(digestStream, CRYPTO_SHA256_DIGEST_SIZE, hexStream);
-    TEST_ASSERT(strcmp(hexStream, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0,
+    TEST_ASSERT(string_equals(hexStream, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
                 "SHA-256 streaming multi-chunk matches one-shot");
 }
 
 /** Checks equality results for equal buffers and differences at both ends. */
 static fn test_constant_time_equals() {
-    printf("\n--- Testing Constant-Time Equality Check ---\n");
+    print("\n--- Testing Constant-Time Equality Check ---");
     u8 a[32] = { 1, 2, 3, 4, 5, 6, 7, 8 };
     u8 b[32] = { 1, 2, 3, 4, 5, 6, 7, 8 };
     u8 c[32] = { 1, 2, 3, 4, 5, 6, 7, 9 };
@@ -2426,7 +2436,7 @@ static fn test_constant_time_equals() {
 
 /** Checks relational hash nonzero output, deterministic repeats, and distinction. */
 static fn test_relational_hash() {
-    printf("\n--- Testing Fast Relational Hash Mixers ---\n");
+    print("\n--- Testing Fast Relational Hash Mixers ---");
     u64 h1 = Crypto_hash64("transform.position", 18);
     u64 h2 = Crypto_hash64("transform.rotation", 18);
     u64 h3 = Crypto_hash64("transform.position", 18);
@@ -2442,7 +2452,7 @@ static fn test_relational_hash() {
 
 /** Checks seeded PRNG repeatability, successive values, and random-byte filling. */
 static fn test_prng() {
-    printf("\n--- Testing XorShift128+ PRNG Engine ---\n");
+    print("\n--- Testing XorShift128+ PRNG Engine ---");
     CryptoRng rng1, rng2;
     Crypto_rngInit(&rng1, 0xCAFEBABEDEADBEEFULL);
     Crypto_rngInit(&rng2, 0xCAFEBABEDEADBEEFULL);
@@ -2469,11 +2479,11 @@ static fn test_prng() {
 
 /** Checks lowercase hexadecimal encoding and byte-for-byte decode round trips. */
 static fn test_hex_conversion() {
-    printf("\n--- Testing Hex Serialization Helpers ---\n");
+    print("\n--- Testing Hex Serialization Helpers ---");
     u8 raw[4] = { 0xDE, 0xAD, 0xBE, 0xEF };
     utf8 hex[9];
     Crypto_toHex(raw, 4, hex);
-    TEST_ASSERT(strcmp(hex, "deadbeef") == 0, "toHex converts correctly to lowercase hex");
+    TEST_ASSERT(string_equals(hex, "deadbeef"), "toHex converts correctly to lowercase hex");
 
     u8 decoded[4];
     bytes count = Crypto_fromHex(hex, decoded, 4);
@@ -2483,7 +2493,7 @@ static fn test_hex_conversion() {
 
 /** Checks consumed/discarded TouchID tokens cannot verify successfully. */
 static fn test_touchid_security() {
-    printf("\n--- Testing Biometric TouchID Token Verification Protocol ---\n");
+    print("\n--- Testing Biometric TouchID Token Verification Protocol ---");
     TouchIDToken nullTok;
     memset(&nullTok, 0, sizeof nullTok);
     nullTok.consumed = true;
@@ -2495,7 +2505,7 @@ static fn test_touchid_security() {
 
 /** Runs crypto vectors, equality/hash/random/hex checks, and the TouchID token case. */
 static i32 suite_crypto_security() {
-    printf("=== Running Security & Cryptography Test Suite ===\n");
+    print("=== Running Security & Cryptography Test Suite ===");
 
     test_sha256_nist_vectors();
     test_constant_time_equals();
@@ -2504,7 +2514,7 @@ static i32 suite_crypto_security() {
     test_hex_conversion();
     test_touchid_security();
 
-    printf("\n=== Security & Cryptography Test Summary: %d failures ===\n", s_crypto_security_g_failures);
+    print("\n=== Security & Cryptography Test Summary: ", s_crypto_security_g_failures, " failures ===");
     return (s_crypto_security_g_failures == 0) ? 0 : 1;
 }
 #undef TEST_ASSERT
@@ -2534,18 +2544,18 @@ static i32 s_crypto_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_crypto_g_failures++;                                                  \
         }                                                                  \
     } while (0)
 
 /** Hashes a byte span and compares its hex digest with the supplied expectation. */
-static fn expect_hex(const_any data, bytes len, const utf8 *want) {
+static fn expect_hex(const_any data, bytes len, string want) {
     utf8 got[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex(data, len, got);
-    CHECK(strcmp(got, want) == 0);
-    if (strcmp(got, want) != 0)
-        printf("  sha256 got %s\n", got);
+    CHECK(string_equals(got, want));
+    if (!string_equals(got, want))
+        print("  sha256 got ", got);
 }
 
 /** Checks empty, i16, and multi-block SHA-256 results against known digests. */
@@ -2554,7 +2564,7 @@ static fn test_sha256_vectors() {
                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
     expect_hex("abc", 3,
                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    const utf8 *two =
+    string two =
         "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     expect_hex(two, strlen(two),
                "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
@@ -2572,8 +2582,7 @@ static fn test_sha256_million_a() {
     u8 digest[CRYPTO_SHA256_DIGEST_SIZE];
     Crypto_sha256Final(&ctx, digest);
     Crypto_toHex(digest, sizeof(digest), hex);
-    CHECK(strcmp(hex,
-                 "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0") == 0);
+    CHECK(string_equals(hex, "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"));
 }
 
 /** Compares one-shot hashing with varied streaming chunk sizes and zero-length update. */
@@ -2692,7 +2701,7 @@ static fn test_hex() {
     u8 Bytes[4] = { 0x00, 0x0f, 0xa5, 0xff };
     utf8 hex[9];
     Crypto_toHex(Bytes, 4, hex);
-    CHECK(strcmp(hex, "000fa5ff") == 0);
+    CHECK(string_equals(hex, "000fa5ff"));
 
     u8 back[4] = { 0 };
     CHECK(Crypto_fromHex(hex, back, sizeof(back)) == 4);
@@ -2743,10 +2752,10 @@ static i32 suite_crypto() {
     s_crypto_test_null_safety();
 
     if (s_crypto_g_failures == 0) {
-        printf("crypto_test: all assertions held\n");
+        print("crypto_test: all assertions held");
         return 0;
     }
-    printf("crypto_test: %d FAILURES\n", s_crypto_g_failures);
+    print("crypto_test: ", s_crypto_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -2762,9 +2771,9 @@ static i32 suite_crypto() {
 
 
 
-static bytes s_hkdf_fromHex(const utf8 *hex, u8 *out, bytes cap) {
+static bytes s_hkdf_fromHex(string hex, u8 *out, bytes cap) {
     bytes n = 0;
-    for (const utf8 *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
+    for (string p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
         u32 byte = 0;
         assert(sscanf(p, "%2x", &byte) == 1);
         assert(n < cap);
@@ -2779,10 +2788,10 @@ static fn s_hkdf_toHex(const u8 *data, bytes len, utf8 *out) {
     out[len * 2u] = '\0';
 }
 
-static fn check(const u8 *okm, bytes len, const utf8 *hex) {
+static fn check(const u8 *okm, bytes len, string hex) {
     utf8 got[512];
     s_hkdf_toHex(okm, len, got);
-    assert(strcmp(got, hex) == 0);
+    assert(string_equals(got, hex));
 }
 
 static i32 suite_hkdf() {
@@ -2793,7 +2802,7 @@ static i32 suite_hkdf() {
     Hkdf_extract(salt, sizeof salt, ikm, sizeof ikm, prk);
     utf8 prkHex[65];
     s_hkdf_toHex(prk, sizeof prk, prkHex);
-    assert(strcmp(prkHex, "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5") == 0);
+    assert(string_equals(prkHex, "077709362c2e32df0ddc3f0dc47bba6390b6c73bb50f9c3122ec844ad7c2b3e5"));
     Hkdf_expand(prk, info, sizeof info, okm, 42u);
     check(okm, 42u,
           "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf"
@@ -2820,7 +2829,7 @@ static i32 suite_hkdf() {
     u8 tooBig[8];
     (discard) tooBig;
 
-    printf("hkdf_test: OK\n");
+    print("hkdf_test: OK");
     return 0;
 }
 
@@ -2829,16 +2838,16 @@ static i32 suite_hkdf() {
 
 
 
-static fn expectHex(const u8 *d, bytes n, const utf8 *want) {
+static fn expectHex(const u8 *d, bytes n, string want) {
     utf8 h[65];
     Crypto_toHex(d, n, h);
-    assert(strcmp(h, want) == 0);
+    assert(string_equals(h, want));
 }
 
 static i32 suite_hmac() {
     u8 key20[20], out32[32], out20[20];
     memset(key20, 0x0b, sizeof key20);
-    const utf8 *data = "Hi There";
+    string data = "Hi There";
 
     Hmac_sha1(key20, sizeof key20, (const u8*) data, strlen(data), out20);
     expectHex(out20, sizeof out20, "b617318655057264e28bc0b6fb378c8ef146be00");
@@ -2874,7 +2883,7 @@ static i32 suite_hmac() {
     assert(!(out32[0] == 0 && out32[1] == 0 && out32[2] == 0 && out32[3] == 0));
     Hmac_sha1(nullptr, 4, (const u8*) data, 3, out20);
     Hmac_sha256(key20, sizeof key20, nullptr, 4, out32);
-    printf("hmac_test: PASS\n");
+    print("hmac_test: PASS");
     return 0;
 }
 
@@ -2895,14 +2904,14 @@ static i32 suite_hmac() {
 #define TEST_ACCOUNT "keychain-owner"
 
 static i32 suite_keychain() {
-    assert(strcmp(Keychain_codeName(KEYCHAIN_OK), "ok") == 0);
-    assert(strcmp(Keychain_codeName(KEYCHAIN_ABSENT), "absent") == 0);
-    assert(strcmp(Keychain_codeName(KEYCHAIN_DENIED), "denied") == 0);
-    assert(strcmp(Keychain_codeName(KEYCHAIN_UNSUPPORTED), "unsupported") == 0);
-    assert(strcmp(Keychain_codeName(KEYCHAIN_INVALID), "invalid") == 0);
-    assert(strcmp(Keychain_codeName(KEYCHAIN_TOO_SMALL), "too-small") == 0);
-    assert(strcmp(Keychain_codeName(KEYCHAIN_FULL), "full") == 0);
-    assert(strcmp(Keychain_codeName((KeychainCode) 999), "unknown") == 0);
+    assert(string_equals(Keychain_codeName(KEYCHAIN_OK), "ok"));
+    assert(string_equals(Keychain_codeName(KEYCHAIN_ABSENT), "absent"));
+    assert(string_equals(Keychain_codeName(KEYCHAIN_DENIED), "denied"));
+    assert(string_equals(Keychain_codeName(KEYCHAIN_UNSUPPORTED), "unsupported"));
+    assert(string_equals(Keychain_codeName(KEYCHAIN_INVALID), "invalid"));
+    assert(string_equals(Keychain_codeName(KEYCHAIN_TOO_SMALL), "too-small"));
+    assert(string_equals(Keychain_codeName(KEYCHAIN_FULL), "full"));
+    assert(string_equals(Keychain_codeName((KeychainCode) 999), "unknown"));
 
     assert(Keychain_store(nullptr, "a", (const u8*) "x", 1u) == KEYCHAIN_INVALID);
     assert(Keychain_store("s", nullptr, (const u8*) "x", 1u) == KEYCHAIN_INVALID);
@@ -2924,19 +2933,16 @@ static i32 suite_keychain() {
 
     if (!Keychain_isAvailable()) {
         assert(Keychain_load(TEST_SERVICE, TEST_ACCOUNT, buf, sizeof buf, &len) == KEYCHAIN_UNSUPPORTED);
-        fprintf(stderr, "keychain_test: no backend on this host; the seam reports UNSUPPORTED\n");
+        fprint(stderr, "keychain_test: no backend on this host; the seam reports UNSUPPORTED");
         return B_TEST_SKIP;
     }
 
     assert(Keychain_load(TEST_SERVICE, TEST_ACCOUNT, buf, sizeof buf, &len) == KEYCHAIN_ABSENT);
     assert(len == 0u);
 
-    const utf8 *optIn = getenv("DARKBASE_KEYCHAIN_TEST");
+    string optIn = getenv("DARKBASE_KEYCHAIN_TEST");
     if (optIn == nullptr || optIn[0] == '\0') {
-        fprintf(stderr,
-                "keychain_test: safe paths passed. NOT PROVEN: store/load/remove round trip,\n"
-                "  it writes to the real login keychain, so run it deliberately:\n"
-                "  DARKBASE_KEYCHAIN_TEST=1 ./tools/b.sh test keychain\n");
+        fprint(stderr, "keychain_test: safe paths passed. NOT PROVEN: store/load/remove round trip,\n  it writes to the real login keychain, so run it deliberately:\n  DARKBASE_KEYCHAIN_TEST=1 ./tools/b.sh test keychain");
         return B_TEST_SKIP;
     }
 
@@ -2969,7 +2975,7 @@ static i32 suite_keychain() {
     assert(Keychain_remove(TEST_SERVICE, TEST_ACCOUNT) == KEYCHAIN_OK);
     assert(Keychain_remove(TEST_SERVICE, TEST_ACCOUNT) == KEYCHAIN_ABSENT);
     assert(Keychain_load(TEST_SERVICE, TEST_ACCOUNT, loaded, sizeof loaded, &loadedLen) == KEYCHAIN_ABSENT);
-    printf("keychain_test: PASS (including the round trip)\n");
+    print("keychain_test: PASS (including the round trip)");
     return 0;
 }
 #undef _POSIX_C_SOURCE
@@ -2988,17 +2994,16 @@ static i32 suite_otpauth() {
     assert(OtpAuth_buildUri("Darkbase", "vex@example.com", secret, sizeof secret,
                             6u, 30u, uri, sizeof uri, &cut));
     assert(!cut);
-    printf("actual:   %s\n", uri);
-    assert(strcmp(uri,
-        "otpauth://totp/Darkbase:vex%40example.com?secret=MZXW6YTB"
-        "&issuer=Darkbase&algorithm=SHA1&digits=6&period=30") == 0);
+    print("actual:   ", uri);
+    assert(string_equals(uri, "otpauth://totp/Darkbase:vex%40example.com?secret=MZXW6YTB"
+        "&issuer=Darkbase&algorithm=SHA1&digits=6&period=30"));
 
     assert(OtpAuth_buildUri("My DB", "a:b.sh", secret, sizeof secret, 8u, 60u, uri, sizeof uri, &cut));
-    assert(strstr(uri, "My%20DB:a%3Ab") != nullptr);
-    assert(strstr(uri, "digits=8&period=60") != nullptr);
+    assert(string_contains(uri, "My%20DB:a%3Ab"));
+    assert(string_contains(uri, "digits=8&period=60"));
 
     assert(OtpAuth_buildUri("I", "a", secret, sizeof secret, 7u, 15u, uri, sizeof uri, &cut));
-    assert(strstr(uri, "digits=7&period=15") != nullptr);
+    assert(string_contains(uri, "digits=7&period=15"));
 
     utf8 tiny[16];
     memset(tiny, 'x', sizeof tiny);
@@ -3012,7 +3017,7 @@ static i32 suite_otpauth() {
     assert(!OtpAuth_buildUri("Darkbase", "vex", secret, sizeof secret, 5u, 30u, uri, sizeof uri, &cut));
     assert(!OtpAuth_buildUri("Darkbase", "vex", secret, sizeof secret, 9u, 30u, uri, sizeof uri, &cut));
     assert(!OtpAuth_buildUri("Darkbase", "vex", secret, sizeof secret, 6u, 0u, uri, sizeof uri, &cut));
-    printf("otpauth_test: PASS\n");
+    print("otpauth_test: PASS");
     return 0;
 }
 
@@ -3028,21 +3033,21 @@ static i32 suite_password() {
 
     assert(Password_deriveSha1("password", salt, 4, 1u, key, 20u));
     Crypto_toHex(key, 20u, hex);
-    assert(strcmp(hex, "0c60c80f961f0e71f3a9b524af6012062fe037a6") == 0);
+    assert(string_equals(hex, "0c60c80f961f0e71f3a9b524af6012062fe037a6"));
 
     assert(Password_deriveSha1("password", salt, 4, 2u, key, 20u));
     Crypto_toHex(key, 20u, hex);
-    assert(strcmp(hex, "ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957") == 0);
+    assert(string_equals(hex, "ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957"));
 
     assert(Password_deriveSha1("password", salt, 4, 4096u, key, 20u));
     Crypto_toHex(key, 20u, hex);
-    assert(strcmp(hex, "4b007901b765489abead49d926f721d065a429c1") == 0);
+    assert(string_equals(hex, "4b007901b765489abead49d926f721d065a429c1"));
 
-    const utf8 *longSalt = "saltSALTsaltSALTsaltSALTsaltSALTsalt";
+    string longSalt = "saltSALTsaltSALTsaltSALTsaltSALTsalt";
     assert(Password_deriveSha1("passwordPASSWORDpassword", (const u8*) longSalt,
                                strlen(longSalt), 4096u, key, 25u));
     Crypto_toHex(key, 25u, hex);
-    assert(strcmp(hex, "3d2eec4fe41c849b80c8d83662c0e44a8b291a964cf2f07038") == 0);
+    assert(string_equals(hex, "3d2eec4fe41c849b80c8d83662c0e44a8b291a964cf2f07038"));
 
     u8 message[8] = { 's', 'a', 'l', 't', 0, 0, 0, 1 };
     u8 expected[32], derived[32];
@@ -3074,7 +3079,7 @@ static i32 suite_password() {
     assert(!Password_deriveSha256("password", salt, 4, 1000u, nullptr, 32u));
     assert(!Password_generateSalt(s1, 4u));
     assert(!Password_verifySha256("password", salt, 4, 1000u, nullptr, 32u));
-    printf("password_test: PASS\n");
+    print("password_test: PASS");
     return 0;
 }
 
@@ -3084,7 +3089,7 @@ static i32 suite_password() {
 
 
 static i32 suite_password_verifier() {
-    PasswordVerifier pbkdf2 = Password_createVerifier(PASSWORD_KDF_PBKDF2_SHA256, "correct horse");
+    PasswordVerifier pbkdf2 = PasswordVerifier(PASSWORD_KDF_PBKDF2_SHA256, "correct horse");
     assert(PasswordVerifier_isValid(&pbkdf2));
     assert(PasswordVerifier_verify(&pbkdf2, "correct horse"));
     assert(!PasswordVerifier_verify(&pbkdf2, "wrong horse"));
@@ -3092,7 +3097,7 @@ static i32 suite_password_verifier() {
     assert(pbkdf2.memoryKiB == 0u);
     assert(pbkdf2.lanes == 0u);
 
-    PasswordVerifier argon2 = Password_createVerifier(PASSWORD_KDF_ARGON2ID, "correct horse");
+    PasswordVerifier argon2 = PasswordVerifier(PASSWORD_KDF_ARGON2ID, "correct horse");
     assert(PasswordVerifier_isValid(&argon2));
     assert(PasswordVerifier_verify(&argon2, "correct horse"));
     assert(!PasswordVerifier_verify(&argon2, "wrong horse"));
@@ -3111,11 +3116,11 @@ static i32 suite_password_verifier() {
     tampered.iterations = PASSWORD_ITERATIONS_MIN - 1u;
     assert(!PasswordVerifier_isValid(&tampered));
 
-    PasswordVerifier invalid = Password_createVerifier((PasswordKdf) 99u, "password");
+    PasswordVerifier invalid = PasswordVerifier((PasswordKdf) 99u, "password");
     assert(invalid.code == PASSWORD_CODE_UNSUPPORTED_KDF);
     assert(!PasswordVerifier_isValid(&invalid));
 
-    printf("password_verifier_test: PASS\n");
+    print("password_verifier_test: PASS");
     return 0;
 }
 
@@ -3129,9 +3134,9 @@ static i32 suite_password_verifier() {
 
 
 
-static bytes s_poly1305_fromHex(const utf8 *hex, u8 *out, bytes cap) {
+static bytes s_poly1305_fromHex(string hex, u8 *out, bytes cap) {
     bytes n = 0;
-    for (const utf8 *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
+    for (string p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
         u32 byte = 0;
         assert(sscanf(p, "%2x", &byte) == 1);
         assert(n < cap);
@@ -3150,13 +3155,13 @@ static i32 suite_poly1305() {
     u8 key[POLY1305_KEY_SIZE];
     assert(s_poly1305_fromHex("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b",
                    key, sizeof key) == POLY1305_KEY_SIZE);
-    static const utf8 *message = "Cryptographic Forum Research Group";
+    static string message = "Cryptographic Forum Research Group";
     u8 tag[POLY1305_TAG_SIZE];
     assert(Poly1305_tag(key, (const u8*) message, strlen(message), tag));
-    static const utf8 *expected = "a8061dc1305136c6c22b8baf0c0127a9";
+    static string expected = "a8061dc1305136c6c22b8baf0c0127a9";
     utf8 hex[33];
     s_poly1305_toHex(tag, sizeof tag, hex);
-    assert(strcmp(hex, expected) == 0);
+    assert(string_equals(hex, expected));
 
     u8 message2[37];
     for (bytes i = 0; i < sizeof message2; ++i)
@@ -3172,7 +3177,7 @@ static i32 suite_poly1305() {
     assert(Poly1305_final(&streamed, chunked));
     assert(memcmp(oneShot, chunked, sizeof oneShot) == 0);
 
-    printf("poly1305_test: OK\n");
+    print("poly1305_test: OK");
     return 0;
 }
 
@@ -3197,7 +3202,7 @@ static i32 s_secure_random_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_secure_random_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -3215,7 +3220,7 @@ static i32 suite_secure_random() {
     SecureRandom *sr = SecureRandom();
     CHECK(sr != nullptr);
     if (!sr) {
-        printf("secure_random_test: cannot allocate handle\n");
+        print("secure_random_test: cannot allocate handle");
         return 1;
     }
     SecureRandom_free(nullptr);
@@ -3263,10 +3268,10 @@ static i32 suite_secure_random() {
     SecureRandom_free(sr);
 
     if (s_secure_random_g_failures == 0) {
-        printf("secure_random_test: all property assertions held\n");
+        print("secure_random_test: all property assertions held");
         return 0;
     }
-    printf("secure_random_test: %d FAILURES\n", s_secure_random_g_failures);
+    print("secure_random_test: ", s_secure_random_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -3287,16 +3292,16 @@ static i32 suite_sha1() {
 
     Crypto_sha1("", 0, d);
     hex(d, sizeof d, h);
-    assert(strcmp(h, "da39a3ee5e6b4b0d3255bfef95601890afd80709") == 0);
+    assert(string_equals(h, "da39a3ee5e6b4b0d3255bfef95601890afd80709"));
 
     Crypto_sha1("abc", 3, d);
     hex(d, sizeof d, h);
-    assert(strcmp(h, "a9993e364706816aba3e25717850c26c9cd0d89d") == 0);
+    assert(string_equals(h, "a9993e364706816aba3e25717850c26c9cd0d89d"));
 
-    const utf8 *m = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    string m = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     Crypto_sha1(m, strlen(m), d);
     hex(d, sizeof d, h);
-    assert(strcmp(h, "84983e441c3bd26ebaae4aa1f95129e5e54670f1") == 0);
+    assert(string_equals(h, "84983e441c3bd26ebaae4aa1f95129e5e54670f1"));
 
     CryptoSha1 ctx = CryptoSha1();
     Crypto_sha1Init(&ctx);
@@ -3314,7 +3319,7 @@ static i32 suite_sha1() {
     Crypto_sha1(nullptr, 0, d);
     Crypto_sha1Final(nullptr, d);
     Crypto_sha1Init(nullptr);
-    printf("sha1_test: PASS\n");
+    print("sha1_test: PASS");
     return 0;
 }
 
@@ -3366,7 +3371,7 @@ static i32 suite_totp() {
     assert(Totp_code(nullptr, 0, 59u, 6u, TOTP_STEP_SECONDS_DEFAULT) == 0u);
     assert(!Totp_verify(nullptr, 0, 1u, 59u, 6u, TOTP_STEP_SECONDS_DEFAULT, 1, nullptr));
     assert(!Totp_verify(SECRET, sizeof SECRET - 1, 1u, 59u, 6u, 0u, 1, nullptr));
-    printf("totp_test: PASS\n");
+    print("totp_test: PASS");
     return 0;
 }
 
@@ -3395,7 +3400,7 @@ static fn test_piano_keys() {
 
     PianoKey_noteName(60, name, sizeof(name));
 
-    assert(strcmp(name, "C4") == 0);
+    assert(string_equals(name, "C4"));
 
     PianoState state = PianoState();
 
@@ -3569,7 +3574,7 @@ static fn test_hardware_event() {
 
 /** Runs headless owner checks for piano, turntable, gesture, gamepad, and events. */
 static i32 suite_hardware_input() {
-    printf("[Hardware Input Test] Starting test suite...\n");
+    print("[Hardware Input Test] Starting test suite...");
 
     test_piano_keys();
 
@@ -3581,7 +3586,7 @@ static i32 suite_hardware_input() {
 
     test_hardware_event();
 
-    printf("[Hardware Input Test] ALL TESTS PASSED\n");
+    print("[Hardware Input Test] ALL TESTS PASSED");
 
     return 0;
 }
@@ -3604,7 +3609,7 @@ static i32 s_input_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_input_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -3844,9 +3849,9 @@ static i32 suite_input() {
     Touch_shutdown();
 
     if (s_input_g_failures == 0)
-        printf("input_test: all checks passed\n");
+        print("input_test: all checks passed");
     else
-        printf("input_test: %d FAILURES\n", s_input_g_failures);
+        print("input_test: ", s_input_g_failures, " FAILURES");
     return s_input_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -3865,7 +3870,7 @@ static i32 s_key_map_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_key_map_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -4472,9 +4477,9 @@ static i32 suite_key_map() {
     test_modifier_breaks_sequence();
 
     if (s_key_map_g_failures == 0)
-        printf("key_map_test: all checks passed\n");
+        print("key_map_test: all checks passed");
     else
-        printf("key_map_test: %d FAILURES\n", s_key_map_g_failures);
+        print("key_map_test: ", s_key_map_g_failures, " FAILURES");
     return s_key_map_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -4507,7 +4512,7 @@ static inline SpinLock *Dispatch_lockMut(Dispatch *s)
 }
 
 #define REQUIRE(condition) do { if (!(condition)) { \
-    fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #condition); exit(1); \
+    fprint(stderr, "FAIL line ", __LINE__, ": ", #condition); exit(1); \
 } } while (0)
 
 
@@ -4718,7 +4723,7 @@ static i32 suite_dispatch() {
 #define CHECK(cond)                                                          \
     do {                                                                     \
         if(!(cond)) {                                                        \
-            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);  \
+            fprint(stderr, "FAIL ", __FILE__, ":", __LINE__, ": ", #cond);  \
             failures++;                                                      \
         }                                                                    \
     } while(0)
@@ -4842,9 +4847,9 @@ static i32 suite_reactive() {
     Reactive_free(nullptr);
 
     if (failures == 0)
-        printf("PASS reactive_test: fan-out, atomic set/drain, mid-fire remove, cross-thread, teardown\n");
+        print("PASS reactive_test: fan-out, atomic set/drain, mid-fire remove, cross-thread, teardown");
     else
-        fprintf(stderr, "FAIL reactive_test: %d assertion(s) failed\n", failures);
+        fprint(stderr, "FAIL reactive_test: ", failures, " assertion(s) failed");
     return failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -4877,7 +4882,7 @@ static i32 s_reactive_typed_g_checks = 0;
         s_reactive_typed_g_checks++;                                                       \
         if (!(cond)) {                                                    \
             s_reactive_typed_g_fail++;                                                     \
-            printf("  FAIL line %d: %s\n", __LINE__, #cond);              \
+            print("  FAIL line ", __LINE__, ": ", #cond);              \
         }                                                                 \
     } while (0)
 
@@ -4916,7 +4921,7 @@ static fn onSetInt(Reactive *r, pointer v, any ud) {
 
 /** Verifies a typed reactive begins at the same address as its raw Reactive base. */
 static fn testEmbedFirst() {
-    printf("[1] embed-first: a typed reactive* is a Reactive*\n");
+    print("[1] embed-first: a typed reactive* is a Reactive*");
     ReactiveInt *h = ReactiveInt(7);
     CHECK(h != nullptr);
     if (h) {
@@ -4928,7 +4933,7 @@ static fn testEmbedFirst() {
 
 /** Checks integer access, notifications/coalescing, raw writes, and negative values. */
 static fn testInt() {
-    printf("[2] int: set/get, exact old/new, coalescing, out-of-band write\n");
+    print("[2] int: set/get, exact old/new, coalescing, out-of-band write");
     ReactiveInt *h = ReactiveInt(10);
     CHECK(h != nullptr);
     if (!h)
@@ -4966,7 +4971,7 @@ static fn testInt() {
 
 /** Checks boolean reactive round trips and the null getter default. */
 static fn testBool() {
-    printf("[3] bool\n");
+    print("[3] bool");
     ReactiveBool *b = ReactiveBool(false);
     CHECK(b != nullptr);
     if (!b)
@@ -4982,7 +4987,7 @@ static fn testBool() {
 
 /** Checks d64 round trips preserve signed zero and NaN payload meaning. */
 static fn testf64() {
-    printf("[4] d64: bit-exact round trip, incl. -0.0 and NaN\n");
+    print("[4] d64: bit-exact round trip, incl. -0.0 and NaN");
     Reactivef64 *d = Reactivef64(1.5);
     CHECK(d != nullptr);
     if (!d)
@@ -5007,7 +5012,7 @@ static fn testf64() {
 
 /** Checks borrowed string-pointer storage, rebinding notifications, and same-pointer writes. */
 static fn testString() {
-    printf("[5] string: pointer word, rebind is a change\n");
+    print("[5] string: pointer word, rebind is a change");
     const u8 *a = (const u8*) "hello";
     const u8 *b = (const u8*) "world";
     ReactiveString *s = ReactiveString(a);
@@ -5032,7 +5037,7 @@ static fn testString() {
 
 /** Checks the object-family constructor chooser, typed object rebind, and merged probable constructor. */
 static fn testObjectAndProbable() {
-    printf("[6] object and probable constructor choosers\n");
+    print("[6] object and probable constructor choosers");
     Reactive(Vec2) *emptyVec2 = Reactive(Vec2)();
     Reactive(Vec4) *emptyVec4 = Reactive(Vec4)();
     Reactive(Rectangle) *emptyRectangle = Reactive(Rectangle)();
@@ -5077,7 +5082,7 @@ static fn testObjectAndProbable() {
 
 /** Exercises null-safe setters, getters, and destructors for each typed reactive. */
 static fn testNull() {
-    printf("[7] null-safety\n");
+    print("[7] null-safety");
     ReactiveInt_set(nullptr, 1);
     CHECK(ReactiveInt_get(nullptr) == 0);
     ReactiveBool_set(nullptr, true);
@@ -5094,7 +5099,7 @@ static fn testNull() {
 
 /** Runs typed reactive embedding, scalar behavior, notifications, and null-safety cases. */
 static i32 suite_reactive_typed() {
-    printf("=== Reactive (typed) Test Suite ===\n\n");
+    print("=== Reactive (typed) Test Suite ===\n");
 
     testEmbedFirst();
     testInt();
@@ -5104,9 +5109,9 @@ static i32 suite_reactive_typed() {
     testObjectAndProbable();
     testNull();
 
-    printf("\n%d checks, %d failed\n", s_reactive_typed_g_checks, s_reactive_typed_g_fail);
+    print("\n", s_reactive_typed_g_checks, " checks, ", s_reactive_typed_g_fail, " failed");
     if (s_reactive_typed_g_fail == 0)
-        printf("=== Reactive Typed Test Suite: ALL PASS ===\n");
+        print("=== Reactive Typed Test Suite: ALL PASS ===");
     return s_reactive_typed_g_fail == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -5129,7 +5134,7 @@ static i32 s_equals_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_equals_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -5176,10 +5181,10 @@ static i32 suite_equals() {
     CHECK(!isEquallyNamed(nullptr, nullptr, nullptr));
 
     if (s_equals_g_failures == 0) {
-        printf("equals_test: all assertions held\n");
+        print("equals_test: all assertions held");
         return 0;
     }
-    printf("equals_test: %d FAILURES\n", s_equals_g_failures);
+    print("equals_test: ", s_equals_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -5194,7 +5199,7 @@ static i32 s_fn_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_fn_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -5249,10 +5254,10 @@ static i32 suite_fn() {
     CHECK(Function_getCall(&failedBind) == nullptr);
 
     if (s_fn_g_failures == 0) {
-        printf("fn_test: all assertions held\n");
+        print("fn_test: all assertions held");
         return 0;
     }
-    printf("fn_test: %d FAILURES\n", s_fn_g_failures);
+    print("fn_test: ", s_fn_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -5273,7 +5278,7 @@ static i32 s_free_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_free_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -5327,10 +5332,10 @@ static i32 suite_free() {
     CHECK(1);
 
     if (s_free_g_failures == 0) {
-        printf("free_test: all assertions held\n");
+        print("free_test: all assertions held");
         return 0;
     }
-    printf("free_test: %d FAILURES\n", s_free_g_failures);
+    print("free_test: ", s_free_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -5341,11 +5346,11 @@ static i32 suite_free() {
 
 
 static i32 s_vexhome_g_failures = 0;
-#define CHECK(cond) do{ if(!(cond)){ printf("FAIL %s:%d %s\n",__FILE__,__LINE__,#cond); s_vexhome_g_failures++; } }while(0)
+#define CHECK(cond) do{ if(!(cond)){ print("FAIL ", __FILE__, ":", __LINE__, " ", #cond); s_vexhome_g_failures++; } }while(0)
 
 /* Creates a per-process temporary root and points VEX_HOME at it for the test. */
 static fn setup_temp_vexhome(utf8 *tmpdir, bytes tmpdir_sz) {
-    const utf8 *tmp_base = getenv("TMPDIR");
+    string tmp_base = getenv("TMPDIR");
     if (!tmp_base || *tmp_base == '\0')
         tmp_base = "/tmp";
     snprintf(tmpdir, tmpdir_sz, "%s/vexhome_test_%d", tmp_base, getpid());
@@ -5355,7 +5360,7 @@ static fn setup_temp_vexhome(utf8 *tmpdir, bytes tmpdir_sz) {
 }
 
 /* Removes the temporary VEX_HOME override and deletes its test directory. */
-static fn teardown_temp_vexhome(const utf8 *tmpdir) {
+static fn teardown_temp_vexhome(string tmpdir) {
     unsetenv("VEX_HOME");
     File_delete(tmpdir);
 }
@@ -5368,12 +5373,12 @@ static fn testVexHomeCache() {
     bool ok = VexHome_cacheEnsure("testsub");
     CHECK(ok);
 
-    const utf8 *cache_dir = VexHome_cache("testsub");
+    string cache_dir = VexHome_cache("testsub");
     CHECK(cache_dir != nullptr);
     CHECK(File_exists(cache_dir));
     CHECK(File_isDirectory(cache_dir));
 
-    const utf8 *index_path = VexHome_cacheIndex("testsub");
+    string index_path = VexHome_cacheIndex("testsub");
     CHECK(index_path != nullptr);
     CHECK(File_exists(index_path));
 
@@ -5385,14 +5390,14 @@ static fn testVexHomeCache() {
     buf[n] = '\0';
     File_close(f);
 
-    CHECK(strstr(buf, "# vexgraph cache index") != nullptr);
-    CHECK(strstr(buf, "subsystem = testsub") != nullptr);
-    CHECK(strstr(buf, "version = 1") != nullptr);
-    CHECK(strstr(buf, "created = ") != nullptr);
+    CHECK(string_contains(buf, "# vexgraph cache index"));
+    CHECK(string_contains(buf, "subsystem = testsub"));
+    CHECK(string_contains(buf, "version = 1"));
+    CHECK(string_contains(buf, "created = "));
 
     f = File_open(index_path, FILE_MODE_WRITE | FILE_MODE_TRUNCATE);
     CHECK(f != nullptr);
-    const utf8 *edited = "# edited by test\n[cache]\nsubsystem = testsub\ncreated = 2024-01-01\nversion = 99\n";
+    string edited = "# edited by test\n[cache]\nsubsystem = testsub\ncreated = 2024-01-01\nversion = 99\n";
     i64 w = File_write(f, edited, (i64)strlen(edited));
     CHECK(w == (i64)strlen(edited));
     File_close(f);
@@ -5407,22 +5412,22 @@ static fn testVexHomeCache() {
     buf[n] = '\0';
     File_close(f);
 
-    CHECK(strstr(buf, "# edited by test") != nullptr);
-    CHECK(strstr(buf, "version = 99") != nullptr);
-    CHECK(strstr(buf, "created = 2024-01-01") != nullptr);
+    CHECK(string_contains(buf, "# edited by test"));
+    CHECK(string_contains(buf, "version = 99"));
+    CHECK(string_contains(buf, "created = 2024-01-01"));
 
-    const utf8 *root_cache = VexHome_cache(nullptr);
+    string root_cache = VexHome_cache(nullptr);
     CHECK(root_cache != nullptr);
-    CHECK(strstr(root_cache, "/cache") != nullptr);
-    CHECK(strstr(root_cache, "/testsub") == nullptr);
+    CHECK(string_contains(root_cache, "/cache"));
+    CHECK(!string_contains(root_cache, "/testsub"));
 
-    const utf8 *empty_cache = VexHome_cache("");
+    string empty_cache = VexHome_cache("");
     CHECK(empty_cache != nullptr);
-    CHECK(strcmp(root_cache, empty_cache) == 0);
+    CHECK(string_equals(root_cache, empty_cache));
 
-    const utf8 *root_index = VexHome_cacheIndex(nullptr);
+    string root_index = VexHome_cacheIndex(nullptr);
     CHECK(root_index != nullptr);
-    CHECK(strstr(root_index, "/cache/dictionary.ini") != nullptr);
+    CHECK(string_contains(root_index, "/cache/dictionary.ini"));
 
     utf8 tmpdir2[FILE_PATH_MAX];
     setup_temp_vexhome(tmpdir2, sizeof(tmpdir2));
@@ -5430,7 +5435,7 @@ static fn testVexHomeCache() {
     ok = VexHome_ensure();
     CHECK(ok);
 
-    const utf8 *cache_after_ensure = VexHome_cache(nullptr);
+    string cache_after_ensure = VexHome_cache(nullptr);
     CHECK(File_exists(cache_after_ensure));
     CHECK(File_isDirectory(cache_after_ensure));
 
@@ -5439,9 +5444,9 @@ static fn testVexHomeCache() {
     utf8 tmpdir3[FILE_PATH_MAX];
     setup_temp_vexhome(tmpdir3, sizeof(tmpdir3));
 
-    const utf8 *root = VexHome_root();
+    string root = VexHome_root();
     CHECK(root != nullptr);
-    CHECK(strcmp(root, tmpdir3) == 0);
+    CHECK(string_equals(root, tmpdir3));
 
     teardown_temp_vexhome(tmpdir3);
 
@@ -5453,39 +5458,39 @@ static fn testVexHomePathsPrefix() {
     utf8 tmpdir[FILE_PATH_MAX];
     setup_temp_vexhome(tmpdir, sizeof(tmpdir));
 
-    const utf8 *root = VexHome_root();
+    string root = VexHome_root();
     CHECK(root != nullptr);
-    CHECK(strncmp(root, tmpdir, strlen(tmpdir)) == 0);
+    CHECK(string_startsWith(root, tmpdir, strlen(tmpdir)));
 
-    const utf8 *projects = VexHome_projects();
+    string projects = VexHome_projects();
     CHECK(projects != nullptr);
-    CHECK(strncmp(projects, tmpdir, strlen(tmpdir)) == 0);
-    CHECK(strstr(projects, "/projects") != nullptr);
+    CHECK(string_startsWith(projects, tmpdir, strlen(tmpdir)));
+    CHECK(string_contains(projects, "/projects"));
 
-    const utf8 *logs = VexHome_logs();
+    string logs = VexHome_logs();
     CHECK(logs != nullptr);
-    CHECK(strncmp(logs, tmpdir, strlen(tmpdir)) == 0);
-    CHECK(strstr(logs, "/logs") != nullptr);
+    CHECK(string_startsWith(logs, tmpdir, strlen(tmpdir)));
+    CHECK(string_contains(logs, "/logs"));
 
-    const utf8 *fonts = VexHome_fonts();
+    string fonts = VexHome_fonts();
     CHECK(fonts != nullptr);
-    CHECK(strncmp(fonts, tmpdir, strlen(tmpdir)) == 0);
-    CHECK(strstr(fonts, "/fonts") != nullptr);
+    CHECK(string_startsWith(fonts, tmpdir, strlen(tmpdir)));
+    CHECK(string_contains(fonts, "/fonts"));
 
-    const utf8 *placeholder = VexHome_placeholder();
+    string placeholder = VexHome_placeholder();
     CHECK(placeholder != nullptr);
-    CHECK(strncmp(placeholder, tmpdir, strlen(tmpdir)) == 0);
-    CHECK(strstr(placeholder, "/placeholder") != nullptr);
+    CHECK(string_startsWith(placeholder, tmpdir, strlen(tmpdir)));
+    CHECK(string_contains(placeholder, "/placeholder"));
 
-    const utf8 *cache = VexHome_cache("subsys");
+    string cache = VexHome_cache("subsys");
     CHECK(cache != nullptr);
-    CHECK(strncmp(cache, tmpdir, strlen(tmpdir)) == 0);
-    CHECK(strstr(cache, "/cache/subsys") != nullptr);
+    CHECK(string_startsWith(cache, tmpdir, strlen(tmpdir)));
+    CHECK(string_contains(cache, "/cache/subsys"));
 
-    const utf8 *cache_index = VexHome_cacheIndex("subsys");
+    string cache_index = VexHome_cacheIndex("subsys");
     CHECK(cache_index != nullptr);
-    CHECK(strncmp(cache_index, tmpdir, strlen(tmpdir)) == 0);
-    CHECK(strstr(cache_index, "/cache/subsys/dictionary.ini") != nullptr);
+    CHECK(string_startsWith(cache_index, tmpdir, strlen(tmpdir)));
+    CHECK(string_contains(cache_index, "/cache/subsys/dictionary.ini"));
 
     teardown_temp_vexhome(tmpdir);
 }
@@ -5495,9 +5500,9 @@ static i32 suite_vexhome() {
     testVexHomeCache();
     testVexHomePathsPrefix();
     if (s_vexhome_g_failures == 0)
-        printf("vexhome_test: all checks passed\n");
+        print("vexhome_test: all checks passed");
     else
-        printf("vexhome_test: %d FAILURES\n", s_vexhome_g_failures);
+        print("vexhome_test: ", s_vexhome_g_failures, " FAILURES");
     return s_vexhome_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -5533,22 +5538,18 @@ static inline i32 Point_y(const Point *s)
 
 static fn test_radix_sort() {
     u32 a32[256];
-    for (i32 i = 0; i < 256; i++) {
+    for (i32 i = 0; i < 256; i++)
         a32[i] = (u32) ((255 - i) * 179424673u + 37u);
-    }
     assert(Sort_radixSortUint32(a32, 256u));
-    for (i32 i = 0; i < 255; i++) {
+    for (i32 i = 0; i < 255; i++)
         assert(a32[i] <= a32[i + 1]);
-    }
 
     u64 a64[256];
-    for (i32 i = 0; i < 256; i++) {
+    for (i32 i = 0; i < 256; i++)
         a64[i] = ((u64) (255 - i) << 32) | (u64) ((i * 31337) ^ 0xDEADBEEFULL);
-    }
     assert(Sort_radixSortUint64(a64, 256u));
-    for (i32 i = 0; i < 255; i++) {
+    for (i32 i = 0; i < 255; i++)
         assert(a64[i] <= a64[i + 1]);
-    }
 
     u64 keys[64];
     any values[64];
@@ -5714,7 +5715,7 @@ static fn test_tree_sit() {
 }
 
 static i32 suite_algo_suite() {
-    printf("[Algo Suite Test] Starting test suite...\n");
+    print("[Algo Suite Test] Starting test suite...");
     assert(Memory_init(0u));
     test_radix_sort();
     test_dijkstra();
@@ -5723,7 +5724,7 @@ static i32 suite_algo_suite() {
     test_bvh();
     test_tree_sit();
     Memory_freeAll();
-    printf("[Algo Suite Test] ALL TESTS PASSED\n");
+    print("[Algo Suite Test] ALL TESTS PASSED");
     return 0;
 }
 
@@ -5751,7 +5752,7 @@ static i32 s_bvh_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_bvh_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -5921,10 +5922,10 @@ static i32 suite_bvh() {
     test_degenerate();
 
     if (s_bvh_g_failures == 0) {
-        printf("bvh_test: all assertions held\n");
+        print("bvh_test: all assertions held");
         return 0;
     }
-    printf("bvh_test: %d FAILURES\n", s_bvh_g_failures);
+    print("bvh_test: ", s_bvh_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -5954,7 +5955,7 @@ static i32 s_dijkstra_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_dijkstra_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -6081,10 +6082,10 @@ static i32 suite_dijkstra() {
     test_chain();
 
     if (s_dijkstra_g_failures == 0) {
-        printf("dijkstra_test: all assertions held\n");
+        print("dijkstra_test: all assertions held");
         return 0;
     }
-    printf("dijkstra_test: %d FAILURES\n", s_dijkstra_g_failures);
+    print("dijkstra_test: ", s_dijkstra_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -6113,7 +6114,7 @@ static i32 s_kd_tree_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_kd_tree_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -6275,10 +6276,10 @@ static i32 suite_kd_tree() {
     test_radius_boundary_and_duplicates();
 
     if (s_kd_tree_g_failures == 0) {
-        printf("kd_tree_test: all assertions held\n");
+        print("kd_tree_test: all assertions held");
         return 0;
     }
-    printf("kd_tree_test: %d FAILURES\n", s_kd_tree_g_failures);
+    print("kd_tree_test: ", s_kd_tree_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -6306,7 +6307,7 @@ static i32 s_radix_sort_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_radix_sort_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -6447,10 +6448,10 @@ static i32 suite_radix_sort() {
     Memory_freeAll();
 
     if (s_radix_sort_g_failures == 0) {
-        printf("sort_radix_test: all assertions held\n");
+        print("sort_radix_test: all assertions held");
         return 0;
     }
-    printf("sort_radix_test: %d FAILURES\n", s_radix_sort_g_failures);
+    print("sort_radix_test: ", s_radix_sort_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -6479,7 +6480,7 @@ static i32 s_segment_index_g_fail = 0;
 static i32 s_segment_index_g_checks = 0;
 
 ;;GETTER
-static inline const utf8 *SegmentEntry_name(const SegmentEntry *s)
+static inline string SegmentEntry_name(const SegmentEntry *s)
 {
     return (*s).name;
 }
@@ -6501,13 +6502,13 @@ static inline u32 SegmentMatch_entry(const SegmentMatch *s)
         s_segment_index_g_checks++;                                                       \
         if (!(cond)) {                                                    \
             s_segment_index_g_fail++;                                                     \
-            printf("  FAIL line %d: %s\n", __LINE__, #cond);              \
+            print("  FAIL line ", __LINE__, ": ", #cond);              \
         }                                                                 \
     } while (0)
 
 /** Fetch the name of the entry a match points at (via the index's entry row). */
 /** Resolves a match's stored field index to its fixture name for readable assertions. */
-static const utf8 *matchName(const SegmentIndex *index, const SegmentMatch *m) {
+static string matchName(const SegmentIndex *index, const SegmentMatch *m) {
     const SegmentEntry *e = (const SegmentEntry*) ChunkedList_slot(SegmentIndex_entries(index), SegmentMatch_entry(m));
     return e ? SegmentEntry_name(e) : "";
 }
@@ -6527,7 +6528,7 @@ static fn seed(SegmentIndex *index) {
 
 /** Checks name segmentation for ordinary, dotted, empty, and malformed names. */
 static fn testSplitter() {
-    printf("[1] the '.' splitter\n");
+    print("[1] the '.' splitter");
 
     CHECK(SegmentIndex_segmentCount("health") == 1u);
     CHECK(SegmentIndex_segmentCount("character.position") == 2u);
@@ -6542,9 +6543,9 @@ static fn testSplitter() {
     CHECK(SegmentIndex_segmentCount("abcdefghijklmnopqrstuvw") == 1u);
 
     utf8 out[SEGMENT_NAME_BYTES];
-    CHECK(SegmentIndex_segment("a.b.c", 0u, out, sizeof(out)) == 1 && strcmp(out, "a") == 0);
-    CHECK(SegmentIndex_segment("a.b.c", 2u, out, sizeof(out)) == 1 && strcmp(out, "c") == 0);
-    CHECK(SegmentIndex_segment("panel.fill", 1u, out, sizeof(out)) == 4 && strcmp(out, "fill") == 0);
+    CHECK(SegmentIndex_segment("a.b.c", 0u, out, sizeof(out)) == 1 && string_equals(out, "a"));
+    CHECK(SegmentIndex_segment("a.b.c", 2u, out, sizeof(out)) == 1 && string_equals(out, "c"));
+    CHECK(SegmentIndex_segment("panel.fill", 1u, out, sizeof(out)) == 4 && string_equals(out, "fill"));
     CHECK(SegmentIndex_segment("a.b.c", 3u, out, sizeof(out)) == -1);
     CHECK(SegmentIndex_segment("a.b.c", 0u, out, 0u) == -1);
     CHECK(SegmentIndex_segment(nullptr, 0u, out, sizeof(out)) == -1);
@@ -6552,7 +6553,7 @@ static fn testSplitter() {
 
 /** Verifies index construction and lookup of the seeded field names. */
 static fn testBuild() {
-    printf("[2] index build + getters + null-safety\n");
+    print("[2] index build + getters + null-safety");
 
     SegmentIndex *index = SegmentIndex_0();
     CHECK(index != nullptr);
@@ -6579,7 +6580,7 @@ static fn testBuild() {
 
 /** Checks candidate ranking prefers the most specific matching field path. */
 static fn testRanking() {
-    printf("[3] ranked phrase search: exact > suffix > contains\n");
+    print("[3] ranked phrase search: exact > suffix > contains");
 
     SegmentIndex *index = SegmentIndex_0();
     if (!index) {
@@ -6593,33 +6594,33 @@ static fn testRanking() {
 
     bytes n = SegmentIndex_query(index, "b.c", out, 8u, &truncated);
     CHECK(n == 4u && truncated == false);
-    CHECK(strcmp(matchName(index, &out[0]), "b.c") == 0 && out[0].tier == SEGMENT_MATCH_EXACT);
-    CHECK(strcmp(matchName(index, &out[1]), "a.b.c") == 0 && out[1].tier == SEGMENT_MATCH_SUFFIX);
-    CHECK(strcmp(matchName(index, &out[2]), "x.b.c") == 0 && out[2].tier == SEGMENT_MATCH_SUFFIX);
-    CHECK(strcmp(matchName(index, &out[3]), "b.c.d") == 0 && out[3].tier == SEGMENT_MATCH_CONTAINS);
+    CHECK(string_equals(matchName(index, &out[0]), "b.c") && out[0].tier == SEGMENT_MATCH_EXACT);
+    CHECK(string_equals(matchName(index, &out[1]), "a.b.c") && out[1].tier == SEGMENT_MATCH_SUFFIX);
+    CHECK(string_equals(matchName(index, &out[2]), "x.b.c") && out[2].tier == SEGMENT_MATCH_SUFFIX);
+    CHECK(string_equals(matchName(index, &out[3]), "b.c.d") && out[3].tier == SEGMENT_MATCH_CONTAINS);
 
     n = SegmentIndex_query(index, "c", out, 8u, &truncated);
     CHECK(n == 4u);
-    CHECK(strcmp(matchName(index, &out[0]), "b.c") == 0);
-    CHECK(strcmp(matchName(index, &out[1]), "a.b.c") == 0);
-    CHECK(strcmp(matchName(index, &out[2]), "x.b.c") == 0);
-    CHECK(strcmp(matchName(index, &out[3]), "b.c.d") == 0);
+    CHECK(string_equals(matchName(index, &out[0]), "b.c"));
+    CHECK(string_equals(matchName(index, &out[1]), "a.b.c"));
+    CHECK(string_equals(matchName(index, &out[2]), "x.b.c"));
+    CHECK(string_equals(matchName(index, &out[3]), "b.c.d"));
 
     n = SegmentIndex_query(index, "x", out, 8u, &truncated);
     CHECK(n == 3u);
-    CHECK(strcmp(matchName(index, &out[0]), "vector.x") == 0);
-    CHECK(strcmp(matchName(index, &out[1]), "position.x") == 0);
-    CHECK(strcmp(matchName(index, &out[2]), "x.b.c") == 0);
+    CHECK(string_equals(matchName(index, &out[0]), "vector.x"));
+    CHECK(string_equals(matchName(index, &out[1]), "position.x"));
+    CHECK(string_equals(matchName(index, &out[2]), "x.b.c"));
 
     n = SegmentIndex_query(index, "position.x", out, 8u, &truncated);
-    CHECK(n == 1u && strcmp(matchName(index, &out[0]), "position.x") == 0 && out[0].tier == SEGMENT_MATCH_EXACT);
+    CHECK(n == 1u && string_equals(matchName(index, &out[0]), "position.x") && out[0].tier == SEGMENT_MATCH_EXACT);
 
     n = SegmentIndex_query(index, "b.c", out, 8u, &truncated);
     CHECK(n == 4u);
     CHECK(out[3].start == 0u);
 
     n = SegmentIndex_query(index, "POSITION.X", out, 8u, &truncated);
-    CHECK(n == 1u && strcmp(matchName(index, &out[0]), "position.x") == 0);
+    CHECK(n == 1u && string_equals(matchName(index, &out[0]), "position.x"));
 
     CHECK(SegmentIndex_query(index, "nope", out, 8u, &truncated) == 0u);
     CHECK(SegmentIndex_query(index, "position.nope", out, 8u, &truncated) == 0u);
@@ -6628,8 +6629,8 @@ static fn testRanking() {
 
     n = SegmentIndex_query(index, "b.c", out, 2u, &truncated);
     CHECK(n == 4u && truncated == true);
-    CHECK(strcmp(matchName(index, &out[0]), "b.c") == 0);
-    CHECK(strcmp(matchName(index, &out[1]), "a.b.c") == 0);
+    CHECK(string_equals(matchName(index, &out[0]), "b.c"));
+    CHECK(string_equals(matchName(index, &out[1]), "a.b.c"));
 
     CHECK(SegmentIndex_query(nullptr, "b.c", out, 8u, &truncated) == 0u);
     CHECK(SegmentIndex_query(index, nullptr, out, 8u, &truncated) == 0u);
@@ -6641,7 +6642,7 @@ static fn testRanking() {
 
 /** Exercises the mini-map bridge and confirms its matches resolve to source fields. */
 static fn testBridge() {
-    printf("[4] buildFrom(VariableHashMap): payload is the VariableSlot*\n");
+    print("[4] buildFrom(VariableHashMap): payload is the VariableSlot*");
 
     VariableHashMap *map = VariableHashMap();
     CHECK(map != nullptr);
@@ -6674,12 +6675,12 @@ static fn testBridge() {
 
     utf8 buf[128];
     SegmentIndex_toString(index, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strcmp(buf, "SegmentIndex(entries=3)") == 0);
+    CHECK(truncated == false && string_equals(buf, "SegmentIndex(entries=3)"));
     SegmentIndex_toStringStruct(index, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strncmp(buf, "SegmentIndex { active=true, count=3,", 34) == 0);
+    CHECK(truncated == false && string_startsWith(buf, "SegmentIndex { active=true, count=3,", 34));
     truncated = true;
     SegmentIndex_toString(nullptr, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strcmp(buf, "nullptr") == 0);
+    CHECK(truncated == false && string_equals(buf, "nullptr"));
 
     SegmentIndex_free(index);
     VariableHashMap_free(map);
@@ -6687,16 +6688,16 @@ static fn testBridge() {
 
 /** Runs the SegmentIndex owner scenarios and reports aggregate assertion status. */
 static i32 suite_segment_index() {
-    printf("=== SegmentIndex (dotted-name search) Test Suite ===\n\n");
+    print("=== SegmentIndex (dotted-name search) Test Suite ===\n");
 
     testSplitter();
     testBuild();
     testRanking();
     testBridge();
 
-    printf("\n%d checks, %d failed\n", s_segment_index_g_checks, s_segment_index_g_fail);
+    print("\n", s_segment_index_g_checks, " checks, ", s_segment_index_g_fail, " failed");
     if (s_segment_index_g_fail == 0)
-        printf("=== SegmentIndex Test Suite: ALL PASS ===\n");
+        print("=== SegmentIndex Test Suite: ALL PASS ===");
     return s_segment_index_g_fail == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -6711,7 +6712,7 @@ static i32 s_sort_g_failures = 0;
 #define CHECK(condition)                                                     \
     do {                                                                     \
         if (!(condition)) {                                                  \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #condition);      \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #condition);      \
             ++s_sort_g_failures;                                                    \
         }                                                                    \
     } while (0)
@@ -6875,7 +6876,7 @@ static i32 suite_sort() {
         puts("sort_test: all assertions held");
         return 0;
     }
-    printf("sort_test: %d failures\n", s_sort_g_failures);
+    print("sort_test: ", s_sort_g_failures, " failures");
     return 1;
 }
 #undef CHECK
@@ -6890,7 +6891,7 @@ static i32 s_spatial_g_failures = 0;
 #define CHECK(condition)                                                     \
     do {                                                                     \
         if (!(condition)) {                                                  \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #condition);      \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #condition);      \
             ++s_spatial_g_failures;                                                    \
         }                                                                    \
     } while (0)
@@ -6920,7 +6921,7 @@ static i32 suite_spatial() {
         puts("spatial_test: all assertions held");
         return 0;
     }
-    printf("spatial_test: %d failures\n", s_spatial_g_failures);
+    print("spatial_test: ", s_spatial_g_failures, " failures");
     return 1;
 }
 #undef CHECK
@@ -6978,7 +6979,7 @@ static inline i32 TreeSitNode_prev_sibling(const TreeSitNode *s)
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_tree_sit_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7188,10 +7189,10 @@ static i32 suite_tree_sit() {
     test_find_and_count();
 
     if (s_tree_sit_g_failures == 0) {
-        printf("tree_sit_test: all assertions held\n");
+        print("tree_sit_test: all assertions held");
         return 0;
     }
-    printf("tree_sit_test: %d FAILURES\n", s_tree_sit_g_failures);
+    print("tree_sit_test: ", s_tree_sit_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7214,7 +7215,7 @@ static i32 s_type_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_type_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7343,10 +7344,10 @@ static i32 suite_type() {
     }
 
     if (s_type_g_failures == 0) {
-        printf("type_test: all assertions held\n");
+        print("type_test: all assertions held");
         return 0;
     }
-    printf("type_test: %d FAILURES\n", s_type_g_failures);
+    print("type_test: ", s_type_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7367,7 +7368,7 @@ static i32 s_choice_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_choice_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7415,10 +7416,10 @@ static i32 suite_choice() {
     Choice_free(c);
 
     if (s_choice_g_failures == 0) {
-        printf("choice_test: all assertions held\n");
+        print("choice_test: all assertions held");
         return 0;
     }
-    printf("choice_test: %d FAILURES\n", s_choice_g_failures);
+    print("choice_test: ", s_choice_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7438,7 +7439,7 @@ static i32 s_future_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_future_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7465,10 +7466,10 @@ static i32 suite_future() {
     Future_free(nullptr);
 
     if (s_future_g_failures == 0) {
-        printf("future_test: all assertions held\n");
+        print("future_test: all assertions held");
         return 0;
     }
-    printf("future_test: %d FAILURES\n", s_future_g_failures);
+    print("future_test: ", s_future_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7487,7 +7488,7 @@ static i32 s_global_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_global_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7514,10 +7515,10 @@ static i32 suite_global() {
     Global_free(nullptr);
 
     if (s_global_g_failures == 0) {
-        printf("global_test: all assertions held\n");
+        print("global_test: all assertions held");
         return 0;
     }
-    printf("global_test: %d FAILURES\n", s_global_g_failures);
+    print("global_test: ", s_global_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7536,7 +7537,7 @@ static i32 s_local_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_local_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7561,10 +7562,10 @@ static i32 suite_local() {
     Local_free(nullptr);
 
     if (s_local_g_failures == 0) {
-        printf("local_test: all assertions held\n");
+        print("local_test: all assertions held");
         return 0;
     }
-    printf("local_test: %d FAILURES\n", s_local_g_failures);
+    print("local_test: ", s_local_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7584,7 +7585,7 @@ static i32 s_passive_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_passive_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7627,10 +7628,10 @@ static i32 suite_passive() {
     Passive_free(nullptr);
 
     if (s_passive_g_failures == 0) {
-        printf("passive_test: all assertions held\n");
+        print("passive_test: all assertions held");
         return 0;
     }
-    printf("passive_test: %d FAILURES\n", s_passive_g_failures);
+    print("passive_test: ", s_passive_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7663,7 +7664,7 @@ static i32 s_probable_objects_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_probable_objects_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7731,9 +7732,9 @@ static i32 suite_probable_objects() {
             utf8 log[512] = { 0 };
             bytes readCount = fread(log, 1, sizeof(log) - 1, capture);
             log[readCount] = '\0';
-            CHECK(strstr(log, "[vex]") != nullptr);
-            CHECK(strstr(log, "capacity is not representable") != nullptr);
-            CHECK(strstr(log, "total weight overflow") != nullptr);
+            CHECK(string_contains(log, "[vex]"));
+            CHECK(string_contains(log, "capacity is not representable"));
+            CHECK(string_contains(log, "total weight overflow"));
         }
         fclose(capture);
     }
@@ -7777,10 +7778,10 @@ static i32 suite_probable_objects() {
     ProbableObjects_free(po);
 
     if (s_probable_objects_g_failures == 0) {
-        printf("probable_objects_test: all assertions held\n");
+        print("probable_objects_test: all assertions held");
         return 0;
     }
-    printf("probable_objects_test: %d FAILURES\n", s_probable_objects_g_failures);
+    print("probable_objects_test: ", s_probable_objects_g_failures, " FAILURES");
     return 1;
 }
 #undef TEST_DUP
@@ -7799,7 +7800,7 @@ static i32 s_probable_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_probable_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -7834,10 +7835,10 @@ static i32 suite_probable() {
     Probable_free(nullptr);
 
     if (s_probable_g_failures == 0) {
-        printf("probable_test: all assertions held\n");
+        print("probable_test: all assertions held");
         return 0;
     }
-    printf("probable_test: %d FAILURES\n", s_probable_g_failures);
+    print("probable_test: ", s_probable_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -7861,20 +7862,20 @@ static i32 suite_console() {
     Console_log("hello");
     Console_log("");
     Console_log("a\nb\r\x1b\t");
-    Console_logString(String("owned"));
+    Console_logString(string("owned"));
     Console_drain(); Console_shutdown(); Console_shutdown();
     fflush(stdout); fflush(stderr);
     rewind(out); rewind(errors);
     utf8 text[256] = {0};
     assert(fread(text, 1, sizeof(text) - 1, out) != 0);
-    assert(strcmp(text, "hello\n\na\\x0Ab\\x0D\\x1B\\x09\nowned\n") == 0);
+    assert(string_equals(text, "hello\n\na\\x0Ab\\x0D\\x1B\\x09\nowned\n"));
     assert(fgetc(errors) == EOF);
     Console_log(nullptr);
     fflush(stderr);
     rewind(errors);
     memset(text, 0, sizeof(text));
     assert(fread(text, 1, sizeof(text) - 1, errors) != 0);
-    assert(strstr(text, "[vex] ") && strstr(text, "null message"));
+    assert(string_find(text, "[vex] ") && string_find(text, "null message"));
     bytes lines = 0;
     for (bytes i = 0; text[i] != 0; ++i)
         if (text[i] == '\n')
@@ -7902,7 +7903,7 @@ static i32 s_charclass_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_charclass_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -8039,10 +8040,10 @@ static i32 suite_charclass() {
     testNegate();
 
     if (s_charclass_g_failures == 0) {
-        printf("charclass_test: all assertions held\n");
+        print("charclass_test: all assertions held");
         return 0;
     }
-    printf("charclass_test: %d FAILURES\n", s_charclass_g_failures);
+    print("charclass_test: ", s_charclass_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -8110,7 +8111,7 @@ static inline u32 s_nodelist_RegexNode_repMin(const RegexNode *s)
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_nodelist_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -8191,10 +8192,10 @@ static i32 suite_nodelist() {
     testFreeAndReuse();
 
     if (s_nodelist_g_failures == 0) {
-        printf("nodelist_test: all assertions held\n");
+        print("nodelist_test: all assertions held");
         return 0;
     }
-    printf("nodelist_test: %d FAILURES\n", s_nodelist_g_failures);
+    print("nodelist_test: ", s_nodelist_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -8260,13 +8261,13 @@ static inline u32 RegexNodeList_count(const RegexNodeList *s)
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_parser_g_failures++;                                                  \
         }                                                                  \
     } while (0)
 
 /** Parses a pattern with a fresh parser and reports the root and status. */
-static u32 parse(const utf8 *pattern, bool ignoreCase, RegexParser *parser) {
+static u32 parse(string pattern, bool ignoreCase, RegexParser *parser) {
     *parser = RegexParser(pattern, strlen(pattern), ignoreCase);
     return RegexParser_parse(parser);
 }
@@ -8361,7 +8362,7 @@ static fn s_parser_testClasses() {
 /** Checks that every documented rejection records a reason and no root. */
 static fn testRejections() {
     RegexParser parser;
-    struct { const utf8 *pattern; const utf8 *fragment; } cases[] = {
+    struct { string pattern; string fragment; } cases[] = {
         { "a+?", "quantifier unsupported" },
         { "a++", "quantifier unsupported" },
         { "a**", "quantifier unsupported" },
@@ -8385,9 +8386,9 @@ static fn testRejections() {
     for (bytes i = 0; i < sizeof cases / sizeof cases[0]; i++) {
         CHECK(parse(cases[i].pattern, false, &parser) == REGEX_NODE_NONE);
         CHECK(!RegexParser_ok(&parser));
-        const utf8 *error = RegexParser_error(&parser);
+        string error = RegexParser_error(&parser);
         CHECK(error != nullptr);
-        CHECK(error && strstr(error, cases[i].fragment) != nullptr);
+        CHECK(error && string_contains(error, cases[i].fragment));
         RegexParser_free(&parser);
     }
     CHECK(parse("\\", false, &parser) == REGEX_NODE_NONE);
@@ -8399,26 +8400,29 @@ static fn testRejections() {
 static fn testCeilings() {
     RegexParser parser;
     CHECK(parse("a{1001}", false, &parser) == REGEX_NODE_NONE);
-    CHECK(RegexParser_error(&parser) && strstr(RegexParser_error(&parser), "repetition") != nullptr);
+    CHECK(RegexParser_error(&parser) && string_contains(RegexParser_error(&parser), "repetition"));
     RegexParser_free(&parser);
 
     utf8 deep[512];
     bytes d = 0;
-    for (i32 i = 0; i < 200; i++) deep[d++] = '(';
+    for (i32 i = 0; i < 200; i++)
+       deep[d++] = '(';
     deep[d++] = 'a';
-    for (i32 i = 0; i < 200; i++) deep[d++] = ')';
+    for (i32 i = 0; i < 200; i++)
+       deep[d++] = ')';
     deep[d] = '\0';
     parser = RegexParser(deep, d, false);
     CHECK(RegexParser_parse(&parser) == REGEX_NODE_NONE);
-    CHECK(RegexParser_error(&parser) && strstr(RegexParser_error(&parser), "nesting") != nullptr);
+    CHECK(RegexParser_error(&parser) && string_contains(RegexParser_error(&parser), "nesting"));
     RegexParser_free(&parser);
 
     static utf8 flat[9001];
-    for (bytes i = 0; i < 9000; i++) flat[i] = 'a';
+    for (bytes i = 0; i < 9000; i++)
+       flat[i] = 'a';
     flat[9000] = '\0';
     parser = RegexParser(flat, 9000u, false);
     CHECK(RegexParser_parse(&parser) == REGEX_NODE_NONE);
-    CHECK(RegexParser_error(&parser) && strstr(RegexParser_error(&parser), "node ceiling") != nullptr);
+    CHECK(RegexParser_error(&parser) && string_contains(RegexParser_error(&parser), "node ceiling"));
     RegexParser_free(&parser);
 
     static utf8 classes[12001];
@@ -8458,10 +8462,10 @@ static i32 suite_parser() {
     s_parser_testLifecycle();
 
     if (s_parser_g_failures == 0) {
-        printf("parser_test: all assertions held\n");
+        print("parser_test: all assertions held");
         return 0;
     }
-    printf("parser_test: %d FAILURES\n", s_parser_g_failures);
+    print("parser_test: ", s_parser_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -8537,7 +8541,7 @@ static inline u8 RegexInst_op(const RegexInst *s)
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_program_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -8790,10 +8794,10 @@ static i32 suite_program() {
     testRefusal();
 
     if (s_program_g_failures == 0) {
-        printf("program_test: all assertions held\n");
+        print("program_test: all assertions held");
         return 0;
     }
-    printf("program_test: %d FAILURES\n", s_program_g_failures);
+    print("program_test: ", s_program_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -8827,7 +8831,7 @@ static i32 s_regex_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_regex_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -8849,7 +8853,7 @@ static i32 captureStart(utf8 *path, bytes pathCap) {
 }
 
 /** Restores stderr and reads back what was captured. */
-static bytes captureStop(i32 saved, const utf8 *path, utf8 *out, bytes outCap) {
+static bytes captureStop(i32 saved, string path, utf8 *out, bytes outCap) {
     fflush(stderr);
     dup2(saved, STDERR_FILENO);
     close(saved);
@@ -8869,7 +8873,7 @@ static fn testLiteralAndFind() {
     CHECK(re != nullptr);
     CHECK(Regex_isMatch(re, "say hello world"));
     CHECK(!Regex_isMatch(re, "say goodbye"));
-    CHECK(Regex_pattern(re) != nullptr && strcmp(Regex_pattern(re), "hello") == 0);
+    CHECK(Regex_pattern(re) != nullptr && string_equals(Regex_pattern(re), "hello"));
     CHECK(Regex_flags(re) == REGEX_DEFAULT);
     CHECK(Regex_groupCount(re) == 0);
     CHECK(Regex_instCount(re) >= 4);
@@ -9082,8 +9086,8 @@ static fn testProjections() {
     bool truncated = true;
     CHECK(Regex_toString(re, text, sizeof(text), &truncated));
     CHECK(!truncated);
-    CHECK(strstr(text, "/(ab)+/i") == text);
-    CHECK(strstr(text, "groups=1") != nullptr);
+    CHECK(string_find(text, "/(ab)+/i") == text);
+    CHECK(string_contains(text, "groups=1"));
 
     utf8 tiny[8];
     truncated = false;
@@ -9094,15 +9098,15 @@ static fn testProjections() {
     truncated = true;
     CHECK(Regex_toStringStruct(re, dump, sizeof(dump), &truncated));
     CHECK(!truncated);
-    CHECK(strstr(dump, "pattern=\"(ab)+\"") != nullptr);
-    CHECK(strstr(dump, "groupCount=1") != nullptr);
-    CHECK(strstr(dump, "program=set") != nullptr);
+    CHECK(string_contains(dump, "pattern=\"(ab)+\""));
+    CHECK(string_contains(dump, "groupCount=1"));
+    CHECK(string_contains(dump, "program=set"));
     Regex_free(re);
 
     CHECK(Regex_toString(nullptr, text, sizeof(text), nullptr));
-    CHECK(strcmp(text, "nullptr") == 0);
+    CHECK(string_equals(text, "nullptr"));
     CHECK(Regex_toStringStruct(nullptr, text, sizeof(text), nullptr));
-    CHECK(strcmp(text, "nullptr") == 0);
+    CHECK(string_equals(text, "nullptr"));
     CHECK(!Regex_toString(nullptr, text, 0, nullptr));
     CHECK(!Regex_toString(re, nullptr, 8, nullptr));
 }
@@ -9127,8 +9131,8 @@ static fn testRejection() {
     if (saved >= 0) {
         bytes n = captureStop(saved, path, captured, sizeof(captured));
         CHECK(n > 0);
-        CHECK(strstr(captured, "[vex]") != nullptr);
-        CHECK(strstr(captured, "regex compile") != nullptr);
+        CHECK(string_contains(captured, "[vex]"));
+        CHECK(string_contains(captured, "regex compile"));
     } else {
         CHECK(0 && "stderr capture unavailable");
     }
@@ -9141,7 +9145,7 @@ static fn testRejection() {
 
 /** Checks bounded progress: the classic blow-up shape must not hang. */
 static fn s_regex_testBoundedProgress() {
-    const utf8 *hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    string hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     Regex *re = Regex_1("(a+)+b.sh");
     CHECK(re != nullptr);
     CHECK(!Regex_isMatch(re, hostile));
@@ -9180,7 +9184,7 @@ static fn testNullSafety() {
     CHECK(Regex_instCount(nullptr) == 0);
     CHECK(Regex_classCount(nullptr) == 0);
     CHECK(Regex_flags(nullptr) == 0);
-    CHECK(strcmp(Regex_pattern(nullptr), "") == 0);
+    CHECK(string_equals(Regex_pattern(nullptr), ""));
     Regex_free(nullptr);
     Regex_free(re);
 }
@@ -9249,16 +9253,16 @@ static fn testSafetyBounds() {
     if (saved >= 0) {
         bytes n = captureStop(saved, path, captured, sizeof(captured));
         CHECK(n > 0);
-        CHECK(strstr(captured, "repetition count too large") != nullptr);
-        CHECK(strstr(captured, "pattern nesting too deep") != nullptr);
-        CHECK(strstr(captured, "node ceiling") != nullptr);
-        CHECK(strstr(captured, "program too large") != nullptr);
+        CHECK(string_contains(captured, "repetition count too large"));
+        CHECK(string_contains(captured, "pattern nesting too deep"));
+        CHECK(string_contains(captured, "node ceiling"));
+        CHECK(string_contains(captured, "program too large"));
     }
 }
 
 /** Runs the regex owner cases. */
 static fn testFullAlternatives() {
-    const utf8 *patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
+    string patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
     for (bytes i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {
         Regex *re = Regex(patterns[i]);
         CHECK(re != nullptr);
@@ -9276,7 +9280,7 @@ static fn testFullAlternatives() {
 }
 
 static fn testStrictSyntax() {
-    const utf8 *patterns[] = {"a+?", "a++", "a**", "a{2}{3}", "a{2,3}?",
+    string patterns[] = {"a+?", "a++", "a**", "a{2}{3}", "a{2,3}?",
                               "\\b.sh", "\\B", "\\1", "\\q", "[\\b.sh]"};
     for (bytes i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {
         utf8 path[256], captured[512];
@@ -9287,9 +9291,9 @@ static fn testStrictSyntax() {
         Regex_free(re);
         if (saved >= 0) {
             captureStop(saved, path, captured, sizeof(captured));
-            CHECK(strstr(captured, "[vex]") != nullptr);
-            CHECK(strstr(captured, "unsupported") != nullptr);
-            utf8 *first = strchr(captured, '\n');
+            CHECK(string_contains(captured, "[vex]"));
+            CHECK(string_contains(captured, "unsupported"));
+            utf8 *first = (utf8*) string_find(captured, (utf8[]){ (utf8) ('\n'), '\0' });
             CHECK(first && first[1] == '\0');
         }
     }
@@ -9318,10 +9322,10 @@ static i32 suite_regex() {
     testNullSafety();
 
     if (s_regex_g_failures == 0) {
-        printf("regex_test: all assertions held\n");
+        print("regex_test: all assertions held");
         return 0;
     }
-    printf("regex_test: %d FAILURES\n", s_regex_g_failures);
+    print("regex_test: ", s_regex_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -9342,7 +9346,7 @@ static i32 s_span_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_span_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -9387,10 +9391,10 @@ static i32 suite_span() {
     testSet();
 
     if (s_span_g_failures == 0) {
-        printf("span_test: all assertions held\n");
+        print("span_test: all assertions held");
         return 0;
     }
-    printf("span_test: %d FAILURES\n", s_span_g_failures);
+    print("span_test: ", s_span_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -9413,7 +9417,7 @@ static i32 s_vm_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_vm_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -9422,7 +9426,7 @@ static i32 s_vm_g_failures = 0;
  * Compiles a pattern with the real parser and program builder so the VM is
  * driven by an honest instruction stream rather than a hand-written one.
  */
-static bool compile(const utf8 *pattern, bool ignoreCase, RegexProgram *program,
+static bool compile(string pattern, bool ignoreCase, RegexProgram *program,
                     RegexCharClass **classes, u32 *classCount, u32 *groupCount) {
     RegexParser parser = RegexParser(pattern, strlen(pattern), ignoreCase);
     u32 root = RegexParser_parse(&parser);
@@ -9442,7 +9446,7 @@ static bool compile(const utf8 *pattern, bool ignoreCase, RegexProgram *program,
  * the same option the VM uses, so the two halves of case-insensitivity are
  * always consistent.
  */
-static bool search(const utf8 *pattern, const utf8 *subject, bool anchored,
+static bool search(string pattern, string subject, bool anchored,
                    RegexOptions options, RegexSpan *outWhole) {
     RegexProgram program = RegexProgram();
     RegexCharClass *classes = nullptr;
@@ -9555,7 +9559,7 @@ static fn testCaptures() {
 /** Checks bounded progress on the classic catastrophic-backtracking shape. */
 static fn s_vm_testBoundedProgress() {
     RegexSpan whole = RegexSpan_none();
-    const utf8 *hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    string hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     CHECK(!search("(a+)+b.sh", hostile, false, plain(), &whole));
 
     utf8 longSubject[4097];
@@ -9596,7 +9600,7 @@ static fn s_vm_testLifecycle() {
 
 /** Full admission must keep alternatives alive after a premature MATCH. */
 static fn testFullAdmission() {
-    const utf8 *patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
+    string patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
     for (bytes i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {
         RegexProgram program = RegexProgram();
         RegexCharClass *classes = nullptr;
@@ -9627,10 +9631,10 @@ static i32 suite_vm() {
     s_vm_testLifecycle();
 
     if (s_vm_g_failures == 0) {
-        printf("vm_test: all assertions held\n");
+        print("vm_test: all assertions held");
         return 0;
     }
-    printf("vm_test: %d FAILURES\n", s_vm_g_failures);
+    print("vm_test: ", s_vm_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -9652,7 +9656,7 @@ static i32 s_coord_frame_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_coord_frame_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -9669,7 +9673,7 @@ static const i32 k_sign[12][3] = {
     { 1, 1, 1},{ 1, 1,-1},{ 1, 1, 1},{ 1, 1, 1},{ 1, 1, 1},{ 1, 1, 1},
     { 1,-1, 1},{ 1,-1,-1},{ 1, 1,-1},{ 1, 1,-1},{-1, 1, 1},{-1, 1, 1},
 };
-static const utf8 *k_names[12] = {
+static string k_names[12] = {
     "Y_UP_LEFT","Y_UP_RIGHT","Z_UP_LEFT","Z_UP_RIGHT","X_UP_LEFT","X_UP_RIGHT",
     "Y_DOWN_LEFT","Y_DOWN_RIGHT","Z_DOWN_LEFT","Z_DOWN_RIGHT","X_DOWN_LEFT","X_DOWN_RIGHT",
 };
@@ -9735,9 +9739,9 @@ static fn test_validity_and_names() {
     CHECK(!CoordFrame_isValid(UINT32_MAX));
 
     for (i32 f = 0; f < 12; f++)
-        CHECK(strcmp(CoordFrame_name((CoordFrame) f), k_names[f]) == 0);
-    CHECK(strcmp(CoordFrame_name((CoordFrame) 12), "UNKNOWN") == 0);
-    CHECK(strcmp(CoordFrame_name((CoordFrame) -1), "UNKNOWN") == 0);
+        CHECK(string_equals(CoordFrame_name((CoordFrame) f), k_names[f]));
+    CHECK(string_equals(CoordFrame_name((CoordFrame) 12), "UNKNOWN"));
+    CHECK(string_equals(CoordFrame_name((CoordFrame) -1), "UNKNOWN"));
 }
 
 /**
@@ -9752,10 +9756,10 @@ static i32 suite_coord_frame() {
     test_validity_and_names();
 
     if (s_coord_frame_g_failures == 0) {
-        printf("coord_frame_test: all assertions held\n");
+        print("coord_frame_test: all assertions held");
         return 0;
     }
-    printf("coord_frame_test: %d FAILURES\n", s_coord_frame_g_failures);
+    print("coord_frame_test: ", s_coord_frame_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -9785,7 +9789,7 @@ static i32 s_fast_math_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_fast_math_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -9794,7 +9798,7 @@ static i32 s_fast_math_g_failures = 0;
 #define GAP(cond, msg)                                                     \
     do {                                                                   \
         if (!(cond))                                                       \
-            printf("KNOWN GAP (unproved): %s\n", msg);                     \
+            print("KNOWN GAP (unproved): ", msg);                     \
     } while (0)
 
 #define REL(a, b, tol) (fabsf((a) - (b)) <= (tol) * fabsf(b) + 1e-6f)
@@ -9928,10 +9932,10 @@ static i32 suite_fast_math() {
     s_fast_math_test_angles();
 
     if (s_fast_math_g_failures == 0) {
-        printf("fast_math_test: all assertions held\n");
+        print("fast_math_test: all assertions held");
         return 0;
     }
-    printf("fast_math_test: %d FAILURES\n", s_fast_math_g_failures);
+    print("fast_math_test: ", s_fast_math_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -9942,8 +9946,8 @@ static i32 suite_fast_math() {
 static i32 s_math_coord_g_failures = 0;
 
 #define CHECK(name, cond) do { \
-    if (cond) { printf("[math_coord_test] PASS %s\n", name); } \
-    else { printf("[math_coord_test] FAIL %s\n", name); s_math_coord_g_failures++; } \
+    if (cond) { print("[math_coord_test] PASS ", name); } \
+    else { print("[math_coord_test] FAIL ", name); s_math_coord_g_failures++; } \
 } while (0)
 
 /**
@@ -9952,7 +9956,7 @@ static i32 s_math_coord_g_failures = 0;
  * table stays here so an agnostic coordinate consumer can map spatial axes.
  */
 static i32 suite_math_coord() {
-    printf("=== Running 12-Frame Math & Vector Test Suite ===\n");
+    print("=== Running 12-Frame Math & Vector Test Suite ===");
 
     CHECK("default frame is Y_UP_LEFT", COORD_FRAME_DEFAULT == COORD_FRAME_Y_UP_LEFT);
     CHECK("frame 0 is valid", CoordFrame_isValid(COORD_FRAME_Y_UP_LEFT));
@@ -9982,7 +9986,7 @@ static i32 suite_math_coord() {
     CHECK("Math_fast_sin uses approximation", fabsf(Math_fast_sin(FAST_MATH_HALF_PI) - 1.0f) < 0.01f);
     CHECK("Math_fast_invSqrt is fast approx", fabsf(Math_fast_invSqrt(4.0f) - 0.5f) < 0.01f);
 
-    printf("\n=== 12-Frame Math Test Summary: %d failures ===\n", s_math_coord_g_failures);
+    print("\n=== 12-Frame Math Test Summary: ", s_math_coord_g_failures, " failures ===");
     return s_math_coord_g_failures > 0 ? 1 : 0;
 }
 #undef CHECK
@@ -10005,7 +10009,7 @@ static i32 s_math_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_math_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -10099,10 +10103,10 @@ static i32 suite_math() {
     test_fast_dispatch();
 
     if (s_math_g_failures == 0) {
-        printf("math_test: all assertions held\n");
+        print("math_test: all assertions held");
         return 0;
     }
-    printf("math_test: %d FAILURES\n", s_math_g_failures);
+    print("math_test: ", s_math_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -10132,7 +10136,7 @@ static i32 s_strict_math_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_strict_math_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -10272,10 +10276,10 @@ static i32 suite_strict_math() {
     test_f64_twins();
 
     if (s_strict_math_g_failures == 0) {
-        printf("strict_math_test: all assertions held\n");
+        print("strict_math_test: all assertions held");
         return 0;
     }
-    printf("strict_math_test: %d FAILURES\n", s_strict_math_g_failures);
+    print("strict_math_test: ", s_strict_math_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -10302,7 +10306,7 @@ static i32 s_calendar_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_calendar_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -10458,10 +10462,10 @@ static i32 suite_calendar() {
     test_add_years();
 
     if (s_calendar_g_failures == 0) {
-        printf("calendar_test: all assertions held\n");
+        print("calendar_test: all assertions held");
         return 0;
     }
-    printf("calendar_test: %d FAILURES\n", s_calendar_g_failures);
+    print("calendar_test: ", s_calendar_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -10490,7 +10494,7 @@ static i32 s_clock_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_clock_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -10628,10 +10632,10 @@ static i32 suite_clock() {
     test_reset();
 
     if (s_clock_g_failures == 0) {
-        printf("clock_test: all assertions held\n");
+        print("clock_test: all assertions held");
         return 0;
     }
-    printf("clock_test: %d FAILURES\n", s_clock_g_failures);
+    print("clock_test: ", s_clock_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -10655,7 +10659,7 @@ static i32 s_datetime_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_datetime_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -10741,10 +10745,10 @@ static i32 suite_datetime() {
     test_set_snapshot();
 
     if (s_datetime_g_failures == 0) {
-        printf("datetime_test: all assertions held\n");
+        print("datetime_test: all assertions held");
         return 0;
     }
-    printf("datetime_test: %d FAILURES\n", s_datetime_g_failures);
+    print("datetime_test: ", s_datetime_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -10771,7 +10775,7 @@ static i32 s_nanotime_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_nanotime_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -10928,10 +10932,10 @@ static i32 suite_nanotime() {
     test_tick_null_clock();
 
     if (s_nanotime_g_failures == 0) {
-        printf("nanotime_test: all assertions held\n");
+        print("nanotime_test: all assertions held");
         return 0;
     }
-    printf("nanotime_test: %d FAILURES\n", s_nanotime_g_failures);
+    print("nanotime_test: ", s_nanotime_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -10952,7 +10956,7 @@ static i32 s_time_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_time_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -11047,9 +11051,9 @@ static i32 suite_time() {
     CHECK(DateTime_year(&now) >= 2026);
 
     if (s_time_g_failures == 0)
-        printf("time_test: all checks passed\n");
+        print("time_test: all checks passed");
     else
-        printf("time_test: %d FAILURES\n", s_time_g_failures);
+        print("time_test: ", s_time_g_failures, " FAILURES");
     return s_time_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -11075,7 +11079,7 @@ static i32 s_find_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_find_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -11158,10 +11162,10 @@ static i32 suite_find() {
     s_find_test_nulls();
 
     if (s_find_g_failures == 0) {
-        printf("find_test: all assertions held\n");
+        print("find_test: all assertions held");
         return 0;
     }
-    printf("find_test: %d FAILURES\n", s_find_g_failures);
+    print("find_test: ", s_find_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -11170,13 +11174,13 @@ static i32 suite_find() {
 static i32 s_search_calc_g_failures = 0;
 
 #define CHECK(name, cond) do { \
-    if (cond) { printf("[search_calc_test] PASS %s\n", name); } \
-    else { printf("[search_calc_test] FAIL %s\n", name); s_search_calc_g_failures++; } \
+    if (cond) { print("[search_calc_test] PASS ", name); } \
+    else { print("[search_calc_test] FAIL ", name); s_search_calc_g_failures++; } \
 } while (0)
 
 /** Checks calculator parsing, search modes/ranking, and expression detection. */
 static i32 suite_search_calc() {
-    printf("=== Running String Calc & Search Subsystem Test Suite ===\n");
+    print("=== Running String Calc & Search Subsystem Test Suite ===");
 
     d64 userVal = 0.0;
     bool okUser = Calc_eval("sin(rad(90)) * atan(34) * pi", &userVal);
@@ -11213,7 +11217,7 @@ static i32 suite_search_calc() {
     CHECK("FIND_EXACT_WORD matches word at boundary",
           Search_match("health", "health", FIND_EXACT_WORD));
 
-    const utf8 *candidates[] = {
+    string candidates[] = {
         "health",
         "health_bar",
         "player_health",
@@ -11230,7 +11234,7 @@ static i32 suite_search_calc() {
     CHECK("spotlight evaluates calculation query",
           Spotlight_tryCalculate("sin(rad(90)) * atan(34) * pi", &spotlightCalc) && fabs(spotlightCalc - expectedUser) < 1e-6);
 
-    printf("\n=== String Calc & Search Subsystem Test Summary: %d failures ===\n", s_search_calc_g_failures);
+    print("\n=== String Calc & Search Subsystem Test Summary: ", s_search_calc_g_failures, " failures ===");
     return s_search_calc_g_failures > 0 ? 1 : 0;
 }
 #undef CHECK
@@ -11258,7 +11262,7 @@ static i32 s_spotlight_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_spotlight_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -11266,12 +11270,12 @@ static i32 s_spotlight_g_failures = 0;
 #define GAP(cond, msg)                                                     \
     do {                                                                   \
         if (!(cond))                                                       \
-            printf("KNOWN GAP (unproved): %s\n", msg);                     \
+            print("KNOWN GAP (unproved): ", msg);                     \
     } while (0)
 
 /** Checks exact/prefix/subsequence ranking order and default candidate-index IDs. */
 static fn test_exact_and_prefix() {
-    const utf8 *cands[] = { "app", "apple", "apple pie", "banana", "pineapple" };
+    string cands[] = { "app", "apple", "apple pie", "banana", "pineapple" };
     u32 ids[] = { 10, 20, 30, 40, 50 };
     SpotlightMatch out[8];
 
@@ -11292,7 +11296,7 @@ static fn test_exact_and_prefix() {
 
 /** Pins ordering across exact, prefix, word-boundary, substring, and fuzzy match tiers. */
 static fn test_tiers() {
-    const utf8 *cands[] = {
+    string cands[] = {
         "bar",
         "barista",
         "foo_bar",
@@ -11317,7 +11321,7 @@ static fn test_tiers() {
 
 /** Checks candidate matching is case-insensitive for differently cased exact strings. */
 static fn test_case_and_boundaries() {
-    const utf8 *cands[] = { "APPLE", "Apple", "apple" };
+    string cands[] = { "APPLE", "Apple", "apple" };
     SpotlightMatch out[4];
     bytes n = Spotlight_rank("apple", cands, nullptr, 3, out, 4);
     CHECK(n == 3);
@@ -11326,7 +11330,7 @@ static fn test_case_and_boundaries() {
 
 /** Checks rank output capacity and the reported total count, including zero capacity. */
 static fn test_max_count() {
-    const utf8 *cands[] = { "aa", "ab", "ac", "ad" };
+    string cands[] = { "aa", "ab", "ac", "ad" };
     SpotlightMatch out[2];
     bytes n = Spotlight_rank("a", cands, nullptr, 4, out, 2);
     CHECK(n == 4);
@@ -11337,7 +11341,7 @@ static fn test_max_count() {
 
 /** Checks null and empty query inputs return no ranked matches. */
 static fn s_spotlight_test_nulls() {
-    const utf8 *cands[] = { "a" };
+    string cands[] = { "a" };
     SpotlightMatch out[1];
     CHECK(Spotlight_rank(nullptr, cands, nullptr, 1, out, 1) == 0);
     CHECK(Spotlight_rank("a", nullptr, nullptr, 1, out, 1) == 0);
@@ -11367,10 +11371,10 @@ static i32 suite_spotlight() {
     test_calculate();
 
     if (s_spotlight_g_failures == 0) {
-        printf("spotlight_test: all assertions held\n");
+        print("spotlight_test: all assertions held");
         return 0;
     }
-    printf("spotlight_test: %d FAILURES\n", s_spotlight_g_failures);
+    print("spotlight_test: ", s_spotlight_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -11402,7 +11406,7 @@ static i32 s_circle_array_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_circle_array_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -11614,10 +11618,10 @@ static i32 suite_circle_array() {
     s_circle_array_test_for_each();
 
     if (s_circle_array_g_failures == 0) {
-        printf("circle_array_test: all assertions held\n");
+        print("circle_array_test: all assertions held");
         return 0;
     }
-    printf("circle_array_test: %d FAILURES\n", s_circle_array_g_failures);
+    print("circle_array_test: ", s_circle_array_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -11637,7 +11641,7 @@ static i32 s_minheap_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_minheap_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -11700,10 +11704,10 @@ static i32 suite_minheap() {
     MinHeap_free(h);
 
     if (s_minheap_g_failures == 0) {
-        printf("minheap_test: all assertions held\n");
+        print("minheap_test: all assertions held");
         return 0;
     }
-    printf("minheap_test: %d FAILURES\n", s_minheap_g_failures);
+    print("minheap_test: ", s_minheap_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -11735,7 +11739,7 @@ static i32 s_octree_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_octree_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -11894,10 +11898,10 @@ static i32 suite_octree() {
     test_bulk();
 
     if (s_octree_g_failures == 0) {
-        printf("octree_test: all assertions held\n");
+        print("octree_test: all assertions held");
         return 0;
     }
-    printf("octree_test: %d FAILURES\n", s_octree_g_failures);
+    print("octree_test: ", s_octree_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -11918,7 +11922,7 @@ static i32 s_sparseset_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_sparseset_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -11972,10 +11976,10 @@ static i32 suite_sparseset() {
     SparseSet_free(s);
 
     if (s_sparseset_g_failures == 0) {
-        printf("sparseset_test: all assertions held\n");
+        print("sparseset_test: all assertions held");
         return 0;
     }
-    printf("sparseset_test: %d FAILURES\n", s_sparseset_g_failures);
+    print("sparseset_test: ", s_sparseset_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -11985,10 +11989,10 @@ static i32 s_spatial_struct_g_failures = 0;
 
 #define TEST_ASSERT(expr, msg) do { \
     if (!(expr)) { \
-        fprintf(stderr, "[spatial_struct_test] FAIL: %s (line %d)\n", msg, __LINE__); \
+        fprint(stderr, "[spatial_struct_test] FAIL: ", msg, " (line ", __LINE__, ")"); \
         s_spatial_struct_g_failures++; \
     } else { \
-        printf("[spatial_struct_test] PASS %s\n", msg); \
+        print("[spatial_struct_test] PASS ", msg); \
     } \
 } while (0)
 
@@ -12019,7 +12023,7 @@ static fn countVoxelsCb(i32 gx, i32 gy, i32 gz, i32 dx, i32 dy, i32 dz, const_an
  * Tests CircleArray geometry, callback counts, payload round trips, and rejected cells.
  */
 static fn test_circle_array() {
-    printf("\n--- Testing CircleArray (Pythagorean 2D Matrix) ---\n");
+    print("\n--- Testing CircleArray (Pythagorean 2D Matrix) ---");
     i32 r = 3;
     CircleArray *ca = CircleArray(r, ID_BYTE, sizeof(CellPayload));
     TEST_ASSERT(ca != nullptr, "CircleArray stride constructor succeeds");
@@ -12066,7 +12070,7 @@ static fn test_circle_array() {
  * Tests SphereArray containment, traversal counts, payload access, and outside rejection.
  */
 static fn test_sphere_array() {
-    printf("\n--- Testing SphereArray (Pythagorean 3D Voxel Matrix) ---\n");
+    print("\n--- Testing SphereArray (Pythagorean 3D Voxel Matrix) ---");
     i32 r = 2;
     SphereArray *sa = SphereArray(r, ID_BYTE, sizeof(CellPayload));
     TEST_ASSERT(sa != nullptr, "SphereArray stride constructor succeeds");
@@ -12103,7 +12107,7 @@ static fn test_sphere_array() {
  * Checks Octree insertion/splitting, range and sphere queries, clearing, and cleanup.
  */
 static fn test_octree() {
-    printf("\n--- Testing Octree (3D Spatial Partitioning) ---\n");
+    print("\n--- Testing Octree (3D Spatial Partitioning) ---");
     OctreeAABB bounds = { -100.0f, -100.0f, -100.0f, 100.0f, 100.0f, 100.0f };
     Octree *oct = Octree(bounds, 4, 2);
     TEST_ASSERT(oct != nullptr, "Octree constructor succeeds");
@@ -12146,14 +12150,14 @@ static fn test_octree() {
  * Initializes memory and runs the three spatial-structure behavior suites.
  */
 static i32 suite_spatial_struct() {
-    printf("=== Running Spatial Data Structures Test Suite ===\n");
+    print("=== Running Spatial Data Structures Test Suite ===");
     Memory_init(32 * 1024 * 1024);
 
     test_circle_array();
     test_sphere_array();
     test_octree();
 
-    printf("\n=== Spatial Data Structures Test Summary: %d failures ===\n", s_spatial_struct_g_failures);
+    print("\n=== Spatial Data Structures Test Summary: ", s_spatial_struct_g_failures, " failures ===");
     return (s_spatial_struct_g_failures == 0) ? 0 : 1;
 }
 #undef TEST_ASSERT
@@ -12182,7 +12186,7 @@ static i32 s_sphere_array_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_sphere_array_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -12395,10 +12399,10 @@ static i32 suite_sphere_array() {
     s_sphere_array_test_for_each();
 
     if (s_sphere_array_g_failures == 0) {
-        printf("sphere_array_test: all assertions held\n");
+        print("sphere_array_test: all assertions held");
         return 0;
     }
-    printf("sphere_array_test: %d FAILURES\n", s_sphere_array_g_failures);
+    print("sphere_array_test: ", s_sphere_array_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -12429,7 +12433,7 @@ static i32 s_app_detect_sFailures = 0;
 #define CHECK(cond)                                                    \
     do {                                                               \
         if (!(cond)) {                                                 \
-            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);     \
+            print("FAIL ", __FILE__, ":", __LINE__, ": ", #cond);     \
             s_app_detect_sFailures++;                                               \
         }                                                              \
     } while (0)
@@ -12442,12 +12446,12 @@ static i32 s_app_detect_sFailures = 0;
 static i32 suite_app_detect(i32 argc, utf8 **argv) {
     AppDetect *detect = AppDetect_shared();
     CHECK(detect != nullptr);
-    printf("AppDetect_count = %u\n", AppDetect_count(detect));
+    print("AppDetect_count = ", AppDetect_count(detect));
     CHECK(AppDetect_count(detect) == 14);
 
     const AppSlot *opencode = AppDetect_get(detect, "opencode");
     CHECK(opencode != nullptr);
-    CHECK(opencode && strcmp(AppDetect_getName(detect, opencode), "opencode") == 0);
+    CHECK(opencode && string_equals(AppDetect_getName(detect, opencode), "opencode"));
     CHECK(opencode && AppDetect_getDisplayName(detect, opencode) != nullptr);
     CHECK(AppDetect_get(detect, "hermes") != nullptr);
     CHECK(AppDetect_get(detect, "nous") != nullptr);
@@ -12466,38 +12470,32 @@ static i32 suite_app_detect(i32 argc, utf8 **argv) {
     CHECK(AppDetect_at(detect, AppDetect_count(detect)) == nullptr);
 
     const AppSlot *t3 = AppDetect_get(detect, "t3");
-    CHECK(t3 && strcmp(AppDetect_getName(detect, t3), "t3") == 0);
-    CHECK(t3 && strcmp(AppDetect_getAltProcs(detect, t3), "T3 Code") == 0);
+    CHECK(t3 && string_equals(AppDetect_getName(detect, t3), "t3"));
+    CHECK(t3 && string_equals(AppDetect_getAltProcs(detect, t3), "T3 Code"));
     const AppSlot *cursor = AppDetect_get(detect, "cursor");
-    CHECK(cursor && strcmp(AppDetect_getAltProcs(detect, cursor), "cursor-agent") == 0);
+    CHECK(cursor && string_equals(AppDetect_getAltProcs(detect, cursor), "cursor-agent"));
     const AppSlot *claude = AppDetect_get(detect, "claude");
-    CHECK(claude && strcmp(AppDetect_getDisplayName(detect, claude), "Claude Code") == 0);
+    CHECK(claude && string_equals(AppDetect_getDisplayName(detect, claude), "Claude Code"));
 
     utf8 path[4096];
     CHECK(AppDetect_which(detect, "ls", path, sizeof(path)));
-    CHECK(strstr(path, "/ls") != nullptr);
+    CHECK(string_contains(path, "/ls"));
     CHECK(AppDetect_isOnPath(detect, "sh"));
     CHECK(!AppDetect_isOnPath(detect, "definitely-not-a-bin-xyzzy"));
     CHECK(!AppDetect_which(detect, "definitely-not-a-bin-xyzzy", path, sizeof(path)));
 
     CHECK(!AppDetect_isAppBundle(detect, "definitely-not-an-app-xyzzy"));
-    printf("isAppBundle(Safari) = %s\n",
-           AppDetect_isAppBundle(detect, "Safari") ? "yes" : "no");
-    printf("isInstalled(opencode) = %s\n",
-           AppDetect_isInstalled(detect, opencode) ? "yes" : "no");
-    printf("isInstalled(hermes) = %s\n",
-           AppDetect_isInstalled(detect, AppDetect_get(detect, "hermes")) ? "yes" : "no");
-    printf("isInstalled(t3) = %s\n",
-           AppDetect_isInstalled(detect, t3) ? "yes" : "no");
+    print("isAppBundle(Safari) = ", AppDetect_isAppBundle(detect, "Safari") ? "yes" : "no");
+    print("isInstalled(opencode) = ", AppDetect_isInstalled(detect, opencode) ? "yes" : "no");
+    print("isInstalled(hermes) = ", AppDetect_isInstalled(detect, AppDetect_get(detect, "hermes")) ? "yes" : "no");
+    print("isInstalled(t3) = ", AppDetect_isInstalled(detect, t3) ? "yes" : "no");
 
-    const utf8 *selfName = argc > 0 && argv[0] ? strrchr(argv[0], '/') : nullptr;
+    string selfName = argc > 0 && argv[0] ? strrchr(argv[0], '/') : nullptr;
     selfName = selfName ? selfName + 1 : (argc > 0 ? argv[0] : nullptr);
     ProcessProbe *probe = ProcessProbe_shared();
     CHECK(selfName && ProcessProbe_isRunning(probe, selfName));
-    printf("isRunning(opencode) = %s\n",
-           AppDetect_isRunning(detect, opencode) ? "yes" : "no");
-    printf("isRunning(t3) = %s\n",
-           AppDetect_isRunning(detect, t3) ? "yes" : "no");
+    print("isRunning(opencode) = ", AppDetect_isRunning(detect, opencode) ? "yes" : "no");
+    print("isRunning(t3) = ", AppDetect_isRunning(detect, t3) ? "yes" : "no");
 
     CHECK(AppDetect_count(nullptr) == 0);
     CHECK(AppDetect_get(nullptr, nullptr) == nullptr);
@@ -12517,10 +12515,10 @@ static i32 suite_app_detect(i32 argc, utf8 **argv) {
     CHECK(ProcessProbe_isDriverLoaded(nullptr, nullptr, nullptr) == false);
 
     if (s_app_detect_sFailures == 0) {
-        printf("app_detect_test: ALL CHECKS PASSED\n");
+        print("app_detect_test: ALL CHECKS PASSED");
         return 0;
     }
-    printf("app_detect_test: %d FAILURES\n", s_app_detect_sFailures);
+    print("app_detect_test: ", s_app_detect_sFailures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -12555,7 +12553,7 @@ static i32 s_capture_tool_sFailures = 0;
 #define CHECK(cond)                                                    \
     do {                                                               \
         if (!(cond)) {                                                 \
-            printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);     \
+            print("FAIL ", __FILE__, ":", __LINE__, ": ", #cond);     \
             s_capture_tool_sFailures++;                                               \
         }                                                              \
     } while (0)
@@ -12569,24 +12567,22 @@ static i32 suite_capture_tool(i32 argc, utf8 **argv) {
     CaptureTool *tools = CaptureTool_shared();
     CHECK(tools != nullptr);
     const u32 total = CaptureTool_count(tools);
-    printf("CaptureTool_count = %u\n", total);
+    print("CaptureTool_count = ", total);
     CHECK(total == 15);
     CHECK(CaptureTool_at(tools, 0) != nullptr);
     CHECK(CaptureTool_at(tools, total) == nullptr);
 
     const CaptureSlot *obs = CaptureTool_get(tools, "obs");
     CHECK(obs != nullptr);
-    CHECK(obs && strcmp(CaptureTool_getDisplayName(tools, obs), "OBS Studio") == 0);
-    CHECK(obs && strcmp(CaptureTool_getProcKey(tools, obs), "obs") == 0);
+    CHECK(obs && string_equals(CaptureTool_getDisplayName(tools, obs), "OBS Studio"));
+    CHECK(obs && string_equals(CaptureTool_getProcKey(tools, obs), "obs"));
     CHECK(obs && CaptureTool_getKind(tools, obs) == CAPTURE_KIND_SCREEN);
 
     const CaptureSlot *quicktime = CaptureTool_get(tools, "quicktime-player");
-    CHECK(quicktime && strcmp(CaptureTool_getProcKey(tools, quicktime),
-                              "QuickTime Player") == 0);
+    CHECK(quicktime && string_equals(CaptureTool_getProcKey(tools, quicktime), "QuickTime Player"));
 
     const CaptureSlot *screenshot = CaptureTool_get(tools, "screenshot");
-    CHECK(screenshot && strcmp(CaptureTool_getProcKey(tools, screenshot),
-                               "screencaptureui") == 0);
+    CHECK(screenshot && string_equals(CaptureTool_getProcKey(tools, screenshot), "screencaptureui"));
 
     const CaptureSlot *voice = CaptureTool_get(tools, "voice-memos");
     CHECK(voice && CaptureTool_getKind(tools, voice) == CAPTURE_KIND_AUDIO);
@@ -12611,23 +12607,20 @@ static i32 suite_capture_tool(i32 argc, utf8 **argv) {
         CHECK(row && CaptureTool_getKind(tools, row) >= CAPTURE_KIND_SCREEN);
         CHECK(row && CaptureTool_getKind(tools, row) <= CAPTURE_KIND_AUDIO);
         if (row) {
-            const utf8 *proc = CaptureTool_getProcKey(tools, row);
-            const utf8 *dir = CaptureTool_getDriverDir(tools, row);
+            string proc = CaptureTool_getProcKey(tools, row);
+            string dir = CaptureTool_getDriverDir(tools, row);
             CHECK((proc && !dir) || (!proc && dir));
         }
     }
 
-    printf("isRunning(obs) = %s\n",
-           CaptureTool_isRunning(tools, obs) ? "yes" : "no");
-    printf("isRunning(quicktime) = %s\n",
-           CaptureTool_isRunning(tools, quicktime) ? "yes" : "no");
-    printf("countRunningAll = %u\n", CaptureTool_countRunningAll(tools));
-    printf("countRunning(screen) = %u\n",
-           CaptureTool_countRunning(tools, CAPTURE_KIND_SCREEN));
+    print("isRunning(obs) = ", CaptureTool_isRunning(tools, obs) ? "yes" : "no");
+    print("isRunning(quicktime) = ", CaptureTool_isRunning(tools, quicktime) ? "yes" : "no");
+    print("countRunningAll = ", CaptureTool_countRunningAll(tools));
+    print("countRunning(screen) = ", CaptureTool_countRunning(tools, CAPTURE_KIND_SCREEN));
     CHECK(!CaptureTool_isRunning(tools, blackhole));
     CHECK(CaptureTool_countRunningAll(tools) <= total);
     CHECK(CaptureTool_countRunning(tools, CAPTURE_KIND_SCREEN) <= total);
-    const utf8 *selfName = argc > 0 && argv[0] ? strrchr(argv[0], '/') : nullptr;
+    string selfName = argc > 0 && argv[0] ? strrchr(argv[0], '/') : nullptr;
     selfName = selfName ? selfName + 1 : (argc > 0 ? argv[0] : nullptr);
     ProcessProbe *probe = ProcessProbe_shared();
     CHECK(selfName && ProcessProbe_isRunning(probe, selfName));
@@ -12651,10 +12644,10 @@ static i32 suite_capture_tool(i32 argc, utf8 **argv) {
     CHECK(CaptureTool_getKind(nullptr, nullptr) == CAPTURE_KIND_SCREEN);
 
     if (s_capture_tool_sFailures == 0) {
-        printf("capture_tool_test: ALL CHECKS PASSED (%u capture tools)\n", total);
+        print("capture_tool_test: ALL CHECKS PASSED (", total, " capture tools)");
         return 0;
     }
-    printf("capture_tool_test: %d FAILURES\n", s_capture_tool_sFailures);
+    print("capture_tool_test: ", s_capture_tool_sFailures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -12685,7 +12678,7 @@ static i32 s_display_info_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_display_info_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -12753,10 +12746,10 @@ static i32 suite_display_info() {
     DisplayMonitor_free(b);
 
     if (s_display_info_g_failures == 0) {
-        printf("display_info_test: all assertions held\n");
+        print("display_info_test: all assertions held");
         return 0;
     }
-    printf("display_info_test: %d FAILURES\n", s_display_info_g_failures);
+    print("display_info_test: ", s_display_info_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -12783,7 +12776,7 @@ static i32 s_display_monitor_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_display_monitor_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -12801,7 +12794,7 @@ static i32 suite_display_monitor() {
     if (!m)
         return 1;
     CHECK(DisplayMonitor_getId(m) == 0);
-    CHECK(strcmp(DisplayMonitor_getName(m), "") == 0);
+    CHECK(string_equals(DisplayMonitor_getName(m), ""));
     CHECK(DisplayMonitor_getCurrentWidth(m) == 0);
     CHECK(DisplayMonitor_getCurrentHeight(m) == 0);
     CHECK(DisplayMonitor_getPointWidth(m) == 0);
@@ -12825,7 +12818,7 @@ static i32 suite_display_monitor() {
     DisplayMonitor_setDpi(m, 2.0f);
 
     CHECK(DisplayMonitor_getId(m) == 7);
-    CHECK(strcmp(DisplayMonitor_getName(m), "Studio Display") == 0);
+    CHECK(string_equals(DisplayMonitor_getName(m), "Studio Display"));
     CHECK(DisplayMonitor_getCurrentWidth(m) == 5120);
     CHECK(DisplayMonitor_getCurrentHeight(m) == 2880);
     CHECK(DisplayMonitor_getPointWidth(m) == 2560);
@@ -12837,7 +12830,7 @@ static i32 suite_display_monitor() {
     CHECK(DisplayMonitor_getDpi(m) == 2.0f);
 
     DisplayMonitor_setName(m, nullptr);
-    CHECK(strcmp(DisplayMonitor_getName(m), "") == 0);
+    CHECK(string_equals(DisplayMonitor_getName(m), ""));
     utf8 longName[300];
     memset(longName, 'x', sizeof(longName) - 1);
     longName[sizeof(longName) - 1] = '\0';
@@ -12848,7 +12841,7 @@ static i32 suite_display_monitor() {
     DisplayMonitor_free(nullptr);
 
     CHECK(DisplayMonitor_getId(nullptr) == 0);
-    CHECK(strcmp(DisplayMonitor_getName(nullptr), "") == 0);
+    CHECK(string_equals(DisplayMonitor_getName(nullptr), ""));
     CHECK(DisplayMonitor_getDpi(nullptr) == 1.0f);
     CHECK(!DisplayMonitor_getHdrSupported(nullptr));
     DisplayMonitor_setId(nullptr, 1);
@@ -12857,10 +12850,10 @@ static i32 suite_display_monitor() {
     DisplayMonitor_setDpi(nullptr, 2.0f);
 
     if (s_display_monitor_g_failures == 0) {
-        printf("display_monitor_test: all assertions held\n");
+        print("display_monitor_test: all assertions held");
         return 0;
     }
-    printf("display_monitor_test: %d FAILURES\n", s_display_monitor_g_failures);
+    print("display_monitor_test: ", s_display_monitor_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -12883,7 +12876,7 @@ static i32 s_graphics_info_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_graphics_info_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -12894,16 +12887,16 @@ static i32 s_graphics_info_g_failures = 0;
  * Checks graphics capability snapshot accessors and setter/getter behavior.
  */
 static i32 suite_graphics_info() {
-    const utf8 *name = GraphicsInfo_getGpuName();
-    const utf8 *api = GraphicsInfo_getPrimaryGraphicsApi();
+    string name = GraphicsInfo_getGpuName();
+    string api = GraphicsInfo_getPrimaryGraphicsApi();
     CHECK(name != nullptr && name[0] != '\0');
     CHECK(api != nullptr);
     CHECK(GraphicsInfo_getMaxTextureSize() >= 0);
 
     GraphicsInfo_setGpuName("Test GPU");
-    CHECK(strcmp(GraphicsInfo_getGpuName(), "Test GPU") == 0);
+    CHECK(string_equals(GraphicsInfo_getGpuName(), "Test GPU"));
     GraphicsInfo_setPrimaryGraphicsApi("TestAPI");
-    CHECK(strcmp(GraphicsInfo_getPrimaryGraphicsApi(), "TestAPI") == 0);
+    CHECK(string_equals(GraphicsInfo_getPrimaryGraphicsApi(), "TestAPI"));
 
     GraphicsInfo_setGpuVendorId(0x106B);
     CHECK(GraphicsInfo_getGpuVendorId() == 0x106B);
@@ -12930,15 +12923,15 @@ static i32 suite_graphics_info() {
     CHECK(GraphicsInfo_getVramAvailable() == (1ull << 33));
 
     GraphicsInfo_setGpuName(nullptr);
-    CHECK(strcmp(GraphicsInfo_getGpuName(), "Test GPU") == 0);
+    CHECK(string_equals(GraphicsInfo_getGpuName(), "Test GPU"));
     GraphicsInfo_setPrimaryGraphicsApi(nullptr);
-    CHECK(strcmp(GraphicsInfo_getPrimaryGraphicsApi(), "TestAPI") == 0);
+    CHECK(string_equals(GraphicsInfo_getPrimaryGraphicsApi(), "TestAPI"));
 
     if (s_graphics_info_g_failures == 0) {
-        printf("graphics_info_test: all assertions held\n");
+        print("graphics_info_test: all assertions held");
         return 0;
     }
-    printf("graphics_info_test: %d FAILURES\n", s_graphics_info_g_failures);
+    print("graphics_info_test: ", s_graphics_info_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -12963,7 +12956,7 @@ static i32 s_hardware_info_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_hardware_info_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -12974,8 +12967,8 @@ static i32 s_hardware_info_g_failures = 0;
  * Exercises lazy host discovery and HardwareInfo property round trips.
  */
 static i32 suite_hardware_info() {
-    const utf8 *os = HardwareInfo_getOperatingSystem();
-    const utf8 *arch = HardwareInfo_getSystemArchitecture();
+    string os = HardwareInfo_getOperatingSystem();
+    string arch = HardwareInfo_getSystemArchitecture();
     CHECK(os != nullptr && os[0] != '\0');
     CHECK(arch != nullptr && arch[0] != '\0');
     CHECK(HardwareInfo_getCpuCoreCount() >= 0);
@@ -12985,13 +12978,13 @@ static i32 suite_hardware_info() {
     CHECK(HardwareInfo_getBatteryStatus() != nullptr);
 
     HardwareInfo_setOperatingSystem("TestOS");
-    CHECK(strcmp(HardwareInfo_getOperatingSystem(), "TestOS") == 0);
+    CHECK(string_equals(HardwareInfo_getOperatingSystem(), "TestOS"));
     HardwareInfo_setSystemArchitecture("wasm64");
-    CHECK(strcmp(HardwareInfo_getSystemArchitecture(), "wasm64") == 0);
+    CHECK(string_equals(HardwareInfo_getSystemArchitecture(), "wasm64"));
     HardwareInfo_setDeviceModel("TestModel");
-    CHECK(strcmp(HardwareInfo_getDeviceModel(), "TestModel") == 0);
+    CHECK(string_equals(HardwareInfo_getDeviceModel(), "TestModel"));
     HardwareInfo_setCpuBrand("TestCpu");
-    CHECK(strcmp(HardwareInfo_getCpuBrand(), "TestCpu") == 0);
+    CHECK(string_equals(HardwareInfo_getCpuBrand(), "TestCpu"));
 
     HardwareInfo_setCpuCoreCount(12);
     CHECK(HardwareInfo_getCpuCoreCount() == 12);
@@ -13011,20 +13004,20 @@ static i32 suite_hardware_info() {
     HardwareInfo_setBatteryLevel(0.5f);
     CHECK(HardwareInfo_getBatteryLevel() == 0.5f);
     HardwareInfo_setBatteryStatus("Charging");
-    CHECK(strcmp(HardwareInfo_getBatteryStatus(), "Charging") == 0);
+    CHECK(string_equals(HardwareInfo_getBatteryStatus(), "Charging"));
 
     HardwareInfo_setOperatingSystem(nullptr);
-    CHECK(strcmp(HardwareInfo_getOperatingSystem(), "TestOS") == 0);
+    CHECK(string_equals(HardwareInfo_getOperatingSystem(), "TestOS"));
     HardwareInfo_setBatteryStatus(nullptr);
-    CHECK(strcmp(HardwareInfo_getBatteryStatus(), "Charging") == 0);
+    CHECK(string_equals(HardwareInfo_getBatteryStatus(), "Charging"));
     HardwareInfo_setCpuBrand(nullptr);
-    CHECK(strcmp(HardwareInfo_getCpuBrand(), "TestCpu") == 0);
+    CHECK(string_equals(HardwareInfo_getCpuBrand(), "TestCpu"));
 
     if (s_hardware_info_g_failures == 0) {
-        printf("hardware_info_test: all assertions held\n");
+        print("hardware_info_test: all assertions held");
         return 0;
     }
-    printf("hardware_info_test: %d FAILURES\n", s_hardware_info_g_failures);
+    print("hardware_info_test: ", s_hardware_info_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -13049,7 +13042,7 @@ static i32 s_process_probe_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_process_probe_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -13071,7 +13064,7 @@ static i32 suite_process_probe() {
     CHECK(!ProcessProbe_isRunning(p, nullptr));
     CHECK(!ProcessProbe_isRunning(nullptr, "launchd"));
 
-    const utf8 *base = getenv("TMPDIR");
+    string base = getenv("TMPDIR");
     if (!base || !*base)
         base = "/tmp";
     utf8 dir[256];
@@ -13099,10 +13092,10 @@ static i32 suite_process_probe() {
     File_delete(dir);
 
     if (s_process_probe_g_failures == 0) {
-        printf("process_probe_test: all assertions held\n");
+        print("process_probe_test: all assertions held");
         return 0;
     }
-    printf("process_probe_test: %d FAILURES\n", s_process_probe_g_failures);
+    print("process_probe_test: ", s_process_probe_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -13114,50 +13107,39 @@ static i32 suite_process_probe() {
  * Runs the host discovery probe and prints hardware, graphics, and display snapshots.
  */
 static i32 suite_system() {
-    printf("=== Vex System Discovery Probe ===\n\n");
+    print("=== Vex System Discovery Probe ===\n");
 
     SystemDiscovery_bootstrap();
 
-    printf("[Hardware Information]\n");
-    printf("  Device Model : %s\n", HardwareInfo_getDeviceModel());
-    printf("  CPU Brand    : %s\n", HardwareInfo_getCpuBrand());
-    printf("  CPU Cores    : %d cores, %d threads\n",
-           HardwareInfo_getCpuCoreCount(), HardwareInfo_getCpuThreadCount());
-    printf("  Total RAM    : %.2f GB (%" PRIu64 " Bytes)\n",
-           (d64)HardwareInfo_getRamTotal() / (1024.0 * 1024.0 * 1024.0),
-           HardwareInfo_getRamTotal());
+    print("[Hardware Information]");
+    print("  Device Model : ", HardwareInfo_getDeviceModel());
+    print("  CPU Brand    : ", HardwareInfo_getCpuBrand());
+    print("  CPU Cores    : ", HardwareInfo_getCpuCoreCount(), " cores, ", HardwareInfo_getCpuThreadCount(), " threads");
+    print("  Total RAM    : ", (d64) HardwareInfo_getRamTotal() / (1024.0 * 1024.0 * 1024.0), " GB (", HardwareInfo_getRamTotal(), " Bytes)");
     if (HardwareInfo_hasBattery()) {
-        printf("  Battery      : %.0f%% (%s)\n",
-               HardwareInfo_getBatteryLevel() * 100.0f,
-               HardwareInfo_getBatteryStatus());
+        print("  Battery      : ", HardwareInfo_getBatteryLevel() * 100.0f, "% (", HardwareInfo_getBatteryStatus(), ")");
     } else {
-        printf("  Power Source : AC / Desktop (No Battery Installed)\n");
+        print("  Power Source : AC / Desktop (No Battery Installed)");
     }
-    printf("  OS / Arch    : %s (%s)\n\n",
-           HardwareInfo_getOperatingSystem(), HardwareInfo_getSystemArchitecture());
+    print("  OS / Arch    : ", HardwareInfo_getOperatingSystem(), " (", HardwareInfo_getSystemArchitecture(), ")\n");
 
-    printf("[Graphics Information]\n");
-    printf("  GPU Name     : %s\n", GraphicsInfo_getGpuName());
-    printf("  Graphics API : %s\n", GraphicsInfo_getPrimaryGraphicsApi());
-    printf("  Unified Mem  : %s\n", GraphicsInfo_getUnifiedMemoryEnabled() ? "Yes" : "No");
-    printf("  VRAM Budget  : %.2f GB (%" PRIu64 " Bytes)\n\n",
-           (d64)GraphicsInfo_getVramTotal() / (1024.0 * 1024.0 * 1024.0),
-           GraphicsInfo_getVramTotal());
+    print("[Graphics Information]");
+    print("  GPU Name     : ", GraphicsInfo_getGpuName());
+    print("  Graphics API : ", GraphicsInfo_getPrimaryGraphicsApi());
+    print("  Unified Mem  : ", GraphicsInfo_getUnifiedMemoryEnabled() ? "Yes" : "No");
+    print("  VRAM Budget  : ", (d64) GraphicsInfo_getVramTotal() / (1024.0 * 1024.0 * 1024.0), " GB (", GraphicsInfo_getVramTotal(), " Bytes)\n");
 
-    printf("[Display Subsystem]\n");
+    print("[Display Subsystem]");
     i32 count = DisplayInfo_getMonitorCount();
-    printf("  Connected Monitors : %d\n", count);
-    printf("  Primary Resolution :\n");
-    printf("    Logical Points   : %d x %d pt\n",
-           DisplayInfo_getPointResolutionWidth(), DisplayInfo_getPointResolutionHeight());
-    printf("    Physical Pixels  : %d x %d px (Active Framebuffer Mode)\n",
-           DisplayInfo_getMonitorResolutionWidth(), DisplayInfo_getMonitorResolutionHeight());
-    printf("    Native Panel     : %d x %d px (Hardware Physical Panel Grid)\n",
-           DisplayInfo_getNativeResolutionWidth(), DisplayInfo_getNativeResolutionHeight());
-    printf("    Display Density  : %.2fx (Scale Factor)\n", DisplayInfo_getDisplayDensity());
-    printf("    Hardware Density : %.3fx (Native Panel Scale)\n", DisplayInfo_getHardwareDensity());
-    printf("    Refresh Rate     : %d Hz\n", DisplayInfo_getCurrentRefreshRate());
-    printf("    HDR Supported    : %s\n\n", DisplayInfo_getHdrSupported() ? "Yes" : "No");
+    print("  Connected Monitors : ", count);
+    print("  Primary Resolution :");
+    print("    Logical Points   : ", DisplayInfo_getPointResolutionWidth(), " x ", DisplayInfo_getPointResolutionHeight(), " pt");
+    print("    Physical Pixels  : ", DisplayInfo_getMonitorResolutionWidth(), " x ", DisplayInfo_getMonitorResolutionHeight(), " px (Active Framebuffer Mode)");
+    print("    Native Panel     : ", DisplayInfo_getNativeResolutionWidth(), " x ", DisplayInfo_getNativeResolutionHeight(), " px (Hardware Physical Panel Grid)");
+    print("    Display Density  : ", DisplayInfo_getDisplayDensity(), "x (Scale Factor)");
+    print("    Hardware Density : ", DisplayInfo_getHardwareDensity(), "x (Native Panel Scale)");
+    print("    Refresh Rate     : ", DisplayInfo_getCurrentRefreshRate(), " Hz");
+    print("    HDR Supported    : ", DisplayInfo_getHdrSupported() ? "Yes" : "No", "\n");
 
     bytes monitorCount = 0;
     DisplayMonitor **monitors = DisplayInfo_getMonitors(&monitorCount);
@@ -13165,19 +13147,16 @@ static i32 suite_system() {
         DisplayMonitor *m = monitors[i];
         if (!m)
             continue;
-        printf("  [Monitor #%zu] %s (ID: %u)\n", i, DisplayMonitor_getName(m), DisplayMonitor_getId(m));
-        printf("    Logical Points : %d x %d pt\n",
-               DisplayMonitor_getPointWidth(m), DisplayMonitor_getPointHeight(m));
-        printf("    Physical Pixels: %d x %d px\n",
-               DisplayMonitor_getCurrentWidth(m), DisplayMonitor_getCurrentHeight(m));
-        printf("    Native Panel   : %d x %d px\n",
-               DisplayMonitor_getNativeWidth(m), DisplayMonitor_getNativeHeight(m));
-        printf("    Scale / Density: %.2fx\n", DisplayMonitor_getDpi(m));
-        printf("    Refresh Rate   : %d Hz\n", DisplayMonitor_getRefreshRate(m));
-        printf("    HDR Capable    : %s\n", DisplayMonitor_getHdrSupported(m) ? "Yes" : "No");
+        print("  [Monitor #", i, "] ", DisplayMonitor_getName(m), " (ID: ", DisplayMonitor_getId(m), ")");
+        print("    Logical Points : ", DisplayMonitor_getPointWidth(m), " x ", DisplayMonitor_getPointHeight(m), " pt");
+        print("    Physical Pixels: ", DisplayMonitor_getCurrentWidth(m), " x ", DisplayMonitor_getCurrentHeight(m), " px");
+        print("    Native Panel   : ", DisplayMonitor_getNativeWidth(m), " x ", DisplayMonitor_getNativeHeight(m), " px");
+        print("    Scale / Density: ", DisplayMonitor_getDpi(m), "x");
+        print("    Refresh Rate   : ", DisplayMonitor_getRefreshRate(m), " Hz");
+        print("    HDR Capable    : ", DisplayMonitor_getHdrSupported(m) ? "Yes" : "No");
     }
 
-    printf("\n=== System Discovery Complete ===\n");
+    print("\n=== System Discovery Complete ===");
 
     i32 failures = 0;
     setenv("VEX_SYSTEM_ENV_TEST", "value-42", 1);
@@ -13185,7 +13164,7 @@ static i32 suite_system() {
         failures++;
     if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") == nullptr)
         failures++;
-    if (strcmp(System_getEnvValue("VEX_SYSTEM_ENV_TEST"), "value-42") != 0)
+    if (!string_equals(System_getEnvValue("VEX_SYSTEM_ENV_TEST"), "value-42"))
         failures++;
     if (!System_hasEnv("VEX_SYSTEM_ENV_TEST"))
         failures++;
@@ -13203,7 +13182,7 @@ static i32 suite_system() {
     if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") != nullptr)
         failures++;
     System_freeEnvironment();
-    printf("System env owner: %s\n", failures == 0 ? "all checks passed" : "FAILED");
+    print("System env owner: ", failures == 0 ? "all checks passed" : "FAILED");
     return failures == 0 ? 0 : 1;
 }
 
@@ -13242,7 +13221,7 @@ static i32 s_list_generic_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_list_generic_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -13414,10 +13393,10 @@ static i32 suite_list_generic() {
     List_free(u32)(numbers);
 
     if (s_list_generic_g_failures == 0) {
-        printf("list_generic_test: all assertions held\n");
+        print("list_generic_test: all assertions held");
         return 0;
     }
-    printf("list_generic_test: %d FAILURES\n", s_list_generic_g_failures);
+    print("list_generic_test: ", s_list_generic_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -13448,7 +13427,7 @@ static i32 s_compute_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_compute_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -13608,10 +13587,10 @@ static i32 suite_compute() {
     test_pool();
 
     if (s_compute_g_failures == 0) {
-        printf("compute_test: all assertions held\n");
+        print("compute_test: all assertions held");
         return 0;
     }
-    printf("compute_test: %d FAILURES\n", s_compute_g_failures);
+    print("compute_test: ", s_compute_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -13632,7 +13611,7 @@ static i32 s_thread_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_thread_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -13759,16 +13738,16 @@ static i32 suite_thread() {
 
     CHECK(ThreadRegistry_index() == mainIdx);
     CHECK(ThreadRole_name(THREAD_ROLE_DRAW)[0] == 'd');
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_MAIN), "_main") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_ENGINE), "engine") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_PRESENT), "present") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_NETWORKING), "networking") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_SCRIPTING), "scripting") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_CONSOLE), "console") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_UI), "ui") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_USER), "user") == 0);
-    CHECK(strcmp(ThreadRole_name(THREAD_ROLE_NONE), "none") == 0);
-    CHECK(strcmp(ThreadRole_name((ThreadRole) 9999), "none") == 0);
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_MAIN), "_main"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_ENGINE), "engine"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_PRESENT), "present"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_NETWORKING), "networking"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_SCRIPTING), "scripting"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_CONSOLE), "console"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_UI), "ui"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_USER), "user"));
+    CHECK(string_equals(ThreadRole_name(THREAD_ROLE_NONE), "none"));
+    CHECK(string_equals(ThreadRole_name((ThreadRole) 9999), "none"));
 
     thread lockThreads[4];
     for (i32 i = 0; i < 4; i++)
@@ -13784,9 +13763,9 @@ static i32 suite_thread() {
     CHECK(!SpinLock_isLocked(&g_testLock));
 
     if (s_thread_g_failures == 0)
-        printf("thread_test: all checks passed\n");
+        print("thread_test: all checks passed");
     else
-        printf("thread_test: %d FAILURES\n", s_thread_g_failures);
+        print("thread_test: ", s_thread_g_failures, " FAILURES");
     return s_thread_g_failures == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -13808,7 +13787,7 @@ static i32 s_exception_g_failures = 0;
 #define CHECK(cond)                                                        \
     do {                                                                   \
         if (!(cond)) {                                                     \
-            printf("FAIL %s:%d %s\n", __FILE__, __LINE__, #cond);          \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
             s_exception_g_failures++;                                                  \
         }                                                                  \
     } while (0)
@@ -13823,18 +13802,17 @@ static i32 suite_exception() {
     Exception literal = Exception(EXCEPTION_RUNTIME, "open-document", __FILE__,
                                   __LINE__, "missing document");
     CHECK(literal.category == EXCEPTION_RUNTIME);
-    CHECK(strcmp(literal.message, "missing document") == 0);
+    CHECK(string_equals(literal.message, "missing document"));
 
     Exception formatted = Exception(EXCEPTION_IO, "read-document", __FILE__,
                                     __LINE__, "could not read %s (%d)",
                                     "document-path-goes-here", 3);
     CHECK(formatted.category == EXCEPTION_IO);
-    CHECK(strcmp(formatted.message,
-        "could not read document-path-goes-here (3)") == 0);
+    CHECK(string_equals(formatted.message, "could not read document-path-goes-here (3)"));
     Exception_setDetails(&formatted, "attempt=%d", 1);
-    CHECK(strcmp(formatted.details, "attempt=1") == 0);
+    CHECK(string_equals(formatted.details, "attempt=1"));
     Exception_setDetails(&formatted, "retryable=%s", "true");
-    CHECK(strcmp(formatted.details, "retryable=true") == 0);
+    CHECK(string_equals(formatted.details, "retryable=true"));
     Exception_free(&formatted);
     CHECK(formatted.message == nullptr);
     CHECK(formatted.details == nullptr);
@@ -13842,10 +13820,10 @@ static i32 suite_exception() {
     Exception_free(&literal);
 
     if (s_exception_g_failures == 0) {
-        printf("exception_test: all assertions held\n");
+        print("exception_test: all assertions held");
         return 0;
     }
-    printf("exception_test: %d FAILURES\n", s_exception_g_failures);
+    print("exception_test: ", s_exception_g_failures, " FAILURES");
     return 1;
 }
 #undef CHECK
@@ -13863,7 +13841,7 @@ static i32 failures = 0;
 
 #define CHECK(condition) do { \
     if (!(condition)) { \
-        fprintf(stdout, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #condition); \
+        fprint(stdout, "FAIL ", __FILE__, ":", __LINE__, ": ", #condition); \
         failures++; \
     } \
 } while (0)
@@ -13898,8 +13876,8 @@ static i32 suite_throw() {
     rewind(capture);
     utf8 line[512] = {0};
     CHECK(fgets(line, sizeof(line), capture) != nullptr);
-    CHECK(strstr(line, "[vex] throw_test.c:") != nullptr);
-    CHECK(strstr(line, "throw_test: rejected input") != nullptr);
+    CHECK(string_contains(line, "[vex] throw_test.c:"));
+    CHECK(string_contains(line, "throw_test: rejected input"));
     CHECK(fgets(line, sizeof(line), capture) == nullptr);
     fclose(capture);
 
@@ -13939,7 +13917,7 @@ static i32 s_reflection_g_checks = 0;
         s_reflection_g_checks++;                                                       \
         if (!(cond)) {                                                    \
             s_reflection_g_fail++;                                                     \
-            printf("  FAIL line %d: %s\n", __LINE__, #cond);              \
+            print("  FAIL line ", __LINE__, ": ", #cond);              \
         }                                                                 \
     } while (0)
 
@@ -13962,7 +13940,7 @@ static fn holderSet(any receiver, any value) {
 
 /** Pins the byte sizes of each reflection record, including embedded fields. */
 static fn testLayouts() {
-    printf("[1] per-kind layouts stay fixed\n");
+    print("[1] per-kind layouts stay fixed");
     CHECK(sizeof(Variable) == 40u);
     CHECK(sizeof(Field) == 72u);
     CHECK(sizeof(Method) == 40u);
@@ -13972,7 +13950,7 @@ static fn testLayouts() {
 
 /** Verifies each reflective class carries and checks its own type identity. */
 static fn testKinds() {
-    printf("[2] kind == the header typeId\n");
+    print("[2] kind == the header typeId");
 
     Class *c = Class("Widget");
     Struct *s = Struct("Layout");
@@ -13996,16 +13974,16 @@ static fn testKinds() {
 
 /** Checks folded dotted names and rejects malformed, overlong, and spaced names. */
 static fn testNames() {
-    printf("[3] names use the atom grammar (fold + dotted)\n");
+    print("[3] names use the atom grammar (fold + dotted)");
 
     Method *m = Method("Update.Physics");
     CHECK(m != nullptr);
     if (m) {
-        CHECK(strcmp(Method_getName(m), "update.physics") == 0);
+        CHECK(string_equals(Method_getName(m), "update.physics"));
         CHECK(Method_setName(m, "step") == true);
-        CHECK(strcmp(Method_getName(m), "step") == 0);
+        CHECK(string_equals(Method_getName(m), "step"));
         CHECK(Method_setName(m, "bad name") == false);
-        CHECK(strcmp(Method_getName(m), "step") == 0);
+        CHECK(string_equals(Method_getName(m), "step"));
         Method_free(m);
     }
     CHECK(Method("a..b.sh") == nullptr);
@@ -14015,7 +13993,7 @@ static fn testNames() {
 
 /** Checks Field's first-member Variable layout and delegated read/write accessors. */
 static fn testFieldEmbedsVariable() {
-    printf("[4] field embeds variable: name/read/target delegate, write is the setter\n");
+    print("[4] field embeds variable: name/read/target delegate, write is the setter");
 
     Holder holder = { 0u };
     Field *f = Field("position.x", holderGet, holderSet, &holder);
@@ -14028,7 +14006,7 @@ static fn testFieldEmbedsVariable() {
     CHECK((pointer) inner == (pointer) f);
     CHECK(Variable_read(inner, &holder) == (any) (pointer) 0u);
 
-    CHECK(strcmp(Field_getName(f), "position.x") == 0);
+    CHECK(string_equals(Field_getName(f), "position.x"));
     CHECK(Field_getRead(f) == holderGet);
     CHECK(Field_getSet(f) == holderSet);
     CHECK(Field_getTarget(f) == &holder);
@@ -14043,7 +14021,7 @@ static fn testFieldEmbedsVariable() {
 
 /** Checks Field physical metadata, derived stride, explicit size, flags, and null defaults. */
 static fn testFieldLayout() {
-    printf("[8] field physical layout: typeId derives size, offset/flags round-trip\n");
+    print("[8] field physical layout: typeId derives size, offset/flags round-trip");
 
     Field *f = Field("position.x", holderGet, holderSet, nullptr);
     CHECK(f != nullptr);
@@ -14072,7 +14050,7 @@ static fn testFieldLayout() {
     bool truncated = true;
     utf8 buf[220];
     Field_toStringStruct(f, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strstr(buf, "offset=16") != nullptr && strstr(buf, "size=8") != nullptr);
+    CHECK(truncated == false && string_contains(buf, "offset=16") && string_contains(buf, "size=8"));
 
     CHECK(Field_getTypeId(nullptr) == 0u);
     CHECK(Field_getOffset(nullptr) == 0u);
@@ -14086,7 +14064,7 @@ static fn testFieldLayout() {
 
 /** Checks Struct field admission, indexed access, growth, and row address stability. */
 static fn testStruct() {
-    printf("[5] struct: a growable list of field rows\n");
+    print("[5] struct: a growable list of field rows");
 
     Struct *s = Struct("player");
     CHECK(s != nullptr);
@@ -14106,7 +14084,7 @@ static fn testStruct() {
 
     Field *row = Struct_get(s, 37u);
     CHECK(row != nullptr);
-    CHECK(strcmp(Field_getName(row), "position.x") == 0);
+    CHECK(string_equals(Field_getName(row), "position.x"));
     CHECK(Struct_get(s, 100u) == nullptr);
 
     Field *row0 = Struct_get(s, 0u);
@@ -14121,7 +14099,7 @@ static fn testStruct() {
 
 /** Checks Class layout/constructor dispatch, method registration, and callable access. */
 static fn testClass() {
-    printf("[6] class: struct layout + methods + construct\n");
+    print("[6] class: struct layout + methods + construct");
 
     Struct *layout = Struct("player");
     Field *fx = Field("position.x", holderGet, holderSet, nullptr);
@@ -14153,12 +14131,12 @@ static fn testClass() {
     CHECK(Class_getMethod(c, 100u) == nullptr);
 
     Method *got = Class_getMethod(c, 1u);
-    CHECK(strcmp(Method_getName(got), "render") == 0);
+    CHECK(string_equals(Method_getName(got), "render"));
     CHECK(Method_call(got, (any) (pointer) 3u) == (any) (pointer) 6u);
 
     Struct *viaClass = Class_getLayout(c);
     Field *fieldRow = Struct_get(viaClass, 0u);
-    CHECK(strcmp(Field_getName(fieldRow), "position.x") == 0);
+    CHECK(string_equals(Field_getName(fieldRow), "position.x"));
 
     Class_free(c);
     Field_free(fx);
@@ -14170,25 +14148,25 @@ static fn testClass() {
 
 /** Checks bounded value/structure projections, truncation, hierarchy null safety, and freeing. */
 static fn testStringsAndNull() {
-    printf("[7] string projections + null-safety\n");
+    print("[7] string projections + null-safety");
 
     Variable *v = Variable("health", f64It, nullptr);
     Method *m = Method("step", f64It, nullptr);
     utf8 buf[160];
     bool truncated = true;
     Variable_toString(v, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strcmp(buf, "Variable(health)") == 0);
+    CHECK(truncated == false && string_equals(buf, "Variable(health)"));
     Variable_toStringStruct(v, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strncmp(buf, "Variable { name=\"health\", read=0x", 33) == 0);
+    CHECK(truncated == false && string_startsWith(buf, "Variable { name=\"health\", read=0x", 33));
     Method_toString(m, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strcmp(buf, "Method(step)") == 0);
+    CHECK(truncated == false && string_equals(buf, "Method(step)"));
 
     utf8 tiny[4];
     Variable_toString(v, tiny, sizeof(tiny), &truncated);
     CHECK(truncated == true);
     truncated = true;
     Variable_toString(nullptr, buf, sizeof(buf), &truncated);
-    CHECK(truncated == false && strcmp(buf, "nullptr") == 0);
+    CHECK(truncated == false && string_equals(buf, "nullptr"));
 
     CHECK(Class_kind(nullptr) == 0u && Class_check(nullptr, TYPE_REFLECT_CLASS) == false);
     CHECK(Struct_count(nullptr) == 0u && Struct_get(nullptr, 0u) == nullptr);
@@ -14208,7 +14186,7 @@ static fn testStringsAndNull() {
 
 /** Runs layout, identity, name, field, struct, class, and projection contract cases. */
 static i32 suite_reflection() {
-    printf("=== Reflection (hierarchy) Test Suite ===\n\n");
+    print("=== Reflection (hierarchy) Test Suite ===\n");
 
     testLayouts();
     testKinds();
@@ -14219,9 +14197,9 @@ static i32 suite_reflection() {
     testClass();
     testStringsAndNull();
 
-    printf("\n%d checks, %d failed\n", s_reflection_g_checks, s_reflection_g_fail);
+    print("\n", s_reflection_g_checks, " checks, ", s_reflection_g_fail, " failed");
     if (s_reflection_g_fail == 0)
-        printf("=== Reflection Test Suite: ALL PASS ===\n");
+        print("=== Reflection Test Suite: ALL PASS ===");
     return s_reflection_g_fail == 0 ? 0 : 1;
 }
 #undef CHECK
@@ -14324,12 +14302,12 @@ i32 main(i32 argc, utf8 **argv) {
         { "throw", suite_throw },
         { "reflection", suite_reflection },
     };
-    const utf8 *filter = argc > 1 ? argv[1] : nullptr;
+    string filter = argc > 1 ? argv[1] : nullptr;
     bytes ran = 0;
     i32 failed = 0;
 
     for (bytes i = 0; i < sizeof(suites) / sizeof(suites[0]); i++) {
-        if (filter && strcmp(filter, suites[i].name) != 0)
+        if (filter && !string_equals(filter, suites[i].name))
             continue;
         if (suites[i].run() != 0)
             failed++;
@@ -14337,11 +14315,11 @@ i32 main(i32 argc, utf8 **argv) {
     }
 
     if (filter && ran == 0) {
-        fprintf(stderr, "vexspoke_test: unknown suite '%s'\n", filter);
+        fprint(stderr, "vexspoke_test: unknown suite '", filter, "'");
         return 2;
     }
     if (failed != 0) {
-        fprintf(stderr, "vexspoke_test: %d suite(s) FAILED\n", failed);
+        fprint(stderr, "vexspoke_test: ", failed, " suite(s) FAILED");
         return 1;
     }
     puts("vexspoke_test: PASS");

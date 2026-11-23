@@ -5,7 +5,7 @@
 #import <LocalAuthentication/LocalAuthentication.h>
 
 /** Runs a native LocalAuthentication request and reports its completion. */
-int main(int argc, const utf8 * argv[]) {
+int main(int argc, string  argv[]) {
     ()argc;
     ()argv;
     @autoreleasepool {
@@ -30,9 +30,8 @@ int main(int argc, const utf8 * argv[]) {
             localizedReason:localizedReason
                       reply:^(BOOL success, NSError * _Nullable err) {
             authSuccess = success;
-            if (!success && err) {
+            if (!success && err)
                 NSLog(@"Authentication error: %@", err.localizedDescription);
-            }
             dispatch_semaphore_signal(sema);
         }];
 

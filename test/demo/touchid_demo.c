@@ -30,49 +30,49 @@
 
 /** Demonstrates authenticate-once token verification, discard, and prompt flow. */
 i32 main() {
-    printf("=== Secure TouchID token _test ===\n");
+    print("=== Secure TouchID token _test ===");
 
     TouchIDToken tok = TouchID_authenticate("Confirm operation X");
     if (!tok.magic[0] && !tok.magic[1]) {
-        printf("Auth was cancelled or rejected (returned null token).\n");
+        print("Auth was cancelled or rejected (returned null token).");
         return 1;
     }
-    printf("Auth initiated. Token ready.\n");
+    print("Auth initiated. Token ready.");
 
     bool ok = TouchID_verify(tok);
     if (!ok) {
-        printf("Token verification failed (consumed or invalid).\n");
+        print("Token verification failed (consumed or invalid).");
         TouchID_discard(tok);
         return 1;
     }
-    printf("Token verified, user authenticated.\n");
+    print("Token verified, user authenticated.");
 
-    printf(">>> Operation permitted. Performing... <<<\n");
+    print(">>> Operation permitted. Performing... <<<");
 
     TouchID_discard(tok);
-    printf("Token discarded.\n");
+    print("Token discarded.");
 
     TouchIDToken tok2 = TouchID_authenticate("Confirm operation Y");
     if (!tok2.magic[0] && !tok2.magic[1]) {
-        printf("Second auth cancelled or rejected.\n");
+        print("Second auth cancelled or rejected.");
         return 1;
     }
     if (!TouchID_verify(tok2)) {
-        printf("Second token verification failed.\n");
+        print("Second token verification failed.");
         TouchID_discard(tok2);
         return 1;
     }
-    printf("Second auth also verified (fresh session).\n");
+    print("Second auth also verified (fresh session).");
     TouchID_discard(tok2);
 
-    printf("--- Testing TouchID_prompt convenience function ---\n");
+    print("--- Testing TouchID_prompt convenience function ---");
     if (TouchID_prompt("Confirm operation Z (1-line prompt)")) {
-        printf("TouchID_prompt succeeded, operation Z permitted.\n");
+        print("TouchID_prompt succeeded, operation Z permitted.");
     } else {
-        printf("TouchID_prompt cancelled or failed.\n");
+        print("TouchID_prompt cancelled or failed.");
         return 1;
     }
 
-    printf("=== All checks passed ===\n");
+    print("=== All checks passed ===");
     return 0;
 }

@@ -68,7 +68,7 @@ src/regex/vm.c RegexOptions_3
 src/regex/vm.c RegexVm_2
 src/security/password.c PasswordVerifier_isValid
 src/security/password.c PasswordVerifier_verify
-src/security/password.c Password_createVerifier
+src/security/password.c PasswordVerifier_2
 src/security/secure_random.c SecureRandom_0
 src/security/sha1.c CryptoSha1_0
 src/struct/circle_array.c CircleArray_2
