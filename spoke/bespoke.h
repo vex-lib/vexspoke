@@ -14,13 +14,21 @@
  * services late-starting drivers and restarts hot-replaced ones.
  */
 
+/**
+ * BESPOKE_ABSENT   - Driver not linked or disabled
+ * BESPOKE_LATE     - Driver linked, but waiting for prerequisites (window, device, etc.)
+ * BESPOKE_READY    - Ready to run
+ * BESPOKE_RUNNING  - Actively running
+ * BESPOKE_REPLACED - Driver was hot-swapped/reloaded; needs re-running
+ * BESPOKE_STOPPED  - Cleanly finished / stopped
+ */
 typedef enum BespokeState {
-    BESPOKE_ABSENT = 0, /** Driver not linked or disabled */
-    BESPOKE_LATE = 1, /** Driver linked, but waiting for prerequisites (window, device, etc.) */
-    BESPOKE_READY = 2, /** Ready to run */
-    BESPOKE_RUNNING = 3, /** Actively running */
-    BESPOKE_REPLACED = 4, /** Driver was hot-swapped/reloaded; needs re-running */
-    BESPOKE_STOPPED = 5 /** Cleanly finished / stopped */
+    BESPOKE_ABSENT = 0,
+    BESPOKE_LATE = 1,
+    BESPOKE_READY = 2,
+    BESPOKE_RUNNING = 3,
+    BESPOKE_REPLACED = 4,
+    BESPOKE_STOPPED = 5
 } BespokeState;
 
 typedef struct Bespoke {
