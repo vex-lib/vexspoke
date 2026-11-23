@@ -22,12 +22,16 @@
  * the reconstructed engine-epoch timestamp of the OS delivery.
  */
 
+/**
+ * any self                             - the implementing object, handed back to every callback
+ * fn (*onCharTyped)(any self, u32 character) - default no-op in legacy
+ */
 typedef struct KeyHandler {
-    any self; /** the implementing object, handed back to every callback */
+    any self;
     fn (*onKeyDown)(any self, i32 keyEvent, u64 exactNanos);
     fn (*onKeyUp)(any self, i32 keyEvent, u64 exactNanos);
     fn (*onKeyRepeat)(any self, i32 keyEvent, u64 exactNanos);
-    fn (*onCharTyped)(any self, u32 character); /** default no-op in legacy */
+    fn (*onCharTyped)(any self, u32 character);
 } KeyHandler;
 
 #endif
