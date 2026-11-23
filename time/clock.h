@@ -16,12 +16,19 @@
  * make virtual time jump backwards mid-session.
  */
 
+/**
+ * d64 timeScale          - default 1.0
+ * u64 baseRealMillis     - wall anchor at create/reset (informational)
+ * u64 lastTickRealMillis - previous tick's real reading
+ * u64 virtualTimeMillis  - accumulated scaled time
+ * bool paused            - frozen when true
+ */
 typedef struct Clock {
-    d64 timeScale; /** default 1.0 */
-    u64 baseRealMillis; /** wall anchor at create/reset (informational) */
-    u64 lastTickRealMillis; /** previous tick's real reading */
-    u64 virtualTimeMillis; /** accumulated scaled time */
-    bool paused; /** frozen when true */
+    d64 timeScale;
+    u64 baseRealMillis;
+    u64 lastTickRealMillis;
+    u64 virtualTimeMillis;
+    bool paused;
 } Clock;
 
 /** New clock: scale 1.0, unpaused, virtual time zeroed at now. */

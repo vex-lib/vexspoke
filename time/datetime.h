@@ -11,16 +11,25 @@
  * localtime, allocation-free. dayOfWeek is ISO-8601: 1=Monday .. 7=Sunday.
  */
 
+/**
+ * i32 month       - 1-12
+ * i32 day         - 1-31
+ * i32 hour        - 0-23
+ * i32 minute      - 0-59
+ * i32 second      - 0-59
+ * i32 millisecond - 0-999
+ * i32 dayOfWeek   - 1=Monday .. 7=Sunday
+ */
 typedef struct DateTime {
     i64 epochMillis;
     i32 year;
-    i32 month; /** 1-12 */
-    i32 day; /** 1-31 */
-    i32 hour; /** 0-23 */
-    i32 minute; /** 0-59 */
-    i32 second; /** 0-59 */
-    i32 millisecond; /** 0-999 */
-    i32 dayOfWeek; /** 1=Monday .. 7=Sunday */
+    i32 month;
+    i32 day;
+    i32 hour;
+    i32 minute;
+    i32 second;
+    i32 millisecond;
+    i32 dayOfWeek;
 } DateTime;
 
 static inline DateTime DateTime_0()
