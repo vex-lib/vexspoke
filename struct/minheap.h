@@ -11,15 +11,20 @@
  * cheap heap math; index 0 is unused. Pops the lowest-priority item first.
  */
 
+/**
+ * i32 size        - number of live entries
+ * i32 capacity    - max entries (1-based slots are capacity + 1)
+ * i32 *items      - item at heap index i (i in [1, size])
+ * f32 *priorities - priority at heap index i
+ *
+ * Exhaustion observability (the Exhaustion Loudness Law): a full heap (or a
+ * refused construction) is counted, and the epoch's first refusal reports.
+ */
 typedef struct MinHeap {
-    i32 size; /** number of live entries */
-    i32 capacity; /** max entries (1-based slots are capacity + 1) */
-    i32 *items; /** item at heap index i (i in [1, size]) */
-    f32 *priorities; /** priority at heap index i */
-    /**
-     * Exhaustion observability (the Exhaustion Loudness Law): a full heap (or a
-     * refused construction) is counted, and the epoch's first refusal reports.
-     */
+    i32 size;
+    i32 capacity;
+    i32 *items;
+    f32 *priorities;
     u64 exhaustionCount;
     bool exhaustionReported;
 } MinHeap;

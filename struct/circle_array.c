@@ -168,9 +168,8 @@ static inline fn CircleArray_setRadius(CircleArray *s, i32 v)
 }
 
 CircleArray *CircleArray_3(i32 radius, u32 elementClass, bytes stride) {
-    if (radius < 0) {
+    if (radius < 0)
         return nullptr;
-    }
     i32 diameter = 2 * radius + 1;
     bytes totalCells = (bytes) diameter * (bytes) diameter;
     bytes dataBytes = totalCells * stride;
@@ -207,9 +206,8 @@ CircleArray *CircleArray_3(i32 radius, u32 elementClass, bytes stride) {
         i64 dy = (i64) gy - (i64) radius;
         for (i32 gx = 0; gx < diameter; gx++) {
             i64 dx = (i64) gx - (i64) radius;
-            if (dx * dx + dy * dy <= rSq) {
+            if (dx * dx + dy * dy <= rSq)
                 active++;
-            }
         }
     }
     Collection_setActiveCountRaw(coll, active);
@@ -219,16 +217,14 @@ CircleArray *CircleArray_3(i32 radius, u32 elementClass, bytes stride) {
 
 CircleArray *CircleArray_2(i32 radius, u32 elementClass) {
     bytes stride = Stride_get(elementClass);
-    if (stride == 0) {
+    if (stride == 0)
         stride = 8;
-    }
     return CircleArray_3(radius, elementClass, stride);
 }
 
 fn CircleArray_free(CircleArray *self) {
-    if (self == nullptr) {
+    if (self == nullptr)
         return;
-    }
     Collection *coll = CircleArray_collectionMut(self);
     if (Collection_dataRaw(coll) != nullptr) {
         Memory_free(Collection_dataRaw(coll));
@@ -274,9 +270,8 @@ bool CircleArray_containsOffset(const CircleArray *self, i32 dx, i32 dy) {
     if (self == nullptr)
         return false;
     i32 r = CircleArray_radius(self);
-    if (dx < -r || dx > r || dy < -r || dy > r) {
+    if (dx < -r || dx > r || dy < -r || dy > r)
         return false;
-    }
     i64 distSq = CircleArray_distanceSquaredOffset(dx, dy);
     i64 rSq = (i64) r * (i64) r;
     return distSq <= rSq;
@@ -286,18 +281,16 @@ bool CircleArray_containsGrid(const CircleArray *self, i32 gridX, i32 gridY) {
     if (self == nullptr)
         return false;
     i32 d = CircleArray_diameter(self);
-    if (gridX < 0 || gridX >= d || gridY < 0 || gridY >= d) {
+    if (gridX < 0 || gridX >= d || gridY < 0 || gridY >= d)
         return false;
-    }
     i64 distSq = CircleArray_distanceSquaredGrid(self, gridX, gridY);
     i64 rSq = (i64) CircleArray_radius(self) * (i64) CircleArray_radius(self);
     return distSq <= rSq;
 }
 
 u8 *CircleArray_slotGrid(CircleArray *self, i32 gridX, i32 gridY) {
-    if (!CircleArray_containsGrid(self, gridX, gridY)) {
+    if (!CircleArray_containsGrid(self, gridX, gridY))
         return nullptr;
-    }
     bytes index = (bytes) gridY * (bytes) CircleArray_diameter(self) + (bytes) gridX;
     const Collection *coll = CircleArray_collectionConst(self);
     return Collection_dataRaw(coll) + (index * (bytes) Collection_strideRaw(coll));
@@ -314,9 +307,8 @@ u8 *CircleArray_slotOffset(CircleArray *self, i32 dx, i32 dy) {
 bool CircleArray_getGrid(any dest, const CircleArray *self, i32 gridX, i32 gridY) {
     if (self == nullptr || dest == nullptr)
         return false;
-    if (!CircleArray_containsGrid(self, gridX, gridY)) {
+    if (!CircleArray_containsGrid(self, gridX, gridY))
         return false;
-    }
     bytes index = (bytes) gridY * (bytes) CircleArray_diameter(self) + (bytes) gridX;
     const Collection *coll = CircleArray_collectionConst(self);
     bytes stride = (bytes) Collection_strideRaw(coll);
@@ -328,9 +320,8 @@ bool CircleArray_getGrid(any dest, const CircleArray *self, i32 gridX, i32 gridY
 bool CircleArray_setGrid(CircleArray *self, i32 gridX, i32 gridY, const_any src) {
     if (self == nullptr || src == nullptr)
         return false;
-    if (!CircleArray_containsGrid(self, gridX, gridY)) {
+    if (!CircleArray_containsGrid(self, gridX, gridY))
         return false;
-    }
     bytes index = (bytes) gridY * (bytes) CircleArray_diameter(self) + (bytes) gridX;
     Collection *coll = CircleArray_collectionMut(self);
     bytes stride = (bytes) Collection_strideRaw(coll);

@@ -12,15 +12,25 @@
  * so each add returns the data pointer to write into.
  */
 
+/**
+ * i32 capacity    - dense/data capacity
+ * i32 maxEntities - sparse array length
+ * i32 count       - live entries
+ * i32 stride      - component stride (0 = set only)
+ * i32 *dense      - dense[i] = entity id
+ * i32 *sparse     - sparse[entity] = dense index, -1 = absent
+ * u8 *data        - component data, capacity * stride Bytes
+ *
+ * Exhaustion observability (the Exhaustion Loudness Law).
+ */
 typedef struct SparseSet {
-    i32 capacity; /** dense/data capacity */
-    i32 maxEntities; /** sparse array length */
-    i32 count; /** live entries */
-    i32 stride; /** component stride (0 = set only) */
-    i32 *dense; /** dense[i] = entity id */
-    i32 *sparse; /** sparse[entity] = dense index, -1 = absent */
-    u8 *data; /** component data, capacity * stride Bytes */
-    /** Exhaustion observability (the Exhaustion Loudness Law). */
+    i32 capacity;
+    i32 maxEntities;
+    i32 count;
+    i32 stride;
+    i32 *dense;
+    i32 *sparse;
+    u8 *data;
     u64 exhaustionCount;
     bool exhaustionReported;
 } SparseSet;

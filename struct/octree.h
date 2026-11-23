@@ -68,15 +68,15 @@ typedef struct OctreeNode {
     struct OctreeNode *children[8];
 } OctreeNode;
 
+/**
+ * Exhaustion observability (the Exhaustion Loudness Law): a refused leaf
+ * growth is counted, and the epoch's first refusal reports.
+ */
 typedef struct Octree {
     OctreeNode *root;
     u32    maxDepth;
     u32    maxItemsPerNode;
     bytes      totalItems;
-    /**
-     * Exhaustion observability (the Exhaustion Loudness Law): a refused leaf
-     * growth is counted, and the epoch's first refusal reports.
-     */
     u64    exhaustionCount;
     bool        exhaustionReported;
 } Octree;

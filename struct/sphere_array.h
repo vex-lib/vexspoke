@@ -12,10 +12,15 @@
  * Alternatively accessible via center-relative offsets (dx, dy, dz) where dx^2 + dy^2 + dz^2 <= r^2.
  */
 
+/**
+ * Collection collection - Base collection header (typeId, activeCount, etc.)
+ * i32 radius            - Radius in voxels
+ * i32 diameter          - 2 * radius + 1
+ */
 typedef struct SphereArray {
-    Collection collection; /** Base collection header (typeId, activeCount, etc.) */
-    i32    radius; /** Radius in voxels */
-    i32    diameter; /** 2 * radius + 1 */
+    Collection collection;
+    i32    radius;
+    i32    diameter;
 } SphereArray;
 
 /** Allocation */

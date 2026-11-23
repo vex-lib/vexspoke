@@ -251,16 +251,14 @@ bool OctreeAABB_intersectsSphere(OctreeAABB box, OctreePoint center, f32 radius)
 
 static OctreeNode *OctreeNode_2(OctreeAABB bounds, u32 capacity) {
     OctreeNode *node = (OctreeNode*) Memory_alloc(TYPE_OCTREE, Vexspoke_arena(), sizeof(OctreeNode));
-    if (node == nullptr) {
+    if (node == nullptr)
         return nullptr;
-    }
     OctreeNode_setBounds(node, bounds);
     OctreeNode_setItemCount(node, 0);
     OctreeNode_setItemCapacity(node, capacity);
     OctreeNode_setIsLeaf(node, true);
-    for (i32 i = 0; i < 8; i++) {
+    for (i32 i = 0; i < 8; i++)
         OctreeNode_childrenMut(node)[i] = nullptr;
-    }
     OctreeNode_setItems(node, (OctreeItem*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), (bytes) capacity * sizeof(OctreeItem)));
     if (OctreeNode_items(node) == nullptr) {
         Memory_free(node);
@@ -270,9 +268,8 @@ static OctreeNode *OctreeNode_2(OctreeAABB bounds, u32 capacity) {
 }
 
 static fn OctreeNode_free(OctreeNode *node) {
-    if (node == nullptr) {
+    if (node == nullptr)
         return;
-    }
     if (!OctreeNode_isLeaf(node)) {
         for (i32 i = 0; i < 8; i++) {
             if (OctreeNode_childrenMut(node)[i] != nullptr) {
@@ -304,16 +301,14 @@ static fn OctreeNode_subdivide(OctreeNode *node, u32 childCapacity) {
     subBounds[6] = (OctreeAABB) { bounds.minX, midY, midZ, midX, bounds.maxY, bounds.maxZ };
     subBounds[7] = (OctreeAABB) { midX, midY, midZ, bounds.maxX, bounds.maxY, bounds.maxZ };
 
-    for (i32 i = 0; i < 8; i++) {
+    for (i32 i = 0; i < 8; i++)
         OctreeNode_childrenMut(node)[i] = OctreeNode_2(subBounds[i], childCapacity);
-    }
     OctreeNode_setIsLeaf(node, false);
 }
 
 static bool OctreeNode_insert(Octree *owner, OctreeNode *node, OctreeItem item, u32 depth, u32 maxDepth, u32 maxItems) {
-    if (!OctreeAABB_containsPoint(OctreeNode_bounds(node), item.point)) {
+    if (!OctreeAABB_containsPoint(OctreeNode_bounds(node), item.point))
         return false;
-    }
 
     if (OctreeNode_isLeaf(node)) {
         if (OctreeNode_itemCount(node) < maxItems || depth >= maxDepth) {
@@ -345,18 +340,16 @@ static bool OctreeNode_insert(Octree *owner, OctreeNode *node, OctreeItem item, 
         for (u32 i = 0; i < OctreeNode_itemCount(node); i++) {
             OctreeItem existing = OctreeNode_items(node)[i];
             for (i32 c = 0; c < 8; c++) {
-                if (OctreeNode_insert(owner, OctreeNode_childrenMut(node)[c], existing, depth + 1, maxDepth, maxItems)) {
+                if (OctreeNode_insert(owner, OctreeNode_childrenMut(node)[c], existing, depth + 1, maxDepth, maxItems))
                     break;
-                }
             }
         }
         OctreeNode_setItemCount(node, 0);
     }
 
     for (i32 c = 0; c < 8; c++) {
-        if (OctreeNode_insert(owner, OctreeNode_childrenMut(node)[c], item, depth + 1, maxDepth, maxItems)) {
+        if (OctreeNode_insert(owner, OctreeNode_childrenMut(node)[c], item, depth + 1, maxDepth, maxItems))
             return true;
-        }
     }
 
     return false;
@@ -390,9 +383,8 @@ Octree *Octree_3(OctreeAABB bounds, u32 maxDepth, u32 maxItemsPerNode) {
 }
 
 fn Octree_free(Octree *self) {
-    if (self == nullptr) {
+    if (self == nullptr)
         return;
-    }
     if (Octree_root(self) != nullptr) {
         OctreeNode_free(Octree_root(self));
         Octree_setRoot(self, nullptr);
@@ -401,57 +393,48 @@ fn Octree_free(Octree *self) {
 }
 
 bool Octree_insert(Octree *self, OctreePoint point, u64 payload) {
-    if (self == nullptr || Octree_root(self) == nullptr) {
+    if (self == nullptr || Octree_root(self) == nullptr)
         return false;
-    }
     OctreeItem item;
     item.point = point;
     item.payload = payload;
 
     bool ok = OctreeNode_insert(self, Octree_root(self), item, 0, Octree_maxDepth(self), Octree_maxItemsPerNode(self));
-    if (ok) {
+    if (ok)
         Octree_setTotalItems(self, Octree_totalItems(self) + 1u);
-    }
     return ok;
 }
 
 static bytes OctreeNode_queryRange(const OctreeNode *node, OctreeAABB range, u64 *outPayloads, bytes maxCount, bytes count) {
-    if (node == nullptr || count >= maxCount) {
+    if (node == nullptr || count >= maxCount)
         return count;
-    }
-    if (!OctreeAABB_intersects(OctreeNode_bounds(node), range)) {
+    if (!OctreeAABB_intersects(OctreeNode_bounds(node), range))
         return count;
-    }
 
     if (OctreeNode_isLeaf(node)) {
         for (u32 i = 0; i < OctreeNode_itemCount(node) && count < maxCount; i++) {
-            if (OctreeAABB_containsPoint(range, OctreeNode_items(node)[i].point)) {
+            if (OctreeAABB_containsPoint(range, OctreeNode_items(node)[i].point))
                 outPayloads[count++] = OctreeNode_items(node)[i].payload;
-            }
         }
         return count;
     }
 
-    for (i32 i = 0; i < 8 && count < maxCount; i++) {
+    for (i32 i = 0; i < 8 && count < maxCount; i++)
         count = OctreeNode_queryRange(OctreeNode_children(node)[i], range, outPayloads, maxCount, count);
-    }
     return count;
 }
 
 bytes Octree_queryRange(const Octree *self, OctreeAABB range, u64 *outPayloads, bytes maxCount) {
-    if (self == nullptr || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0) {
+    if (self == nullptr || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0)
         return 0;
-    }
     return OctreeNode_queryRange(Octree_root(self), range, outPayloads, maxCount, 0);
 }
 
 static bytes OctreeNode_querySphere(const OctreeNode *node, OctreePoint center, f32 radius, u64 *outPayloads, bytes maxCount, bytes count) {
-    if (node == nullptr || count >= maxCount) {
+    if (node == nullptr || count >= maxCount)
         return count;
-    }
-    if (!OctreeAABB_intersectsSphere(OctreeNode_bounds(node), center, radius)) {
+    if (!OctreeAABB_intersectsSphere(OctreeNode_bounds(node), center, radius))
         return count;
-    }
 
     f32 rSq = radius * radius;
     if (OctreeNode_isLeaf(node)) {
@@ -459,23 +442,20 @@ static bytes OctreeNode_querySphere(const OctreeNode *node, OctreePoint center, 
             f32 dx = OctreeNode_items(node)[i].point.x - center.x;
             f32 dy = OctreeNode_items(node)[i].point.y - center.y;
             f32 dz = OctreeNode_items(node)[i].point.z - center.z;
-            if (dx * dx + dy * dy + dz * dz <= rSq) {
+            if (dx * dx + dy * dy + dz * dz <= rSq)
                 outPayloads[count++] = OctreeNode_items(node)[i].payload;
-            }
         }
         return count;
     }
 
-    for (i32 i = 0; i < 8 && count < maxCount; i++) {
+    for (i32 i = 0; i < 8 && count < maxCount; i++)
         count = OctreeNode_querySphere(OctreeNode_children(node)[i], center, radius, outPayloads, maxCount, count);
-    }
     return count;
 }
 
 bytes Octree_querySphere(const Octree *self, OctreePoint center, f32 radius, u64 *outPayloads, bytes maxCount) {
-    if (self == nullptr || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0) {
+    if (self == nullptr || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0)
         return 0;
-    }
     return OctreeNode_querySphere(Octree_root(self), center, radius, outPayloads, maxCount, 0);
 }
 

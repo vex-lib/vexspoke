@@ -12,10 +12,15 @@
  * Alternatively accessible via center-relative offsets (dx, dy) where dx^2 + dy^2 <= radius^2.
  */
 
+/**
+ * Collection collection - Base collection header (typeId, activeCount, etc.)
+ * i32 radius            - Radius in cells
+ * i32 diameter          - 2 * radius + 1
+ */
 typedef struct CircleArray {
-    Collection collection; /** Base collection header (typeId, activeCount, etc.) */
-    i32    radius; /** Radius in cells */
-    i32    diameter; /** 2 * radius + 1 */
+    Collection collection;
+    i32    radius;
+    i32    diameter;
 } CircleArray;
 
 /** Allocation: creates a CircleArray with radius and element class. */

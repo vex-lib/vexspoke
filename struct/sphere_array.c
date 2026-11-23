@@ -167,9 +167,8 @@ static inline fn SphereArray_setRadius(SphereArray *s, i32 v)
 }
 
 SphereArray *SphereArray_3(i32 radius, u32 elementClass, bytes stride) {
-    if (radius < 0) {
+    if (radius < 0)
         return nullptr;
-    }
     i32 diameter = 2 * radius + 1;
     bytes totalVoxels = (bytes) diameter * (bytes) diameter * (bytes) diameter;
     bytes dataBytes = totalVoxels * stride;
@@ -212,9 +211,8 @@ SphereArray *SphereArray_3(i32 radius, u32 elementClass, bytes stride) {
                 continue;
             for (i32 gx = 0; gx < diameter; gx++) {
                 i64 dx = (i64) gx - (i64) radius;
-                if (dyzSq + dx * dx <= rSq) {
+                if (dyzSq + dx * dx <= rSq)
                     active++;
-                }
             }
         }
     }
@@ -225,16 +223,14 @@ SphereArray *SphereArray_3(i32 radius, u32 elementClass, bytes stride) {
 
 SphereArray *SphereArray_2(i32 radius, u32 elementClass) {
     bytes stride = Stride_get(elementClass);
-    if (stride == 0) {
+    if (stride == 0)
         stride = 8;
-    }
     return SphereArray_3(radius, elementClass, stride);
 }
 
 fn SphereArray_free(SphereArray *self) {
-    if (self == nullptr) {
+    if (self == nullptr)
         return;
-    }
     Collection *coll = SphereArray_collectionMut(self);
     if (Collection_dataRaw(coll) != nullptr) {
         Memory_free(Collection_dataRaw(coll));
@@ -282,9 +278,8 @@ bool SphereArray_containsOffset(const SphereArray *self, i32 dx, i32 dy, i32 dz)
     if (self == nullptr)
         return false;
     i32 r = SphereArray_radius(self);
-    if (dx < -r || dx > r || dy < -r || dy > r || dz < -r || dz > r) {
+    if (dx < -r || dx > r || dy < -r || dy > r || dz < -r || dz > r)
         return false;
-    }
     i64 distSq = SphereArray_distanceSquaredOffset(dx, dy, dz);
     i64 rSq = (i64) r * (i64) r;
     return distSq <= rSq;
@@ -294,9 +289,8 @@ bool SphereArray_containsGrid(const SphereArray *self, i32 gx, i32 gy, i32 gz) {
     if (self == nullptr)
         return false;
     i32 d = SphereArray_diameter(self);
-    if (gx < 0 || gx >= d || gy < 0 || gy >= d || gz < 0 || gz >= d) {
+    if (gx < 0 || gx >= d || gy < 0 || gy >= d || gz < 0 || gz >= d)
         return false;
-    }
     i64 distSq = SphereArray_distanceSquaredGrid(self, gx, gy, gz);
     i64 rSq = (i64) SphereArray_radius(self) * (i64) SphereArray_radius(self);
     return distSq <= rSq;
@@ -308,9 +302,8 @@ static inline bytes SphereArray_index(i32 gx, i32 gy, i32 gz, i32 diameter) {
 }
 
 u8 *SphereArray_slotGrid(SphereArray *self, i32 gx, i32 gy, i32 gz) {
-    if (!SphereArray_containsGrid(self, gx, gy, gz)) {
+    if (!SphereArray_containsGrid(self, gx, gy, gz))
         return nullptr;
-    }
     bytes idx = SphereArray_index(gx, gy, gz, SphereArray_diameter(self));
     const Collection *coll = SphereArray_collectionConst(self);
     return Collection_dataRaw(coll) + (idx * (bytes) Collection_strideRaw(coll));
@@ -328,9 +321,8 @@ u8 *SphereArray_slotOffset(SphereArray *self, i32 dx, i32 dy, i32 dz) {
 bool SphereArray_getGrid(any dest, const SphereArray *self, i32 gx, i32 gy, i32 gz) {
     if (self == nullptr || dest == nullptr)
         return false;
-    if (!SphereArray_containsGrid(self, gx, gy, gz)) {
+    if (!SphereArray_containsGrid(self, gx, gy, gz))
         return false;
-    }
     bytes idx = SphereArray_index(gx, gy, gz, SphereArray_diameter(self));
     const Collection *coll = SphereArray_collectionConst(self);
     bytes stride = (bytes) Collection_strideRaw(coll);
@@ -342,9 +334,8 @@ bool SphereArray_getGrid(any dest, const SphereArray *self, i32 gx, i32 gy, i32 
 bool SphereArray_setGrid(SphereArray *self, i32 gx, i32 gy, i32 gz, const_any src) {
     if (self == nullptr || src == nullptr)
         return false;
-    if (!SphereArray_containsGrid(self, gx, gy, gz)) {
+    if (!SphereArray_containsGrid(self, gx, gy, gz))
         return false;
-    }
     bytes idx = SphereArray_index(gx, gy, gz, SphereArray_diameter(self));
     Collection *coll = SphereArray_collectionMut(self);
     bytes stride = (bytes) Collection_strideRaw(coll);
