@@ -10,12 +10,12 @@
  * the lock before invoking its snapshot outside it. Admission never spins and
  * storage grows by checked doubling. Posts made during delivery stay pending for
  * the next pass, the atomic draining flag rejects nested or concurrent drains,
- * and payloads are borrowed and opaque — the mailbox schedules nothing and owns
+ * and payloads are borrowed and opaque, the mailbox schedules nothing and owns
  * nothing it delivers. */
 
 ;;OVERVIEW
 /**
- * CLASS: Dispatch — L2 Behavior, MPSC mailbox with one consumer.
+ * CLASS: Dispatch, L2 Behavior, MPSC mailbox with one consumer.
  * FIELDS: SpinLock lock; DispatchItem *items; bytes count, cap;
  * DispatchItem *batch; bytes batchCap; atomic_bool draining;
  * atomic_size_t pendingCount; _Atomic u64 drainedCount.
@@ -33,46 +33,100 @@
  */
 
 ;;GETTER
-static inline any DispatchItem_context(const DispatchItem *s) { return (*s).context; }
+static inline any DispatchItem_context(const DispatchItem *s)
+{
+    return (*s).context;
+}
 ;;SETTER
-static inline fn DispatchItem_setContext(DispatchItem *s, any v) { (*s).context = v; }
+static inline fn DispatchItem_setContext(DispatchItem *s, any v)
+{
+    (*s).context = v;
+}
 ;;GETTER
-static inline DispatchFn DispatchItem_fn(const DispatchItem *s) { return (*s).fn; }
+static inline DispatchFn DispatchItem_fn(const DispatchItem *s)
+{
+    return (*s).fn;
+}
 ;;SETTER
-static inline fn DispatchItem_setFn(DispatchItem *s, DispatchFn v) { (*s).fn = v; }
+static inline fn DispatchItem_setFn(DispatchItem *s, DispatchFn v)
+{
+    (*s).fn = v;
+}
 
 ;;GETTER
-static inline DispatchItem * Dispatch_batch(const Dispatch *s) { return (*s).batch; }
+static inline DispatchItem * Dispatch_batch(const Dispatch *s)
+{
+    return (*s).batch;
+}
 ;;SETTER
-static inline fn Dispatch_setBatch(Dispatch *s, DispatchItem * v) { (*s).batch = v; }
+static inline fn Dispatch_setBatch(Dispatch *s, DispatchItem * v)
+{
+    (*s).batch = v;
+}
 ;;GETTER
-static inline bytes Dispatch_batchCap(const Dispatch *s) { return (*s).batchCap; }
+static inline bytes Dispatch_batchCap(const Dispatch *s)
+{
+    return (*s).batchCap;
+}
 ;;SETTER
-static inline fn Dispatch_setBatchCap(Dispatch *s, bytes v) { (*s).batchCap = v; }
+static inline fn Dispatch_setBatchCap(Dispatch *s, bytes v)
+{
+    (*s).batchCap = v;
+}
 ;;GETTER
-static inline bytes Dispatch_cap(const Dispatch *s) { return (*s).cap; }
+static inline bytes Dispatch_cap(const Dispatch *s)
+{
+    return (*s).cap;
+}
 ;;SETTER
-static inline fn Dispatch_setCap(Dispatch *s, bytes v) { (*s).cap = v; }
+static inline fn Dispatch_setCap(Dispatch *s, bytes v)
+{
+    (*s).cap = v;
+}
 ;;GETTER
-static inline bytes Dispatch_count(const Dispatch *s) { return (*s).count; }
+static inline bytes Dispatch_count(const Dispatch *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn Dispatch_setCount(Dispatch *s, bytes v) { (*s).count = v; }
+static inline fn Dispatch_setCount(Dispatch *s, bytes v)
+{
+    (*s).count = v;
+}
 ;;GETTER
 static inline const _Atomic u64 *Dispatch_drainedCountPtr(const Dispatch *s) { return &(*s).drainedCount; }
 ;;GETTER
 static inline _Atomic u64 *Dispatch_drainedCountMut(Dispatch *s) { return &(*s).drainedCount; }
 ;;GETTER
-static inline atomic_bool *Dispatch_drainingMut(Dispatch *s) { return &(*s).draining; }
+static inline atomic_bool *Dispatch_drainingMut(Dispatch *s)
+{
+    return &(*s).draining;
+}
 ;;GETTER
-static inline DispatchItem * Dispatch_items(const Dispatch *s) { return (*s).items; }
+static inline DispatchItem * Dispatch_items(const Dispatch *s)
+{
+    return (*s).items;
+}
 ;;SETTER
-static inline fn Dispatch_setItems(Dispatch *s, DispatchItem * v) { (*s).items = v; }
+static inline fn Dispatch_setItems(Dispatch *s, DispatchItem * v)
+{
+    (*s).items = v;
+}
 ;;GETTER
-static inline SpinLock *Dispatch_lockMut(Dispatch *s) { return &(*s).lock; }
+static inline SpinLock *Dispatch_lockMut(Dispatch *s)
+{
+    return &(*s).lock;
+}
 ;;GETTER
-static inline const atomic_size_t *Dispatch_pendingCountPtr(const Dispatch *s) { return &(*s).pendingCount; }
+static inline const atomic_size_t *Dispatch_pendingCountPtr(const Dispatch *s)
+{
+    return &(*s).pendingCount;
+}
 ;;GETTER
-static inline atomic_size_t *Dispatch_pendingCountMut(Dispatch *s) { return &(*s).pendingCount; }
+static inline atomic_size_t *Dispatch_pendingCountMut(Dispatch *s)
+{
+    return &(*s).pendingCount;
+}
 
 Dispatch *Dispatch_0() {
     Dispatch *self = (Dispatch*) calloc(1, sizeof(Dispatch));

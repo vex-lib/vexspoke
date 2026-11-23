@@ -4,7 +4,7 @@
 ;;DEFINITION
 /** The Bespoke bridge hub: the one place where R3 drivers attach themselves
  * through weak extern hooks instead of being linked in. It exists so a driver can
- * arrive late or be hot-replaced without the hub knowing its identity — the first
+ * arrive late or be hot-replaced without the hub knowing its identity, the first
  * launch resolves what is present, and the periodic check services drivers that
  * appeared since. The hooks are weak and optional, so a build without a given
  * driver still links and simply finds it absent. */
@@ -19,7 +19,7 @@
  * (bridgeBespoke) and periodic re-check (bridgeBespokeCheck) to service
  * late-starting drivers and restart hot-replaced ones.
  *
- * STRUCT FIELDS (Mirroring spoke/bespoke.h — exactly this file's class):
+ * STRUCT FIELDS (Mirroring spoke/bespoke.h, exactly this file's class):
  * ----------------------------------------------------------------------------
  *   BespokeState graphicsState;
  *   BespokeState networkingState;
@@ -45,32 +45,62 @@
 
 
 ;;GETTER
-static inline u64 Bespoke_checks(const Bespoke *s) { return (*s).checks; }
+static inline u64 Bespoke_checks(const Bespoke *s)
+{
+    return (*s).checks;
+}
 ;;SETTER
-static inline fn Bespoke_setChecks(Bespoke *s, u64 v) { (*s).checks = v; }
+static inline fn Bespoke_setChecks(Bespoke *s, u64 v)
+{
+    (*s).checks = v;
+}
 ;;GETTER
-static inline BespokeState Bespoke_graphicsState(const Bespoke *s) { return (*s).graphicsState; }
+static inline BespokeState Bespoke_graphicsState(const Bespoke *s)
+{
+    return (*s).graphicsState;
+}
 ;;SETTER
-static inline fn Bespoke_setGraphicsState(Bespoke *s, BespokeState v) { (*s).graphicsState = v; }
+static inline fn Bespoke_setGraphicsState(Bespoke *s, BespokeState v)
+{
+    (*s).graphicsState = v;
+}
 ;;GETTER
-static inline BespokeState Bespoke_networkingState(const Bespoke *s) { return (*s).networkingState; }
+static inline BespokeState Bespoke_networkingState(const Bespoke *s)
+{
+    return (*s).networkingState;
+}
 ;;SETTER
-static inline fn Bespoke_setNetworkingState(Bespoke *s, BespokeState v) { (*s).networkingState = v; }
+static inline fn Bespoke_setNetworkingState(Bespoke *s, BespokeState v)
+{
+    (*s).networkingState = v;
+}
 ;;GETTER
-static inline u64 Bespoke_runs(const Bespoke *s) { return (*s).runs; }
+static inline u64 Bespoke_runs(const Bespoke *s)
+{
+    return (*s).runs;
+}
 ;;SETTER
-static inline fn Bespoke_setRuns(Bespoke *s, u64 v) { (*s).runs = v; }
+static inline fn Bespoke_setRuns(Bespoke *s, u64 v)
+{
+    (*s).runs = v;
+}
 ;;GETTER
-static inline BespokeState Bespoke_smthState(const Bespoke *s) { return (*s).smthState; }
+static inline BespokeState Bespoke_smthState(const Bespoke *s)
+{
+    return (*s).smthState;
+}
 ;;SETTER
-static inline fn Bespoke_setSmthState(Bespoke *s, BespokeState v) { (*s).smthState = v; }
+static inline fn Bespoke_setSmthState(Bespoke *s, BespokeState v)
+{
+    (*s).smthState = v;
+}
 
 #if defined(VEX_PLATFORM_APPLE) || defined(VEX_PLATFORM_LINUX)
 __attribute__((weak)) bool runGraphics() { return false; }
 __attribute__((weak)) BespokeState checkGraphics() { return BESPOKE_ABSENT; }
 __attribute__((weak)) bool runNetworking() { return false; }
 __attribute__((weak)) BespokeState checkNetworking() { return BESPOKE_ABSENT; }
-__attribute__((weak)) bool doSmth() { return false; } // this is just a placeholder
+__attribute__((weak)) bool doSmth() { return false; } /** this is just a placeholder */
 __attribute__((weak)) BespokeState checkSmth() { return BESPOKE_ABSENT; }
 #endif
 
@@ -92,7 +122,6 @@ fn Bespoke_bridge(Bespoke *self) {
 
     Bespoke_setRuns(self, Bespoke_runs(self) + 1u);
 
-    // 1. Networking (api-haven)
     if (runNetworking != nullptr) {
         BespokeState state = checkNetworking ? checkNetworking() : BESPOKE_READY;
         if (state == BESPOKE_READY) {
@@ -105,7 +134,6 @@ fn Bespoke_bridge(Bespoke *self) {
         }
     }
 
-    // 2. Custom / doSmth (darkbase-engine or other)
     if (doSmth != nullptr) {
         BespokeState state = checkSmth ? checkSmth() : BESPOKE_READY;
         if (state == BESPOKE_READY) {
@@ -118,7 +146,6 @@ fn Bespoke_bridge(Bespoke *self) {
         }
     }
 
-    // 3. Graphics (graphvex)
     if (runGraphics != nullptr) {
         BespokeState state = checkGraphics ? checkGraphics() : BESPOKE_READY;
         if (state == BESPOKE_READY) {
@@ -139,7 +166,6 @@ bool Bespoke_check(Bespoke *self) {
     Bespoke_setChecks(self, Bespoke_checks(self) + 1u);
     bool changed = false;
 
-    // 1. Check Graphics: handle late arrival or hot replacement
     if (runGraphics != nullptr) {
         BespokeState live = checkGraphics ? checkGraphics() : Bespoke_graphicsState(self);
         if (live == BESPOKE_READY || live == BESPOKE_REPLACED) {
@@ -153,7 +179,6 @@ bool Bespoke_check(Bespoke *self) {
         }
     }
 
-    // 2. Check Networking
     if (runNetworking != nullptr) {
         BespokeState live = checkNetworking ? checkNetworking() : Bespoke_networkingState(self);
         if (live == BESPOKE_READY || live == BESPOKE_REPLACED) {
@@ -167,7 +192,6 @@ bool Bespoke_check(Bespoke *self) {
         }
     }
 
-    // 3. Check doSmth
     if (doSmth != nullptr) {
         BespokeState live = checkSmth ? checkSmth() : Bespoke_smthState(self);
         if (live == BESPOKE_READY || live == BESPOKE_REPLACED) {

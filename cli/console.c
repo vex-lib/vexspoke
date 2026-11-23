@@ -15,7 +15,7 @@
  * FUNCTION REGISTRY (exports)
  * Lifecycle: fn Console_init(), Console_drain(), Console_shutdown()
  *   Compatibility no-ops; never acquire/clear a terminal.
- * Output: fn Console_log(const char *message)
+ * Output: fn Console_log(const utf8 *message)
  *   Borrowed NUL-terminated text, controls escaped, one final newline.
  * Output: fn Console_logString(u8 *message)
  *   Takes ownership of a live R2 string block; releases it after output.
@@ -24,11 +24,17 @@
  * failure reports once and may have written a prefix (no rollback of stdio).
  * Managed screens must route output through their presentation seam instead.
  * ======================================================================== */
-fn Console_init() {}
-fn Console_drain() {}
-fn Console_shutdown() {}
+fn Console_init()
+{
+}
+fn Console_drain()
+{
+}
+fn Console_shutdown()
+{
+}
 
-fn Console_log(const char *message) {
+fn Console_log(const utf8 *message) {
     if (message == nullptr) {
         THROW("Console log: null message");
         return;

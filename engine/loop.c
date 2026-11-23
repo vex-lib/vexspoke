@@ -1,9 +1,11 @@
-// loop.c — EngineLoop port. The heart of the engine: a fixed-timestep
-// loop that calls your tick() function. accumulator keeps a constant step
-// (frame_ms) regardless of wall-clock jitter, so simulation speed is stable.
-//
-// The "while" the lessons keep mentioning lives here:
-//     while (running) { poll events; tick at fixed steps; }
+/**
+ * loop.c, EngineLoop port. The heart of the engine: a fixed-timestep
+ * loop that calls your tick() function. accumulator keeps a constant step
+ * (frame_ms) regardless of wall-clock jitter, so simulation speed is stable.
+ *
+ * The "while" the lessons keep mentioning lives here:
+ * while (running) { poll events; tick at fixed steps; }
+ */
 
 #include "vex.h"
 #include "engine/loop.h"
@@ -18,7 +20,7 @@
  * EngineLoop port: a fixed-timestep loop that calls the tick function once
  * per frame_ms of accumulated wall-clock time. An accumulator keeps the step
  * constant regardless of jitter, and catch-up is clamped to four steps per
- * frame so a stall can never spiral into a death loop — the backlog is
+ * frame so a stall can never spiral into a death loop, the backlog is
  * dropped instead. The running flag is atomic (release store on stop,
  * acquire load per iteration) so Loop_stop from another thread ends the loop
  * promptly. tick must never be nullptr and frame_ms must be positive.
@@ -52,13 +54,25 @@
 
 
 ;;GETTER
-static inline i64 Loop_frame_ms(const Loop *s) { return (*s).frame_ms; }
+static inline i64 Loop_frame_ms(const Loop *s)
+{
+    return (*s).frame_ms;
+}
 ;;GETTER
-static inline atomic_bool *Loop_runningMut(Loop *s) { return &(*s).running; }
+static inline atomic_bool *Loop_runningMut(Loop *s)
+{
+    return &(*s).running;
+}
 ;;GETTER
-static inline TickFn Loop_tick(const Loop *s) { return (*s).tick; }
+static inline TickFn Loop_tick(const Loop *s)
+{
+    return (*s).tick;
+}
 ;;GETTER
-static inline any Loop_userdata(const Loop *s) { return (*s).userdata; }
+static inline any Loop_userdata(const Loop *s)
+{
+    return (*s).userdata;
+}
 
 static i64 nowMs() {
     struct timespec ts;
@@ -66,7 +80,7 @@ static i64 nowMs() {
     return (i64) ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
-// Runs fixed-step ticks until stopped, limiting catch-up to four steps per pass.
+/** Runs fixed-step ticks until stopped, limiting catch-up to four steps per pass. */
 fn Loop_run(Loop *loop) {
     if (!loop || !Loop_tick(loop))
         return;
@@ -82,8 +96,6 @@ fn Loop_run(Loop *loop) {
         accumulator += now - prev;
         prev = now;
 
-        // Clamp catch-up: at most 4 steps per frame, then drop backlog.
-        // Prevents spiral-of-death after a stall and bounds frame time.
         i32 steps = 0;
         while (accumulator >= Loop_frame_ms(loop) && steps < 4) {
             Loop_tick(loop)(Loop_userdata(loop));
@@ -97,7 +109,7 @@ fn Loop_run(Loop *loop) {
     }
 }
 
-// Clears the atomic running flag so an active Loop_run can return.
+/** Clears the atomic running flag so an active Loop_run can return. */
 fn Loop_stop(Loop *loop) {
     if (loop)
         atomic_store_explicit(Loop_runningMut(loop), false, memory_order_release);

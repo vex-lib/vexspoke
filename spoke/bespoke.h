@@ -3,22 +3,24 @@
 
 #include "vex.h"
 
-// spoke/bespoke.h — R2 Behavior: Unified Bespoke Bridge Hub.
-//
-// Single Class Per File Law: Bespoke.
-// Vertical Integration Law (Supervisor Order R1 > R2 > R3 > R4 > R5):
-// vexspoke is a pure leaf. It declares weak extern hooks that downstream
-// R3 drivers (graphvex for graphics, api-haven for networking) implement.
-// At boot, bridgeBespoke() invokes linked drivers; bridgeBespokeCheck()
-// services late-starting drivers and restarts hot-replaced ones.
+/**
+ * spoke/bespoke.h, R2 Behavior: Unified Bespoke Bridge Hub.
+ *
+ * Single Class Per File Law: Bespoke.
+ * Vertical Integration Law (Supervisor Order R1 > R2 > R3 > R4 > R5):
+ * vexspoke is a pure leaf. It declares weak extern hooks that downstream
+ * R3 drivers (graphvex for graphics, api-haven for networking) implement.
+ * At boot, bridgeBespoke() invokes linked drivers; bridgeBespokeCheck()
+ * services late-starting drivers and restarts hot-replaced ones.
+ */
 
 typedef enum BespokeState {
-    BESPOKE_ABSENT = 0,    // Driver not linked or disabled
-    BESPOKE_LATE = 1,      // Driver linked, but waiting for prerequisites (window, device, etc.)
-    BESPOKE_READY = 2,     // Ready to run
-    BESPOKE_RUNNING = 3,   // Actively running
-    BESPOKE_REPLACED = 4,  // Driver was hot-swapped/reloaded; needs re-running
-    BESPOKE_STOPPED = 5    // Cleanly finished / stopped
+    BESPOKE_ABSENT = 0, /** Driver not linked or disabled */
+    BESPOKE_LATE = 1, /** Driver linked, but waiting for prerequisites (window, device, etc.) */
+    BESPOKE_READY = 2, /** Ready to run */
+    BESPOKE_RUNNING = 3, /** Actively running */
+    BESPOKE_REPLACED = 4, /** Driver was hot-swapped/reloaded; needs re-running */
+    BESPOKE_STOPPED = 5 /** Cleanly finished / stopped */
 } BespokeState;
 
 typedef struct Bespoke {
@@ -29,7 +31,7 @@ typedef struct Bespoke {
     u64 checks;
 } Bespoke;
 
-// --- Weak extern driver hooks (R3 graphvex / api-haven implementations) ---
+/** --- Weak extern driver hooks (R3 graphvex / api-haven implementations) --- */
 #if defined(VEX_PLATFORM_APPLE)
 #  define BESPOKE_WEAK __attribute__((weak_import))
 #elif defined(VEX_PLATFORM_LINUX)
@@ -47,14 +49,14 @@ extern BespokeState checkNetworking() BESPOKE_WEAK;
 extern bool         doSmth()        BESPOKE_WEAK;
 extern BespokeState checkSmth()     BESPOKE_WEAK;
 
-// --- Public Hub Functions ---
+/** --- Public Hub Functions --- */
 fn         bridgeBespoke();
 bool         bridgeBespokeCheck();
 BespokeState bridgeBespokeGraphicsState();
 BespokeState bridgeBespokeNetworkingState();
 BespokeState bridgeBespokeSmthState();
 
-// --- Class Functions ---
+/** --- Class Functions --- */
 Bespoke     *Bespoke_0();
 #define Bespoke(...) CONSTRUCTOR_DISPATCH(Bespoke, __VA_ARGS__)
 fn         Bespoke_bridge(Bespoke *self);

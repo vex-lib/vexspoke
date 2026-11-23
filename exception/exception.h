@@ -1,10 +1,12 @@
 #ifndef EXCEPTION_EXCEPTION_H
 #define EXCEPTION_EXCEPTION_H
 
-// exception/exception.h — THE exception directory header.
-// One include for the whole exception surface: the Exception record plus the
-// Try family (try_code, try_value, try_ptr). Sub-headers stay includable
-// individually; this header is the door engine code uses.
+/**
+ * exception/exception.h, THE exception directory header.
+ * One include for the whole exception surface: the Exception record plus the
+ * Try family (try_code, try_value, try_ptr). Sub-headers stay includable
+ * individually; this header is the door engine code uses.
+ */
 
 #include "vex.h"
 #include <stdarg.h>
@@ -14,7 +16,7 @@
 #include "exception/try_ptr.h"
 #include "oop/vexspoke_type.h"
 
-// Categories of runtime exceptions
+/** Categories of runtime exceptions */
 typedef enum ExceptionCategory {
     EXCEPTION_RUNTIME = 0,
     EXCEPTION_WINDOW,
@@ -26,39 +28,41 @@ typedef enum ExceptionCategory {
 } ExceptionCategory;
 
 typedef struct Exception {
-    u64 type;              // TYPE_EXCEPTION_SINGLETON
+    u64 type; /** TYPE_EXCEPTION_SINGLETON */
     ExceptionCategory category;
-    const char *site;           // e.g. "GraphicsLoop::setGraphicsLoop"
-    const char *file;           // __FILE__
-    i32 line;                   // __LINE__
-    char *message;              // Dynamically allocated diagnostic message (0..N, no hardcoded capacity)
-    char *details;              // Dynamically allocated variable / context dump (0..N, no hardcoded capacity)
+    const utf8 *site; /** e.g. "GraphicsLoop::setGraphicsLoop" */
+    const utf8 *file; /** __FILE__ */
+    i32 line; /** __LINE__ */
+    utf8 *message; /** Dynamically allocated diagnostic message (0..N, no hardcoded capacity) */
+    utf8 *details; /** Dynamically allocated variable / context dump (0..N, no hardcoded capacity) */
 } Exception;
 
-// Construct a diagnostic record. The empty form has no allocated strings;
-// formatted forms own their message until Exception_free.
+/**
+ * Construct a diagnostic record. The empty form has no allocated strings;
+ * formatted forms own their message until Exception_free.
+ */
 Exception Exception_0();
-Exception Exception_5(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...);
-Exception Exception_6(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...);
-Exception Exception_7(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...);
-Exception Exception_8(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...);
+Exception Exception_5(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...);
+Exception Exception_6(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...);
+Exception Exception_7(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...);
+Exception Exception_8(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...);
 #define Exception(...) CONSTRUCTOR_DISPATCH(Exception, __VA_ARGS__)
 
-// Append or set context/variable details
-fn Exception_setDetails(Exception *self, const char *fmt, ...);
-fn Exception_setDetailsV(Exception *self, const char *fmt, va_list args);
+/** Append or set context/variable details */
+fn Exception_setDetails(Exception *self, const utf8 *fmt, ...);
+fn Exception_setDetailsV(Exception *self, const utf8 *fmt, va_list args);
 
-// Free dynamically allocated diagnostic strings
+/** Free dynamically allocated diagnostic strings */
 fn Exception_free(Exception *self);
 
-// Human-readable category string
-const char *Exception_categoryName(ExceptionCategory category);
+/** Human-readable category string */
+const utf8 *Exception_categoryName(ExceptionCategory category);
 
-// Print Java-style runtime exception diagnostic banner to stderr
+/** Print Java-style runtime exception diagnostic banner to stderr */
 fn Exception_print(const Exception *self);
 
-#endif // EXCEPTION_EXCEPTION_H
+#endif /** EXCEPTION_EXCEPTION_H */

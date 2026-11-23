@@ -13,18 +13,18 @@
  * STRUCT FIELDS (Mirroring exception.h)
  * u64 type                 project-scoped Exception singleton identity
  * ExceptionCategory category    stable diagnostic category
- * const char *site              borrowed operation/site label
- * const char *file              borrowed source filename
+ * const utf8 *site              borrowed operation/site label
+ * const utf8 *file              borrowed source filename
  * i32 line                      source line number
- * char *message                 owned formatted primary diagnostic
- * char *details                 owned formatted context diagnostic
+ * utf8 *message                 owned formatted primary diagnostic
+ * utf8 *details                 owned formatted context diagnostic
  * FUNCTION REGISTRY
- * Projections: const char *Exception_categoryName(ExceptionCategory category)
+ * Projections: const utf8 *Exception_categoryName(ExceptionCategory category)
  * Constructors: Exception_0(), Exception_5(..), Exception_6(..),
  *   Exception_7(..), Exception_8(..)
  * Lifecycle: fn Exception_free(Exception *self)
- * Setters: fn Exception_setDetails(Exception *self, const char *fmt, ...)
- *   fn Exception_setDetailsV(Exception *self, const char *fmt, va_list args)
+ * Setters: fn Exception_setDetails(Exception *self, const utf8 *fmt, ...)
+ *   fn Exception_setDetailsV(Exception *self, const utf8 *fmt, va_list args)
  * Operations: fn Exception_print(const Exception *self)
  * Private behavior: format sizing/copying is performed by exceptionInitializeV
  *   and setDetailsV;
@@ -38,34 +38,73 @@
 
 
 ;;GETTER
-static inline ExceptionCategory Exception_category(const Exception *s) { return (*s).category; }
+static inline ExceptionCategory Exception_category(const Exception *s)
+{
+    return (*s).category;
+}
 ;;SETTER
-static inline fn Exception_setCategory(Exception *s, ExceptionCategory v) { (*s).category = v; }
+static inline fn Exception_setCategory(Exception *s, ExceptionCategory v)
+{
+    (*s).category = v;
+}
 ;;GETTER
-static inline char * Exception_details(const Exception *s) { return (*s).details; }
+static inline utf8 * Exception_details(const Exception *s)
+{
+    return (*s).details;
+}
 ;;SETTER
-static inline fn Exception_setDetailsRaw(Exception *s, char * v) { (*s).details = v; }
+static inline fn Exception_setDetailsRaw(Exception *s, utf8 * v)
+{
+    (*s).details = v;
+}
 ;;GETTER
-static inline const char * Exception_file(const Exception *s) { return (*s).file; }
+static inline const utf8 * Exception_file(const Exception *s)
+{
+    return (*s).file;
+}
 ;;SETTER
-static inline fn Exception_setFile(Exception *s, const char * v) { (*s).file = v; }
+static inline fn Exception_setFile(Exception *s, const utf8 * v)
+{
+    (*s).file = v;
+}
 ;;GETTER
-static inline i32 Exception_line(const Exception *s) { return (*s).line; }
+static inline i32 Exception_line(const Exception *s)
+{
+    return (*s).line;
+}
 ;;SETTER
-static inline fn Exception_setLine(Exception *s, i32 v) { (*s).line = v; }
+static inline fn Exception_setLine(Exception *s, i32 v)
+{
+    (*s).line = v;
+}
 ;;GETTER
-static inline char * Exception_message(const Exception *s) { return (*s).message; }
+static inline utf8 * Exception_message(const Exception *s)
+{
+    return (*s).message;
+}
 ;;SETTER
-static inline fn Exception_setMessage(Exception *s, char * v) { (*s).message = v; }
+static inline fn Exception_setMessage(Exception *s, utf8 * v)
+{
+    (*s).message = v;
+}
 ;;GETTER
-static inline const char * Exception_site(const Exception *s) { return (*s).site; }
+static inline const utf8 * Exception_site(const Exception *s)
+{
+    return (*s).site;
+}
 ;;SETTER
-static inline fn Exception_setSite(Exception *s, const char * v) { (*s).site = v; }
+static inline fn Exception_setSite(Exception *s, const utf8 * v)
+{
+    (*s).site = v;
+}
 ;;SETTER
-static inline fn Exception_setType(Exception *s, u64 v) { (*s).type = v; }
+static inline fn Exception_setType(Exception *s, u64 v)
+{
+    (*s).type = v;
+}
 
-// Returns the stable display name for a category, or the unknown-category name.
-const char *Exception_categoryName(ExceptionCategory category) {
+/** Returns the stable display name for a category, or the unknown-category name. */
+const utf8 *Exception_categoryName(ExceptionCategory category) {
     switch (category) {
         case EXCEPTION_RUNTIME:        return "RuntimeException";
         case EXCEPTION_WINDOW:         return "WindowException";
@@ -78,13 +117,13 @@ const char *Exception_categoryName(ExceptionCategory category) {
     }
 }
 
-// Initializes exception metadata and formats an optional message using args.
+/** Initializes exception metadata and formats an optional message using args. */
 static fn exceptionInitializeV(Exception *self,
                                  ExceptionCategory category,
-                                 const char *site,
-                                 const char *file,
+                                 const utf8 *site,
+                                 const utf8 *file,
                                  i32 line,
-                                 const char *fmt,
+                                 const utf8 *fmt,
                                  va_list args) {
     Exception_setType(self, TYPE_EXCEPTION_SINGLETON);
     Exception_setCategory(self, category);
@@ -101,7 +140,7 @@ static fn exceptionInitializeV(Exception *self,
         va_end(copy);
 
         if (needed >= 0) {
-            char *buf = (char*) malloc((bytes)needed + 1);
+            utf8 *buf = (utf8*) malloc((bytes)needed + 1);
             if (buf != nullptr) {
                 vsnprintf(buf, (bytes)needed + 1, fmt, args);
                 Exception_setMessage(self, buf);
@@ -121,18 +160,18 @@ Exception Exception_0() {
 }
 
 static Exception exceptionFormatted(ExceptionCategory category,
-                                     const char *site,
-                                     const char *file,
+                                     const utf8 *site,
+                                     const utf8 *file,
                                      i32 line,
-                                     const char *fmt,
+                                     const utf8 *fmt,
                                      va_list args) {
     Exception self = Exception_0();
     exceptionInitializeV(&self, category, site, file, line, fmt, args);
     return self;
 }
 
-Exception Exception_5(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...) {
+Exception Exception_5(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -140,8 +179,8 @@ Exception Exception_5(ExceptionCategory category, const char *site,
     return self;
 }
 
-Exception Exception_6(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...) {
+Exception Exception_6(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -149,8 +188,8 @@ Exception Exception_6(ExceptionCategory category, const char *site,
     return self;
 }
 
-Exception Exception_7(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...) {
+Exception Exception_7(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -158,8 +197,8 @@ Exception Exception_7(ExceptionCategory category, const char *site,
     return self;
 }
 
-Exception Exception_8(ExceptionCategory category, const char *site,
-                      const char *file, i32 line, const char *fmt, ...) {
+Exception Exception_8(ExceptionCategory category, const utf8 *site,
+                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -167,18 +206,20 @@ Exception Exception_8(ExceptionCategory category, const char *site,
     return self;
 }
 
-// Replaces owned details with formatted args when formatting and allocation succeed.
-fn Exception_setDetailsV(Exception *self, const char *fmt, va_list args) {
-    if (self == nullptr || fmt == nullptr) return;
+/** Replaces owned details with formatted args when formatting and allocation succeed. */
+fn Exception_setDetailsV(Exception *self, const utf8 *fmt, va_list args) {
+    if (self == nullptr || fmt == nullptr)
+        return;
 
     va_list copy;
     va_copy(copy, args);
     i32 needed = vsnprintf(nullptr, 0, fmt, copy);
     va_end(copy);
 
-    if (needed < 0) return;
+    if (needed < 0)
+        return;
 
-    char *buf = (char*) malloc((bytes)needed + 1);
+    utf8 *buf = (utf8*) malloc((bytes)needed + 1);
     if (buf != nullptr) {
         vsnprintf(buf, (bytes)needed + 1, fmt, args);
         if (Exception_details(self) != nullptr) {
@@ -188,17 +229,18 @@ fn Exception_setDetailsV(Exception *self, const char *fmt, va_list args) {
     }
 }
 
-// Replaces owned details with formatted variadic text.
-fn Exception_setDetails(Exception *self, const char *fmt, ...) {
+/** Replaces owned details with formatted variadic text. */
+fn Exception_setDetails(Exception *self, const utf8 *fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception_setDetailsV(self, fmt, args);
     va_end(args);
 }
 
-// Releases the owned message and details strings and clears their pointers.
+/** Releases the owned message and details strings and clears their pointers. */
 fn Exception_free(Exception *self) {
-    if (self == nullptr) return;
+    if (self == nullptr)
+        return;
 
     if (Exception_message(self) != nullptr) {
         free(Exception_message(self));
@@ -210,9 +252,10 @@ fn Exception_free(Exception *self) {
     }
 }
 
-// Writes category, source location, message, and details to stderr.
+/** Writes category, source location, message, and details to stderr. */
 fn Exception_print(const Exception *self) {
-    if (self == nullptr) return;
+    if (self == nullptr)
+        return;
 
     fprintf(stderr, "\n================================================================================\n");
     fprintf(stderr, "RUNTIME EXCEPTION: [%s] at %s\n",
