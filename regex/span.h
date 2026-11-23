@@ -12,10 +12,15 @@
 /** A span that did not participate (an unmatched capture group). */
 #define REGEX_UNSET ((bytes) -1)
 
-/** A half-open byte range inside one subject. end is exclusive. */
+/**
+ * A half-open byte range inside one subject. end is exclusive.
+ *
+ * bytes start - inclusive byte offset within the subject
+ * bytes end   - exclusive byte offset
+ */
 typedef struct RegexSpan {
-    bytes start; /** inclusive byte offset within the subject */
-    bytes end; /** exclusive byte offset */
+    bytes start;
+    bytes end;
 } RegexSpan;
 
 /** The "did not participate" span (both ends REGEX_UNSET). */

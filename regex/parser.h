@@ -30,23 +30,37 @@
 #define REGEX_MAX_DEPTH   128u /** group nesting */
 #define REGEX_MAX_REPEAT  1000u /** an explicit {m,n} bound */
 
+/**
+ * string pattern     - borrowed pattern text (not owned)
+ * bytes length            - pattern byte length
+ * bytes pos               - parse cursor
+ * bool ignoreCase         - fold ASCII case while building the AST
+ * RegexNodeList nodes     - the AST being built (owned)
+ * RegexCharClass *classes - growable class bitmaps (owned)
+ * u32 classCount          - classes in use
+ * u32 classCapacity       - classes allocated
+ * u32 groupCount          - capturing groups seen
+ * u32 depth               - current group nesting depth
+ * bool failed             - a rejection was recorded
+ * string error       - first rejection reason (static text)
+ */
 typedef struct RegexParser {
-    const utf8     *pattern; /** borrowed pattern text (not owned) */
-    bytes          length; /** pattern byte length */
-    bytes          pos; /** parse cursor */
-    bool            ignoreCase; /** fold ASCII case while building the AST */
-    RegexNodeList   nodes; /** the AST being built (owned) */
-    RegexCharClass *classes; /** growable class bitmaps (owned) */
-    u32        classCount; /** classes in use */
-    u32        classCapacity; /** classes allocated */
-    u32        groupCount; /** capturing groups seen */
-    u32        depth; /** current group nesting depth */
-    bool            failed; /** a rejection was recorded */
-    const utf8     *error; /** first rejection reason (static text) */
+    string pattern;
+    bytes          length;
+    bytes          pos;
+    bool            ignoreCase;
+    RegexNodeList   nodes;
+    RegexCharClass *classes;
+    u32        classCount;
+    u32        classCapacity;
+    u32        groupCount;
+    u32        depth;
+    bool            failed;
+    string error;
 } RegexParser;
 
 /** Create a parser over a borrowed pattern. Allocates nothing. */
-RegexParser RegexParser_3(const utf8 *pattern, bytes length, bool ignoreCase);
+RegexParser RegexParser_3(string pattern, bytes length, bool ignoreCase);
 #define RegexParser(...) CONSTRUCTOR_DISPATCH(RegexParser, __VA_ARGS__)
 
 /**
@@ -59,7 +73,7 @@ u32 RegexParser_parse(RegexParser *parser);
 bool RegexParser_ok(const RegexParser *parser);
 
 /** The rejection reason, or nullptr when the parse was clean. */
-const utf8 *RegexParser_error(const RegexParser *parser);
+string RegexParser_error(const RegexParser *parser);
 
 /** The parsed AST (borrowed; valid until RegexParser_free). */
 RegexNodeList *RegexParser_nodes(RegexParser *parser);

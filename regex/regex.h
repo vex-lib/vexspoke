@@ -58,24 +58,31 @@
  * The compiled regular expression. After Regex_2 returns it is immutable and
  * safe to share read-only; Regex_free releases the block, its program and its
  * class bitmaps.
+ *
+ * utf8 *pattern           - owned copy of the source pattern text
+ * u32 flags               - REGEX_* options used at compile time
+ * u32 groupCount          - capturing groups (group 0 is the whole match)
+ * RegexProgram program    - the compiled instruction stream
+ * RegexCharClass *classes - classCount bitmaps (engine-arena block)
+ * u32 classCount          - class bitmaps in use
  */
 typedef struct Regex {
-    utf8           *pattern; /** owned copy of the source pattern text */
-    u32        flags; /** REGEX_* options used at compile time */
-    u32        groupCount; /** capturing groups (group 0 is the whole match) */
-    RegexProgram    program; /** the compiled instruction stream */
-    RegexCharClass *classes; /** classCount bitmaps (engine-arena block) */
-    u32        classCount; /** class bitmaps in use */
+    utf8           *pattern;
+    u32        flags;
+    u32        groupCount;
+    RegexProgram    program;
+    RegexCharClass *classes;
+    u32        classCount;
 } Regex;
 
 /** Compile with REGEX_DEFAULT flags. Returns nullptr (loudly) on a bad pattern. */
-Regex *Regex_1(const utf8 *pattern);
+Regex *Regex_1(string pattern);
 
 /**
  * Compile with explicit REGEX_* flags. Returns nullptr (loudly) on a bad
  * pattern; a null pattern is rejected the same way.
  */
-Regex *Regex_2(const utf8 *pattern, u32 flags);
+Regex *Regex_2(string pattern, u32 flags);
 /**
  * Unsupported alphabetic escapes/backreferences and repeated quantifiers
  * reject, including lazy/possessive spellings; no literal fallback is offered.
@@ -89,7 +96,7 @@ fn Regex_free(Regex *regex);
 /** --- introspection (cheap reads of the compiled form) --- */
 
 /** The original pattern text (never null for a live Regex). */
-const utf8 *Regex_pattern(const Regex *regex);
+string Regex_pattern(const Regex *regex);
 
 /** The REGEX_* flags this Regex was compiled with. */
 u32 Regex_flags(const Regex *regex);
@@ -106,20 +113,20 @@ u32 Regex_classCount(const Regex *regex);
 /** --- matching (byte-oriented, allocation-bounded scratch per call) --- */
 
 /** True when the pattern matches anywhere in the NUL-terminated subject. */
-bool Regex_isMatch(const Regex *regex, const utf8 *subject);
+bool Regex_isMatch(const Regex *regex, string subject);
 
 /**
  * True when the pattern matches and consumes the entire NUL-terminated subject.
  * End admission occurs inside the VM: a|ab fully matches ab despite the
  * shorter first branch. Ordinary search keeps first-alternative priority.
  */
-bool Regex_isFullMatch(const Regex *regex, const utf8 *subject);
+bool Regex_isFullMatch(const Regex *regex, string subject);
 
 /**
  * Finds the first (leftmost) match in a byte span and writes its (start, end)
  * into outMatch. Returns false, writing nothing, when there is no match.
  */
-bool Regex_find(const Regex *regex, const utf8 *subject, bytes length,
+bool Regex_find(const Regex *regex, string subject, bytes length,
                 RegexSpan *outMatch);
 
 /**
@@ -129,7 +136,7 @@ bool Regex_find(const Regex *regex, const utf8 *subject, bytes length,
  * more groups than the buffer holds. Returns false, writing nothing, when
  * there is no match (the Truncation-Never-Silent clause).
  */
-bool Regex_findGroups(const Regex *regex, const utf8 *subject, bytes length,
+bool Regex_findGroups(const Regex *regex, string subject, bytes length,
                       RegexSpan *outSpans, bytes spanCapacity, bool *outTruncated);
 
 /** --- projections (the toString Law) --- */

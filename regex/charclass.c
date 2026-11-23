@@ -121,9 +121,12 @@ fn RegexCharClass_addPredefined(RegexCharClass *cls, utf8 letter) {
                 setBit(cls, (u8) c);
         break;
     case 'w':
-        for (u32 c = '0'; c <= '9'; c++) setBit(cls, (u8) c);
-        for (u32 c = 'A'; c <= 'Z'; c++) setBit(cls, (u8) c);
-        for (u32 c = 'a'; c <= 'z'; c++) setBit(cls, (u8) c);
+        for (u32 c = '0'; c <= '9'; c+
+           +) setBit(cls, (u8) c);
+        for (u32 c = 'A'; c <= 'Z'; c+
+           +) setBit(cls, (u8) c);
+        for (u32 c = 'a'; c <= 'z'; c+
+           +) setBit(cls, (u8) c);
         setBit(cls, (u8) '_');
         break;
     case 'W':

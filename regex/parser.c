@@ -40,13 +40,13 @@
  * ============================================================================
  * CLASS: RegexParser (regex/parser.c, defined in regex/parser.h)
  * ============================================================================
- * Pattern bytes -> AST nodes + class bitmaps, with one recorded reason per
+ * Pattern bytes  to  AST nodes + class bitmaps, with one recorded reason per
  * rejection.
  *
  * STRUCT FIELDS (Mirroring regex/parser.h):
  * ----------------------------------------------------------------------------
  *   RegexParser {
- *     const utf8     *pattern;       // borrowed pattern text (not owned)
+ *     string pattern;       // borrowed pattern text (not owned)
  *     bytes          length;        // pattern byte length
  *     bytes          pos;           // parse cursor
  *     bool            ignoreCase;    // fold ASCII case while building the AST
@@ -57,7 +57,7 @@
  *     u32        groupCount;    // capturing groups seen
  *     u32        depth;         // current group nesting depth
  *     bool            failed;        // a rejection was recorded
- *     const utf8     *error;         // first rejection reason (static text)
+ *     string error;         // first rejection reason (static text)
  *   }
  *
  * FUNCTION REGISTRY:
@@ -176,12 +176,12 @@ static inline fn RegexParser_setDepth(RegexParser *s, u32 v)
     (*s).depth = v;
 }
 ;;GETTER
-static inline const utf8 * RegexParser_errorRaw(const RegexParser *s)
+static inline string  RegexParser_errorRaw(const RegexParser *s)
 {
     return (*s).error;
 }
 ;;SETTER
-static inline fn RegexParser_setError(RegexParser *s, const utf8 * v)
+static inline fn RegexParser_setError(RegexParser *s, string  v)
 {
     (*s).error = v;
 }
@@ -226,7 +226,7 @@ static inline RegexNodeList *RegexParser_nodesMut(RegexParser *s)
     return &(*s).nodes;
 }
 ;;GETTER
-static inline const utf8 * RegexParser_pattern(const RegexParser *s)
+static inline string  RegexParser_pattern(const RegexParser *s)
 {
     return (*s).pattern;
 }
@@ -258,7 +258,7 @@ static bool isAsciiDigit(utf8 c) {
 }
 
 /** Records the first rejection reason; later ones are ignored. */
-static fn parserFail(RegexParser *parser, const utf8 *message) {
+static fn parserFail(RegexParser *parser, string message) {
     if (!RegexParser_failed(parser)) {
         RegexParser_setFailed(parser, true);
         RegexParser_setError(parser, message);
@@ -704,7 +704,7 @@ static u32 parseAlternation(RegexParser *parser) {
     return left;
 }
 
-RegexParser RegexParser_3(const utf8 *pattern, bytes length, bool ignoreCase) {
+RegexParser RegexParser_3(string pattern, bytes length, bool ignoreCase) {
     RegexParser parser;
     parser.pattern = pattern;
     parser.length = length;
@@ -738,7 +738,7 @@ bool RegexParser_ok(const RegexParser *parser) {
     return !RegexParser_failed(parser);
 }
 
-const utf8 *RegexParser_error(const RegexParser *parser) {
+string RegexParser_error(const RegexParser *parser) {
     return RegexParser_errorRaw(parser);
 }
 

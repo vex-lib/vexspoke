@@ -16,8 +16,11 @@
 /** Bytes in one bitmap (256 bits). */
 #define REGEX_CLASS_BYTES 32u
 
+/**
+ * u8 bits[REGEX_CLASS_BYTES] - one bit per byte value
+ */
 typedef struct RegexCharClass {
-    u8 bits[REGEX_CLASS_BYTES]; /** one bit per byte value */
+    u8 bits[REGEX_CLASS_BYTES];
 } RegexCharClass;
 
 /** Zero every bit. */

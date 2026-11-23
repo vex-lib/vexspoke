@@ -23,11 +23,15 @@
 /**
  * The match-time options, resolved from the public REGEX_* flag word by
  * regex/regex.c so this unit never depends on the public header.
+ *
+ * bool ignoreCase - fold the subject byte when comparing REGEX_OP_CHAR
+ * bool dotall     - REGEX_OP_ANY also consumes newline
+ * bool multiline  - '^'/'\$' also match at line edges
  */
 typedef struct RegexOptions {
-    bool ignoreCase; /** fold the subject byte when comparing REGEX_OP_CHAR */
-    bool dotall; /** REGEX_OP_ANY also consumes newline */
-    bool multiline; /** '^'/'\$' also match at line edges */
+    bool ignoreCase;
+    bool dotall;
+    bool multiline;
 } RegexOptions;
 
 static inline RegexOptions RegexOptions_3(bool ignoreCase, bool dotall, bool multiline) {
@@ -50,35 +54,56 @@ static inline fn RegexOptions_setMultiline(RegexOptions *options, bool value) {
 /**
  * One closure work item: either "expand this pc" or "restore a capture slot
  * after the subtree beneath it finishes" (so sibling branches stay clean).
+ *
+ * u32 pc      - program counter to expand (restore items: 0)
+ * u32 slot    - capture slot to restore
+ * bytes value - previous value of that slot
+ * u8 restore  - 1 = this is a restore marker
  */
 typedef struct RegexTask {
-    u32 pc; /** program counter to expand (restore items: 0) */
-    u32 slot; /** capture slot to restore */
-    bytes   value; /** previous value of that slot */
-    u8  restore; /** 1 = this is a restore marker */
+    u32 pc;
+    u32 slot;
+    bytes   value;
+    u8  restore;
 } RegexTask;
 
 /**
  * Per-run scratch, sized once from the program. One row per thread slot in
  * each of two capture regions, a shared all-unset seed row, and the copied
  * winner. Immutable except for `best` after construction.
+ *
+ * const RegexProgram *program - borrowed instruction source
+ * u32 *clistPc                - current thread list: program counters
+ * u32 *clistCap               - current thread list: capture rows
+ * u32 *clistSeen              - current list's per-position marks
+ * u32 *nlistPc                - next thread list: program counters
+ * u32 *nlistCap               - next thread list: capture rows
+ * u32 *nlistSeen              - next list's per-position marks
+ * RegexTask *stack            - epsilon-closure work stack
+ * bytes *caps                 - two capture regions (2 x capRowCount)
+ * bytes *work                 - the closure's working capture row
+ * bytes *seed                 - the all-unset row every search starts from
+ * bytes *best                 - the winning capture row
+ * u32 capStride               - bytes slots per capture row
+ * u32 capRowCount             - rows per region
+ * u32 stackCapacity           - work-stack entries
  */
 typedef struct RegexVm {
-    const RegexProgram *program; /** borrowed instruction source */
-    u32   *clistPc; /** current thread list: program counters */
-    u32   *clistCap; /** current thread list: capture rows */
-    u32   *clistSeen; /** current list's per-position marks */
-    u32   *nlistPc; /** next thread list: program counters */
-    u32   *nlistCap; /** next thread list: capture rows */
-    u32   *nlistSeen; /** next list's per-position marks */
-    RegexTask  *stack; /** epsilon-closure work stack */
-    bytes     *caps; /** two capture regions (2 x capRowCount) */
-    bytes     *work; /** the closure's working capture row */
-    bytes     *seed; /** the all-unset row every search starts from */
-    bytes     *best; /** the winning capture row */
-    u32    capStride; /** bytes slots per capture row */
-    u32    capRowCount; /** rows per region */
-    u32    stackCapacity; /** work-stack entries */
+    const RegexProgram *program;
+    u32   *clistPc;
+    u32   *clistCap;
+    u32   *clistSeen;
+    u32   *nlistPc;
+    u32   *nlistCap;
+    u32   *nlistSeen;
+    RegexTask  *stack;
+    bytes     *caps;
+    bytes     *work;
+    bytes     *seed;
+    bytes     *best;
+    u32    capStride;
+    u32    capRowCount;
+    u32    stackCapacity;
 } RegexVm;
 
 /**
@@ -95,14 +120,14 @@ fn RegexVm_free(RegexVm *vm);
  * Run the simulation. anchored restricts the match to offset 0. Returns true
  * on a match and copies the winning capture row into the VM's best row.
  */
-bool RegexVm_run(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
+bool RegexVm_run(RegexVm *vm, const RegexCharClass *classes, string subject,
                  bytes length, bool anchored, RegexOptions options);
 
 /**
  * Accept only at subject end, starting at zero. A premature MATCH does not
  * discard competing alternatives; search branch priority otherwise survives.
  */
-bool RegexVm_runFull(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
+bool RegexVm_runFull(RegexVm *vm, const RegexCharClass *classes, string subject,
                      bytes length, RegexOptions options);
 
 /**

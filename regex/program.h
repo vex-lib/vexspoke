@@ -17,36 +17,60 @@
 /** Documented ceiling on one compiled program (bounds {m,n} expansion). */
 #define REGEX_MAX_PROGRAM 32768u
 
-/** The instruction set. Every instruction is one machine step in the simulation. */
+/**
+ * The instruction set. Every instruction is one machine step in the simulation.
+ *
+ * REGEX_OP_CHAR  - consume byte
+ * REGEX_OP_ANY   - consume any byte (newline unless DOTALL at runtime)
+ * REGEX_OP_CLASS - consume a byte in class bitmap a
+ * REGEX_OP_SPLIT - fork to a (priority) and b.sh
+ * REGEX_OP_JUMP  - continue at a
+ * REGEX_OP_SAVE  - record the subject offset into capture slot a
+ * REGEX_OP_BOL   - zero width: start of subject or line
+ * REGEX_OP_EOL   - zero width: end of subject or line
+ * REGEX_OP_MATCH - the program accepted
+ */
 typedef enum RegexOp {
-    REGEX_OP_CHAR = 0, /** consume byte */
-    REGEX_OP_ANY, /** consume any byte (newline unless DOTALL at runtime) */
-    REGEX_OP_CLASS, /** consume a byte in class bitmap a */
-    REGEX_OP_SPLIT, /** fork to a (priority) and b.sh */
-    REGEX_OP_JUMP, /** continue at a */
-    REGEX_OP_SAVE, /** record the subject offset into capture slot a */
-    REGEX_OP_BOL, /** zero width: start of subject or line */
-    REGEX_OP_EOL, /** zero width: end of subject or line */
-    REGEX_OP_MATCH /** the program accepted */
+    REGEX_OP_CHAR = 0,
+    REGEX_OP_ANY,
+    REGEX_OP_CLASS,
+    REGEX_OP_SPLIT,
+    REGEX_OP_JUMP,
+    REGEX_OP_SAVE,
+    REGEX_OP_BOL,
+    REGEX_OP_EOL,
+    REGEX_OP_MATCH
 } RegexOp;
 
 /**
  * One compiled instruction; a/b.sh mean target index, class index or save slot
  * depending on op.
+ *
+ * u8 op        - RegexOp
+ * u8 byte      - literal byte for REGEX_OP_CHAR (already folded)
+ * u16 reserved - keeps the record 12 Bytes and naturally aligned
+ * u32 a        - first operand
+ * u32 b        - second operand
  */
 typedef struct RegexInst {
-    u8  op; /** RegexOp */
-    u8  byte; /** literal byte for REGEX_OP_CHAR (already folded) */
-    u16 reserved; /** keeps the record 12 Bytes and naturally aligned */
-    u32 a; /** first operand */
-    u32 b; /** second operand */
+    u8  op;
+    u8  byte;
+    u16 reserved;
+    u32 a;
+    u32 b;
 } RegexInst;
 
-/** A flat, growable instruction array in the engine arena. */
+/**
+ * A flat, growable instruction array in the engine arena.
+ *
+ * RegexInst *insts - engine-arena block of `capacity` instructions
+ * u32 count        - instructions in use
+ * u32 capacity     - instructions allocated
+ */
 typedef struct RegexProgram {
-    RegexInst *insts; /** engine-arena block of `capacity` instructions */
-    u32   count; /** instructions in use */
-    u32   capacity; /** instructions allocated */
+    RegexInst *insts;
+    u32   count;
+    u32   capacity;
 } RegexProgram;
 
 /** Create an empty program; allocates nothing. */

@@ -344,7 +344,7 @@ static bool instMatches(const RegexCharClass *classes, const RegexInst *inst, u8
  * paired with a restore marker so sibling branches never see each other.
  */
 static fn addThread(RegexVm *vm, RegexList *list, u32 pc0, const bytes *parentCaps,
-                      bytes pos, const utf8 *subject, bytes length, bool multiline) {
+                      bytes pos, string subject, bytes length, bool multiline) {
     u32 stride = RegexVm_capStride(vm);
     u32 programCount = RegexProgram_count(RegexVm_program(vm));
     bytes *work = RegexVm_work(vm);
@@ -490,7 +490,7 @@ fn RegexVm_free(RegexVm *vm) {
     memset(vm, 0, sizeof(RegexVm));
 }
 
-static bool run(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
+static bool run(RegexVm *vm, const RegexCharClass *classes, string subject,
                 bytes length, bool anchored, RegexOptions options, bool full) {
     u32 n = RegexVm_capRowCount(vm);
     RegexList clist;
@@ -547,12 +547,12 @@ static bool run(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
     return matched;
 }
 
-bool RegexVm_run(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
+bool RegexVm_run(RegexVm *vm, const RegexCharClass *classes, string subject,
                  bytes length, bool anchored, RegexOptions options) {
     return run(vm, classes, subject, length, anchored, options, false);
 }
 
-bool RegexVm_runFull(RegexVm *vm, const RegexCharClass *classes, const utf8 *subject,
+bool RegexVm_runFull(RegexVm *vm, const RegexCharClass *classes, string subject,
                      bytes length, RegexOptions options) {
     return run(vm, classes, subject, length, true, options, true);
 }
