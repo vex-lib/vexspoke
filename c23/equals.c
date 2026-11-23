@@ -61,7 +61,7 @@ bool isEqual(const_any a, const_any b) {
 }
 
 /** Resolves both names in the table and compares their referenced values. */
-bool isEquallyNamed(SymbolTable *v, const utf8 *nameA, const utf8 *nameB) {
+bool isEquallyNamed(SymbolTable *v, string nameA, string nameB) {
     if (!v || !nameA || !nameB)
         return false;
     i32 idA = SymbolTable_getId(v, nameA);

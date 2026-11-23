@@ -64,9 +64,8 @@ fn Destructor_register(u64 typeId, DestructorFn fn) {
 /** Returns the registered destructor for typeId, or nullptr when absent. */
 DestructorFn Destructor_lookup(u64 typeId) {
     for (u32 i = 0; i < s_destructorCount; i++) {
-        if (s_destructors[i].typeId == typeId) {
+        if (s_destructors[i].typeId == typeId)
             return s_destructors[i].fn;
-        }
     }
     return nullptr;
 }
@@ -80,9 +79,8 @@ fn c23_free(any ptr) {
 
     for (u32 i = 0; i < s_destructorCount; i++) {
         if (s_destructors[i].typeId == typeId) {
-            if (s_destructors[i].fn != nullptr) {
+            if (s_destructors[i].fn != nullptr)
                 s_destructors[i].fn(ptr);
-            }
             break;
         }
     }

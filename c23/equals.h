@@ -19,6 +19,6 @@ bool isEqual(const_any a, const_any b);
  * False when either name is unregistered or their class ids differ.
  */
 struct SymbolTable;
-bool isEquallyNamed(struct SymbolTable *v, const utf8 *nameA, const utf8 *nameB);
+bool isEquallyNamed(struct SymbolTable *v, string nameA, string nameB);
 
 #endif

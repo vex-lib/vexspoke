@@ -12,7 +12,7 @@
  * mat4f m = zero(model);    // every element zeroed
  * Vec4  w = zero((*blk));   // heap block? deref it, zero of ITS class
  * Window *p = zero(ptr);    // nullptr, the true zero of any pointer
- * const utf8 *s = zero(s);  // "0"
+ * string s = zero(s);  // "0"
  *
  * The type comes from the argument through __typeof__ (gnu23, like the rest
  * of c23/), so this stays correct for every type the engine will ever add,
@@ -24,7 +24,7 @@
     _Generic((t),                        \
         utf8: '0',                       \
         utf8 *: (utf8*) "0",             \
-        const utf8 *: (const utf8*) "0", \
+        string : (string) "0", \
         default: (__typeof__(t)){0})
 
 #endif
