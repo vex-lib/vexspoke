@@ -15,7 +15,7 @@
 
 #include "vex.h"
 #include "net/http.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 #include <arpa/inet.h>
 #include <netdb.h>
@@ -56,18 +56,18 @@
  * STRUCT FIELDS (Mirroring net/http.h):
  * ----------------------------------------------------------------------------
  *   HttpHeader {
- *     const utf8 *name; // field/entry name
- *     const utf8 *value; // payload value
+ *     string name; // field/entry name
+ *     string value; // payload value
  *   }
  *   HttpRequest {
- *     const utf8 *scheme; // "http" default, "https" requires TLS backend
- *     const utf8 *method; // "GET", "POST", ... default "GET"
- *     const utf8 *host; // required
+ *     string scheme; // "http" default, "https" requires TLS backend
+ *     string method; // "GET", "POST", ... default "GET"
+ *     string host; // required
  *     i32 port; // 0 => 80
- *     const utf8 *path; // default "/"
+ *     string path; // default "/"
  *     const HttpHeader *headers; // header array (headerCount entries)
  *     u32 headerCount; // header array length
- *     const utf8 *body; // nullptr = no body
+ *     string body; // nullptr = no body
  *     bytes bodyLen; // message body state
  *     u32 timeoutMs; // connect+read budget, default 5000
  *   }
@@ -82,7 +82,7 @@
  *   HttpExchange {
  *     utf8 method[16]; // HTTP method
  *     utf8 path[1024]; // request path
- *     const utf8 *body; // request body view
+ *     string body; // request body view
  *     bytes bodyLen; // request body length
  *   }
  *   HttpServer {
@@ -106,7 +106,7 @@
 
 
 ;;GETTER
-static inline const utf8 * HttpRequest_body(const HttpRequest *s)
+static inline string  HttpRequest_body(const HttpRequest *s)
 {
     return (*s).body;
 }
@@ -126,17 +126,17 @@ static inline const HttpHeader * HttpRequest_headers(const HttpRequest *s)
     return (*s).headers;
 }
 ;;GETTER
-static inline const utf8 * HttpRequest_host(const HttpRequest *s)
+static inline string  HttpRequest_host(const HttpRequest *s)
 {
     return (*s).host;
 }
 ;;GETTER
-static inline const utf8 * HttpRequest_method(const HttpRequest *s)
+static inline string  HttpRequest_method(const HttpRequest *s)
 {
     return (*s).method;
 }
 ;;GETTER
-static inline const utf8 * HttpRequest_path(const HttpRequest *s)
+static inline string  HttpRequest_path(const HttpRequest *s)
 {
     return (*s).path;
 }
@@ -146,7 +146,7 @@ static inline i32 HttpRequest_port(const HttpRequest *s)
     return (*s).port;
 }
 ;;GETTER
-static inline const utf8 * HttpRequest_scheme(const HttpRequest *s)
+static inline string  HttpRequest_scheme(const HttpRequest *s)
 {
     return (*s).scheme;
 }
@@ -266,7 +266,7 @@ static fn applyTimeout(i32 fd, u32 ms) {
 
 /** --- Client --- */
 
-static bool writeAll(i32 fd, const utf8 *buf, bytes len) {
+static bool writeAll(i32 fd, string buf, bytes len) {
     bytes sent = 0;
     while (sent < len) {
         i64 n = send(fd, buf + sent, len - sent, 0);
@@ -305,7 +305,7 @@ static bool recvSome(i32 fd, utf8 *dst, bytes cap, bytes *gotOut) {
     return true;
 }
 
-static bool hasCRLF(const utf8 *s) {
+static bool hasCRLF(string s) {
     if (!s)
         return false;
     for (; *s; s++) {
@@ -327,9 +327,9 @@ bool Http_perform(const HttpRequest *req, HttpResponse *resp) {
     if (!req || !HttpRequest_host(req) || !HttpResponse_body(resp))
         return false;
 
-    const utf8 *method = HttpRequest_method(req) ? HttpRequest_method(req) : "GET";
-    const utf8 *path = HttpRequest_path(req) ? HttpRequest_path(req) : "/";
-    const utf8 *scheme = HttpRequest_scheme(req) ? HttpRequest_scheme(req) : "http";
+    string method = HttpRequest_method(req) ? HttpRequest_method(req) : "GET";
+    string path = HttpRequest_path(req) ? HttpRequest_path(req) : "/";
+    string scheme = HttpRequest_scheme(req) ? HttpRequest_scheme(req) : "http";
     if (strcasecmp(scheme, "https") == 0)
         return false;
     if (strcasecmp(scheme, "http") != 0)
@@ -398,7 +398,7 @@ bool Http_perform(const HttpRequest *req, HttpResponse *resp) {
         close(fd);
         return false;
     }
-    if (!CharSequence_hasPrefix(CharSequence_cstr(line), "HTTP/")) {
+    if (!string_startsWith(line, "HTTP/")) {
         close(fd);
         return false;
     }
@@ -406,11 +406,12 @@ bool Http_perform(const HttpRequest *req, HttpResponse *resp) {
 
     bool chunked = false;
     while (readLine(fd, line, sizeof(line), &lineLen) && lineLen > 0) {
-        const utf8 *ct = "Content-Type:";
-        const utf8 *te = "Transfer-Encoding:";
+        string ct = "Content-Type:";
+        string te = "Transfer-Encoding:";
         if (strncasecmp(line, ct, strlen(ct)) == 0) {
-            const utf8 *v = line + strlen(ct);
-            while (*v == ' ') v++;
+            string v = line + strlen(ct);
+            while (*v == ' '
+               ) v++;
             snprintf(HttpResponse_contentTypeMut(resp), sizeof ((HttpResponse){0}).contentType, "%s", v);
         } else if (strncasecmp(line, te, strlen(te)) == 0) {
             if (strcasestr(line, "chunked"))
@@ -454,9 +455,9 @@ bool Http_perform(const HttpRequest *req, HttpResponse *resp) {
     return ok;
 }
 
-fn Http_respond(i32 clientFd, i32 status, const utf8 *contentType,
-                  const utf8 *body, bytes bodyLen) {
-    const utf8 *reason =
+fn Http_respond(i32 clientFd, i32 status, string contentType,
+                  string body, bytes bodyLen) {
+    string reason =
         status == 200 ? "OK" :
         status == 201 ? "Created" :
         status == 400 ? "Bad Request" :

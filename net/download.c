@@ -1,7 +1,8 @@
 #include "vex.h"
 #include "net/download.h"
+#include "nio/vexspoke_memory.h"
+#include "re/type/re_type.h"
 
-#include <stdlib.h>
 #include <unistd.h>
 #include <spawn.h>
 #include <sys/wait.h>
@@ -76,11 +77,10 @@ static inline fn DownloadResponse_setSize(DownloadResponse *s, bytes v)
 ;;INTENTION("Reliable download manager leveraging system curl and HTTP/TLS stacks")
 
 fn DownloadResponse_free(DownloadResponse *res) {
-    if (!res) {
+    if (!res)
         return;
-    }
     if (DownloadResponse_data(res)) {
-        free(DownloadResponse_data(res));
+        MemoryArena_free(Vexspoke_arena(), DownloadResponse_data(res));
         DownloadResponse_setData(res, nullptr);
     }
     DownloadResponse_setSize(res, 0);
@@ -88,26 +88,23 @@ fn DownloadResponse_free(DownloadResponse *res) {
     DownloadResponse_setExit_code(res, 0);
 }
 
-bool Download_to_file(const utf8 *url, const utf8 *output_file, const DownloadOptions *opts) {
-    if (!url || !output_file) {
+bool Download_to_file(string url, string output_file, const DownloadOptions *opts) {
+    if (!url || !output_file)
         return false;
-    }
 
     DownloadOptions local_opts = opts ? (*opts) : DownloadOptions();
 
     utf8 timeout_str[16];
     snprintf(timeout_str, sizeof(timeout_str), "%u", local_opts.timeout_seconds);
 
-    const utf8 *argv[16];
+    string argv[16];
     i32 argc = 0;
     argv[argc++] = "curl";
     argv[argc++] = "-f";
-    if (local_opts.silent) {
+    if (local_opts.silent)
         argv[argc++] = "-s";
-    }
-    if (local_opts.follow_redirects) {
+    if (local_opts.follow_redirects)
         argv[argc++] = "-L";
-    }
     argv[argc++] = "--max-time";
     argv[argc++] = timeout_str;
     if (local_opts.user_agent) {
@@ -121,26 +118,22 @@ bool Download_to_file(const utf8 *url, const utf8 *output_file, const DownloadOp
 
     pid_t pid = 0;
     i32 status = posix_spawnp(&pid, "curl", nullptr, nullptr, (utf8* const*) argv, environ);
-    if (status != 0) {
+    if (status != 0)
         return false;
-    }
 
     i32 wait_status = 0;
-    if (waitpid(pid, &wait_status, 0) < 0) {
+    if (waitpid(pid, &wait_status, 0) < 0)
         return false;
-    }
 
-    if (WIFEXITED(wait_status) && WEXITSTATUS(wait_status) == 0) {
+    if (WIFEXITED(wait_status) && WEXITSTATUS(wait_status) == 0)
         return true;
-    }
 
     return false;
 }
 
-bool Download_to_memory(const utf8 *url, const DownloadOptions *opts, DownloadResponse *response_out) {
-    if (!url || !response_out) {
+bool Download_to_memory(string url, const DownloadOptions *opts, DownloadResponse *response_out) {
+    if (!url || !response_out)
         return false;
-    }
 
     DownloadResponse_setExit_code(response_out, -1);
     DownloadResponse_setHttp_status(response_out, 0);
@@ -149,9 +142,8 @@ bool Download_to_memory(const utf8 *url, const DownloadOptions *opts, DownloadRe
 
     utf8 temp_path[] = "/tmp/vex_dl_XXXXXX";
     i32 fd = mkstemp(temp_path);
-    if (fd < 0) {
+    if (fd < 0)
         return false;
-    }
     close(fd);
 
     bool ok = Download_to_file(url, temp_path, opts);
@@ -176,7 +168,7 @@ bool Download_to_memory(const utf8 *url, const DownloadOptions *opts, DownloadRe
         return false;
     }
 
-    utf8 *buf = (utf8*) malloc((bytes) sz + 1);
+    utf8 *buf = (utf8*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, (bytes) sz + 1u);
     if (!buf) {
         fclose(f);
         unlink(temp_path);
@@ -197,8 +189,8 @@ bool Download_to_memory(const utf8 *url, const DownloadOptions *opts, DownloadRe
 }
 
 bool Download_fetch_cached(
-    const utf8 *url,
-    const utf8 *subsystem,
+    string url,
+    string subsystem,
     u64 ttl_sec,
     const DownloadOptions *opts,
     utf8 *cached_path_out,

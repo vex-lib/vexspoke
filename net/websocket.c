@@ -18,7 +18,7 @@
 #include <unistd.h>
 #include "nio/vexspoke_memory.h"
 #include "net/websocket_internal.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 ;;FINAL
 ;;DECONSTRUCT
@@ -111,7 +111,7 @@
  *   wsAppendMessage(self, bytes, n)    // bounded reassembly append (static)
  *   wsSendFrame(self, op, fin, p, n)   // encode + fresh mask + send (static)
  *   wsReadFrameHeader(self, ...)       // decode the frame header (static)
- *   wsConsumeFrame(self)               // one frame -> message record (static)
+ *   wsConsumeFrame(self)               // one frame  to  message record (static)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -151,7 +151,7 @@ static inline utf8 *WebSocket_closeReasonMut(WebSocket *s)
     return (*s).closeReason;
 }
 ;;GETTER
-static inline const utf8 *WebSocket_closeReasonRaw(const WebSocket *s)
+static inline string WebSocket_closeReasonRaw(const WebSocket *s)
 {
     return (*s).closeReason;
 }
@@ -176,7 +176,7 @@ static inline utf8 *WebSocket_errorMut(WebSocket *s)
     return (*s).error;
 }
 ;;GETTER
-static inline const utf8 *WebSocket_errorRaw(const WebSocket *s)
+static inline string WebSocket_errorRaw(const WebSocket *s)
 {
     return (*s).error;
 }
@@ -309,7 +309,7 @@ static inline utf8 *WsTarget_hostMut(WsTarget *s)
     return (*s).host;
 }
 ;;GETTER
-static inline const utf8 *WsTarget_host(const WsTarget *s)
+static inline string WsTarget_host(const WsTarget *s)
 {
     return (*s).host;
 }
@@ -319,7 +319,7 @@ static inline utf8 *WsTarget_pathMut(WsTarget *s)
     return (*s).path;
 }
 ;;GETTER
-static inline const utf8 *WsTarget_path(const WsTarget *s)
+static inline string WsTarget_path(const WsTarget *s)
 {
     return (*s).path;
 }
@@ -428,7 +428,7 @@ static bool wsWrite(WebSocket *self, const u8 *data, bytes length) {
     if (self == nullptr)
         return false;
     if (WebSocket_tls(self) != nullptr)
-        return Tls_send(WebSocket_tls(self), (const utf8*) data, length);
+        return Tls_send(WebSocket_tls(self), (string) data, length);
     return WebSocket_fd(self) >= 0 && wsSendAll(WebSocket_fd(self), data, length);
 }
 
@@ -453,7 +453,7 @@ static bool wsReadExact(WebSocket *self, u8 *dest, bytes length) {
 }
 
 /** Index just past a complete "\r\n\r\n", or SIZE_MAX when it is absent. */
-static bytes wsFindHeaderEnd(const utf8 *data, bytes length) {
+static bytes wsFindHeaderEnd(string data, bytes length) {
     for (bytes i = 3u; i < length; i++) {
         if (data[i - 3u] == '\r' && data[i - 2u] == '\n' &&
             data[i - 1u] == '\r' && data[i] == '\n')
@@ -463,7 +463,7 @@ static bytes wsFindHeaderEnd(const utf8 *data, bytes length) {
 }
 
 /** Case-insensitive ASCII compare of n Bytes. */
-static bool wsCiEq(const utf8 *a, const utf8 *b, bytes n) {
+static bool wsCiEq(string a, string b, bytes n) {
     for (bytes i = 0u; i < n; i++) {
         utf8 ca = a[i];
         utf8 cb = b[i];
@@ -482,20 +482,20 @@ static bool wsCiEq(const utf8 *a, const utf8 *b, bytes n) {
  * header is absent or the value would not fit. Names are matched
  * case-insensitively, as the RFC requires.
  */
-static bool wsHeaderValue(const utf8 *block, const utf8 *name, utf8 *out, bytes cap) {
+static bool wsHeaderValue(string block, string name, utf8 *out, bytes cap) {
     bytes nameLength = strlen(name);
-    const utf8 *line = block;
+    string line = block;
     while (line != nullptr && *line != '\0') {
-        bytes endIdx = CharSequence_find(CharSequence_cstr(line), CharSequence_cstr("\r\n"));
-        const utf8 *end = endIdx == SIZE_MAX ? nullptr : line + endIdx;
-        const utf8 *stop = end == nullptr ? line + strlen(line) : end;
-        const utf8 *colon = memchr(line, ':', (bytes) (stop - line));
+        bytes endIdx = string_indexOf(line, "\r\n");
+        string end = endIdx == SIZE_MAX ? nullptr : line + endIdx;
+        string stop = end == nullptr ? line + strlen(line) : end;
+        string colon = memchr(line, ':', (bytes) (stop - line));
         if (colon != nullptr && (bytes) (colon - line) == nameLength &&
             wsCiEq(line, name, nameLength)) {
-            const utf8 *value = colon + 1;
+            string value = colon + 1;
             while (value < stop && (*value == ' ' || *value == '\t'))
                 value++;
-            const utf8 *tail = stop;
+            string tail = stop;
             while (tail > value && (tail[-1] == ' ' || tail[-1] == '\t'))
                 tail--;
             bytes valueLength = (bytes) (tail - value);
@@ -513,21 +513,21 @@ static bool wsHeaderValue(const utf8 *block, const utf8 *name, utf8 *out, bytes 
 }
 
 /** Split a ws:// URL into authority host, port and request target. */
-static bool wsParseUrl(const utf8 *url, WsTarget *out) {
+static bool wsParseUrl(string url, WsTarget *out) {
     if (url == nullptr)
         return false;
     bool secure = false;
-    const utf8 *rest = nullptr;
-    if (CharSequence_hasPrefix(CharSequence_cstr(url), "wss://")) {
+    string rest = nullptr;
+    if (string_startsWith(url, "wss://")) {
         secure = true;
         rest = url + 6u;
-    } else if (CharSequence_hasPrefix(CharSequence_cstr(url), "ws://")) {
+    } else if (string_startsWith(url, "ws://")) {
         rest = url + 5u;
     } else {
         return false;
     }
-    bytes slashIdx = CharSequence_findChar(CharSequence_cstr(rest), '/');
-    const utf8 *slash = slashIdx == SIZE_MAX ? nullptr : rest + slashIdx;
+    bytes slashIdx = string_findChar(rest, '/');
+    string slash = slashIdx == SIZE_MAX ? nullptr : rest + slashIdx;
     bytes authorityLength = slash == nullptr ? strlen(rest) : (bytes) (slash - rest);
     if (authorityLength == 0u || authorityLength >= WS_HOST_BYTES + 8u)
         return false;
@@ -535,23 +535,23 @@ static bool wsParseUrl(const utf8 *url, WsTarget *out) {
     memcpy(authority, rest, authorityLength);
     authority[authorityLength] = '\0';
 
-    const utf8 *userInfo = strrchr(authority, '@');
-    const utf8 *hostPort = userInfo == nullptr ? authority : userInfo + 1;
+    string userInfo = strrchr(authority, '@');
+    string hostPort = userInfo == nullptr ? authority : userInfo + 1;
 
     i32 port = secure ? 443 : 80;
     bytes hostLength = strlen(hostPort);
     if (*hostPort == '[') {
-        bytes closeIdx = CharSequence_findChar(CharSequence_cstr(hostPort), ']');
-        const utf8 *close = closeIdx == SIZE_MAX ? nullptr : hostPort + closeIdx;
+        bytes closeIdx = string_findChar(hostPort, ']');
+        string close = closeIdx == SIZE_MAX ? nullptr : hostPort + closeIdx;
         if (close == nullptr)
             return false;
         hostLength = (bytes) (close - hostPort - 1);
-        const utf8 *after = close + 1;
+        string after = close + 1;
         if (*after != '\0') {
             if (*after != ':')
                 return false;
             i32 value = 0;
-            for (const utf8 *digit = after + 1; *digit != '\0'; digit++) {
+            for (string digit = after + 1; *digit != '\0'; digit++) {
                 if (*digit < '0' || *digit > '9')
                     return false;
                 value = value * 10 + (*digit - '0');
@@ -566,14 +566,14 @@ static bool wsParseUrl(const utf8 *url, WsTarget *out) {
         memcpy(WsTarget_hostMut(out), hostPort + 1, hostLength);
         WsTarget_hostMut(out)[hostLength] = '\0';
     } else {
-        const utf8 *colon = strrchr(hostPort, ':');
+        string colon = strrchr(hostPort, ':');
         if (colon != nullptr) {
             hostLength = (bytes) (colon - hostPort);
-            const utf8 *digits = colon + 1;
+            string digits = colon + 1;
             if (*digits == '\0')
                 return false;
             i32 value = 0;
-            for (const utf8 *digit = digits; *digit != '\0'; digit++) {
+            for (string digit = digits; *digit != '\0'; digit++) {
                 if (*digit < '0' || *digit > '9')
                     return false;
                 value = value * 10 + (*digit - '0');
@@ -589,7 +589,7 @@ static bool wsParseUrl(const utf8 *url, WsTarget *out) {
         WsTarget_hostMut(out)[hostLength] = '\0';
     }
 
-    const utf8 *path = slash == nullptr ? "/" : slash;
+    string path = slash == nullptr ? "/" : slash;
     if (strlen(path) >= WS_PATH_BYTES)
         return false;
     memcpy(WsTarget_pathMut(out), path, strlen(path) + 1u);
@@ -599,7 +599,7 @@ static bool wsParseUrl(const utf8 *url, WsTarget *out) {
 }
 
 /** Record a bounded diagnostic and make the connection terminal. */
-static fn wsFail(WebSocket *self, const utf8 *reason) {
+static fn wsFail(WebSocket *self, string reason) {
     if (self == nullptr)
         return;
     bytes cap = sizeof ((WebSocket){0}).error;
@@ -981,8 +981,8 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
         wsFail(self, "handshake response incomplete");
         return false;
     }
-    if (!CharSequence_hasPrefix(CharSequence_cstr(response), "HTTP/1.1 101") &&
-        !CharSequence_hasPrefix(CharSequence_cstr(response), "HTTP/1.0 101")) {
+    if (!string_startsWith(response, "HTTP/1.1 101") &&
+        !string_startsWith(response, "HTTP/1.0 101")) {
         THROW("WebSocket_open: handshake rejected (expected 101)");
         wsFail(self, "handshake rejected: no 101");
         return false;
@@ -1001,7 +1001,7 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
         return false;
     }
     if (!wsHeaderValue(response, "Sec-WebSocket-Accept", value, sizeof(value)) ||
-        !CharSequence_equals(CharSequence_cstr(value), CharSequence_cstr(accept))) {
+        !string_equals(value, accept)) {
         THROW("WebSocket_open: handshake accept hash mismatch");
         wsFail(self, "handshake accept hash mismatch");
         return false;
@@ -1012,7 +1012,7 @@ static bool wsHandshake(WebSocket *self, const WsTarget *target) {
 /** CONSTRUCTORS */
 
 /** Connect, handshake, and leave the client OPEN, or fail closed. */
-bool WebSocket_open(WebSocket *self, const utf8 *url, WebSocketConfig config) {
+bool WebSocket_open(WebSocket *self, string url, WebSocketConfig config) {
     if (self == nullptr || url == nullptr) {
         THROW("WebSocket_open: null argument");
         return false;
@@ -1151,7 +1151,7 @@ WebSocketMessage WebSocket_poll(WebSocket *self, u32 budgetMs) {
 }
 
 /** Send one final text frame; the payload must already be valid UTF-8. */
-bool WebSocket_writeText(WebSocket *self, const utf8 *text, bytes length) {
+bool WebSocket_writeText(WebSocket *self, string text, bytes length) {
     if (!wsConnected(self) || text == nullptr)
         return false;
     if (!wsUtf8Valid((const u8*) text, length)) {
@@ -1192,7 +1192,7 @@ bool WebSocket_writePing(WebSocket *self, const u8 *payload, bytes length) {
 }
 
 /** Send a close frame and move to CLOSING; the reason is cut and flagged. */
-bool WebSocket_writeClose(WebSocket *self, u16 code, const utf8 *reason) {
+bool WebSocket_writeClose(WebSocket *self, u16 code, string reason) {
     if (!wsConnected(self))
         return false;
     u8 payload[2u + WS_CLOSE_REASON_BYTES];
@@ -1230,7 +1230,7 @@ bool WebSocket_isOpen(const WebSocket *self) {
 }
 
 /** The bounded last-failure text, or "" when there is none. */
-const utf8 *WebSocket_lastError(const WebSocket *self) {
+string WebSocket_lastError(const WebSocket *self) {
     return self == nullptr ? "" : WebSocket_errorRaw(self);
 }
 
@@ -1240,7 +1240,7 @@ u16 WebSocket_closeCode(const WebSocket *self) {
 }
 
 /** The bounded close reason text, or "" when there is none. */
-const utf8 *WebSocket_closeReason(const WebSocket *self) {
+string WebSocket_closeReason(const WebSocket *self) {
     return self == nullptr ? "" : WebSocket_closeReasonRaw(self);
 }
 
@@ -1267,7 +1267,7 @@ u64 WebSocket_pongsSent(const WebSocket *self) {
 /** STRING PROJECTIONS (the toString Law) */
 
 /** The state's stable name for the projections. */
-static const utf8 *wsStateName(WebSocketState state) {
+static string wsStateName(WebSocketState state) {
     switch (state) {
         case WEBSOCKET_OPEN: return "OPEN";
         case WEBSOCKET_CLOSING: return "CLOSING";

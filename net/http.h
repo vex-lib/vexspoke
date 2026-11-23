@@ -17,35 +17,44 @@
 #define HTTP_MAX_HEADERS 16
 
 typedef struct HttpHeader {
-    const utf8 *name;
-    const utf8 *value;
+    string name;
+    string value;
 } HttpHeader;
 
+/**
+ * string scheme - "http" default, "https" requires TLS backend
+ * string method - "GET", "POST", ... default "GET"
+ * string host   - required
+ * i32 port           - 0 => 80
+ * string path   - default "/"
+ * string body   - nullptr = no body
+ * u32 timeoutMs      - connect+read budget, default 5000
+ */
 typedef struct HttpRequest {
-    const utf8 *scheme; /** "http" default, "https" requires TLS backend */
-    const utf8 *method; /** "GET", "POST", ... default "GET" */
-    const utf8 *host; /** required */
-    i32 port; /** 0 => 80 */
-    const utf8 *path; /** default "/" */
+    string scheme;
+    string method;
+    string host;
+    i32 port;
+    string path;
     const HttpHeader *headers;
     u32 headerCount;
-    const utf8 *body; /** nullptr = no body */
+    string body;
     bytes bodyLen;
-    u32 timeoutMs; /** connect+read budget, default 5000 */
+    u32 timeoutMs;
 } HttpRequest;
 
-static inline HttpRequest HttpRequest_3(const utf8 *host, i32 port, const utf8 *path) {
+static inline HttpRequest HttpRequest_3(string host, i32 port, string path) {
     return (HttpRequest) { .scheme = "http", .method = "GET", .host = host,
         .port = port, .path = path, .timeoutMs = 5000u };
 }
 #define HttpRequest(...) CONSTRUCTOR_DISPATCH(HttpRequest, __VA_ARGS__)
 ;;SETTER
-static inline fn HttpRequest_setScheme(HttpRequest *request, const utf8 *scheme) {
+static inline fn HttpRequest_setScheme(HttpRequest *request, string scheme) {
     if (request)
         (*request).scheme = scheme;
 }
 ;;SETTER
-static inline fn HttpRequest_setMethod(HttpRequest *request, const utf8 *method) {
+static inline fn HttpRequest_setMethod(HttpRequest *request, string method) {
     if (request)
         (*request).method = method;
 }
@@ -55,7 +64,7 @@ static inline fn HttpRequest_setHeaders(HttpRequest *request,
     if (request) { (*request).headers = headers; (*request).headerCount = count; }
 }
 ;;SETTER
-static inline fn HttpRequest_setBody(HttpRequest *request, const utf8 *body, bytes length) {
+static inline fn HttpRequest_setBody(HttpRequest *request, string body, bytes length) {
     if (request) { (*request).body = body; (*request).bodyLen = length; }
 }
 ;;SETTER
@@ -64,11 +73,15 @@ static inline fn HttpRequest_setTimeout(HttpRequest *request, u32 timeoutMillise
         (*request).timeoutMs = timeoutMilliseconds;
 }
 
+/**
+ * bool ok    - transport-level success; status may still be 4xx
+ * utf8 *body - caller-owned receive buffer
+ */
 typedef struct HttpResponse {
-    bool ok; /** transport-level success; status may still be 4xx */
+    bool ok;
     i32 status;
     utf8 contentType[128];
-    utf8 *body; /** caller-owned receive buffer */
+    utf8 *body;
     bytes bodyCap;
     bytes bodyLen;
 } HttpResponse;
@@ -93,7 +106,7 @@ bool Http_perform(const HttpRequest *req, HttpResponse *resp);
 typedef struct HttpExchange {
     utf8 method[16];
     utf8 path[1024];
-    const utf8 *body;
+    string body;
     bytes bodyLen;
 } HttpExchange;
 
@@ -118,7 +131,7 @@ bool HttpServer_start(HttpServer *server, i32 port, HttpHandler handler,
 fn HttpServer_stop(HttpServer *server);
 
 /** Handler-side responder: writes a full response on the open connection. */
-fn Http_respond(i32 clientFd, i32 status, const utf8 *contentType,
-                  const utf8 *body, bytes bodyLen);
+fn Http_respond(i32 clientFd, i32 status, string contentType,
+                  string body, bytes bodyLen);
 
 #endif

@@ -18,25 +18,34 @@
  * accept an untrusted certificate.
  */
 
+/**
+ * TLS_BACKEND_NONE  - no backend answered (stub or unavailable)
+ * TLS_BACKEND_APPLE - Network.framework
+ * TLS_BACKEND_CURL  - libcurl
+ */
 typedef enum TlsBackendKind {
-    TLS_BACKEND_NONE = 0, /** no backend answered (stub or unavailable) */
-    TLS_BACKEND_APPLE = 1, /** Network.framework */
-    TLS_BACKEND_CURL = 2, /** libcurl */
+    TLS_BACKEND_NONE = 0,
+    TLS_BACKEND_APPLE = 1,
+    TLS_BACKEND_CURL = 2,
 } TlsBackendKind;
 
+/**
+ * i32 backend - TlsBackendKind that produced this connection
+ * any opaque  - backend-owned session; released only by Tls_close
+ */
 typedef struct TlsConn {
-    i32 backend; /** TlsBackendKind that produced this connection */
-    any opaque; /** backend-owned session; released only by Tls_close */
+    i32 backend;
+    any opaque;
 } TlsConn;
 
 /**
  * Connect with TLS to host:port. connOut is filled on success.
  * Returns false when scheme is unsupported or handshake fails.
  */
-bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut);
+bool Tls_connect(string host, i32 port, TlsConn **connOut);
 
 /** Send Bytes over an established TLS connection. */
-bool Tls_send(TlsConn *conn, const utf8 *buf, bytes len);
+bool Tls_send(TlsConn *conn, string buf, bytes len);
 
 /** Receive up to cap Bytes. gotOut receives the count. */
 bool Tls_recv(TlsConn *conn, utf8 *buf, bytes cap, bytes *gotOut);

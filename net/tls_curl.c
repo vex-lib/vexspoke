@@ -50,7 +50,7 @@ static inline fn TlsConn_setOpaque(TlsConn *s, any v)
 ;;DRAFT
 ;;INTENTION("libcurl https backend, fail closed until wired")
 
-bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
+bool Tls_connect(string host, i32 port, TlsConn **connOut) {
     if (!host || !connOut)
         return false;
     if (port <= 0)
@@ -59,7 +59,7 @@ bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
     return false;
 }
 
-bool Tls_send(TlsConn *conn, const utf8 *buf, bytes len) {
+bool Tls_send(TlsConn *conn, string buf, bytes len) {
     if (!conn || !buf)
         return false;
     if (len == 0)

@@ -7,7 +7,7 @@
 /** Internal recursive-descent JSON parser state pairing document and text cursor. */
 typedef struct Parser {
     JsonDoc *doc;
-    const utf8 *p;
+    string p;
 } Parser;
 
 #endif

@@ -29,13 +29,19 @@
 /**
  * The seam offers no payload out-parameter and no error channel, so the handle
  * carries the last delivered message for the host to read after a poll.
+ *
+ * WebSocket socket        - the embedded RFC 6455 connection
+ * utf8 url[WS_PATH_BYTES] - owned copy of the target, re-used by connect
+ * WebSocketConfig config  - budgets applied to every connect
+ * bool configured         - true once open() has stored a target
+ * WebSocketMessage last   - the most recent delivered message record
  */
 typedef struct VexWsSource {
-    WebSocket socket; /** the embedded RFC 6455 connection */
-    utf8 url[WS_PATH_BYTES]; /** owned copy of the target, re-used by connect */
-    WebSocketConfig config; /** budgets applied to every connect */
-    bool configured; /** true once open() has stored a target */
-    WebSocketMessage last; /** the most recent delivered message record */
+    WebSocket socket;
+    utf8 url[WS_PATH_BYTES];
+    WebSocketConfig config;
+    bool configured;
+    WebSocketMessage last;
 } VexWsSource;
 
 /**
@@ -53,7 +59,7 @@ static inline VexWsSource VexWsSource_0() {
  * Store the target and connect. Returns false with a cold diagnostic when the
  * URL is unsupported or the handshake is refused, leaving the handle closed.
  */
-bool VexWsSource_open(VexWsSource *self, const utf8 *url, WebSocketConfig config);
+bool VexWsSource_open(VexWsSource *self, string url, WebSocketConfig config);
 
 /** --- The four seam operations (signatures a host's transport table binds) --- */
 
@@ -90,7 +96,7 @@ fn VexWsSource_close(any handle);
 const WebSocketMessage *VexWsSource_last(const VexWsSource *self);
 /** The embedded client, for operations the four-callback seam cannot express. */
 WebSocket *VexWsSource_socket(VexWsSource *self);
-const utf8 *VexWsSource_url(const VexWsSource *self);
+string VexWsSource_url(const VexWsSource *self);
 bool VexWsSource_isOpen(const VexWsSource *self);
 
 /** --- String projections (the toString Law) --- */

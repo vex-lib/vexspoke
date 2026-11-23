@@ -170,7 +170,7 @@ static inline utf8 *VexWsSource_urlMut(VexWsSource *s)
     return (*s).url;
 }
 ;;GETTER
-static inline const utf8 *VexWsSource_urlPtr(const VexWsSource *s)
+static inline string VexWsSource_urlPtr(const VexWsSource *s)
 {
     return (*s).url;
 }
@@ -178,7 +178,7 @@ static inline const utf8 *VexWsSource_urlPtr(const VexWsSource *s)
 /** CONSTRUCTORS */
 
 /** Store a target and connect, so a later _connect can retry through the table. */
-bool VexWsSource_open(VexWsSource *self, const utf8 *url, WebSocketConfig config) {
+bool VexWsSource_open(VexWsSource *self, string url, WebSocketConfig config) {
     if (self == nullptr || url == nullptr) {
         THROW("VexWsSource_open: null argument");
         return false;
@@ -216,7 +216,7 @@ bool VexWsSource_connect(any handle) {
         WebSocketMessage_setPayload(last, nullptr);
         WebSocketMessage_setLength(last, 0u);
         bytes cap = sizeof ((WebSocketMessage){0}).error;
-        const utf8 *reason = WebSocket_lastError(VexWsSource_socketMut(self));
+        string reason = WebSocket_lastError(VexWsSource_socketMut(self));
         bytes reasonLength = strlen(reason);
         bytes copy = reasonLength < cap - 1u ? reasonLength : cap - 1u;
         memcpy(WebSocketMessage_errorMut(last), reason, copy);
@@ -243,7 +243,7 @@ bool VexWsSource_send(any handle, const u8 *data, u32 length) {
     VexWsSource *self = (VexWsSource*) handle;
     if (self == nullptr || (data == nullptr && length != 0u))
         return false;
-    if (!WebSocket_writeText(VexWsSource_socketMut(self), (const utf8*) data, (bytes) length))
+    if (!WebSocket_writeText(VexWsSource_socketMut(self), (string) data, (bytes) length))
         return false;
     return true;
 }
@@ -282,7 +282,7 @@ WebSocket *VexWsSource_socket(VexWsSource *self) {
 }
 
 /** The stored target, or "" when none was configured. */
-const utf8 *VexWsSource_url(const VexWsSource *self) {
+string VexWsSource_url(const VexWsSource *self) {
     return self == nullptr ? "" : VexWsSource_urlPtr(self);
 }
 

@@ -45,7 +45,7 @@
  */
 
 
-i32 Url_defaultPort(const utf8 *scheme) {
+i32 Url_defaultPort(string scheme) {
     if (scheme && strcasecmp(scheme, "https") == 0)
         return 443;
     return 80;
@@ -53,13 +53,13 @@ i32 Url_defaultPort(const utf8 *scheme) {
 
 static const utf8 HTTP[] = "http";
 
-i64 Url_build(const utf8 *scheme, const utf8 *host, i32 port,
-                     const utf8 *path, utf8 *out, bytes cap) {
-    const utf8 *s = scheme ? scheme : HTTP;
-    const utf8 *h = host ? host : "";
-    const utf8 *pIn = path ? path : "/";
+i64 Url_build(string scheme, string host, i32 port,
+                     string path, utf8 *out, bytes cap) {
+    string s = scheme ? scheme : HTTP;
+    string h = host ? host : "";
+    string pIn = path ? path : "/";
     utf8 joined[1024];
-    const utf8 *p = pIn;
+    string p = pIn;
     if (*p != '/') {
         i32 j = snprintf(joined, sizeof(joined), "/%s", pIn);
         if (j < 0 || (bytes)j >= sizeof(joined))
@@ -116,7 +116,7 @@ i64 Url_base64(const u8 *in, bytes len, utf8 *out, bytes cap) {
     return (i64)o;
 }
 
-i64 Url_basicAuth(const utf8 *user, const utf8 *pass, utf8 *out, bytes cap) {
+i64 Url_basicAuth(string user, string pass, utf8 *out, bytes cap) {
     utf8 creds[512];
     i32 c = snprintf(creds, sizeof(creds), "%s:%s", user ? user : "", pass ? pass : "");
     if (c < 0 || (bytes)c >= sizeof(creds))
@@ -135,7 +135,7 @@ i64 Url_basicAuth(const utf8 *user, const utf8 *pass, utf8 *out, bytes cap) {
     return (i64)n;
 }
 
-i64 Url_bearerAuth(const utf8 *token, utf8 *out, bytes cap) {
+i64 Url_bearerAuth(string token, utf8 *out, bytes cap) {
     i32 n = snprintf(out, cap, "Bearer %s", token ? token : "");
     if (n < 0)
         return -1;

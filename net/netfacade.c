@@ -44,7 +44,7 @@
  */
 
 
-i64 Net_get(const utf8 *host, i32 port, const utf8 *path,
+i64 Net_get(string host, i32 port, string path,
                 utf8 *bodyOut, bytes cap) {
     HttpRequest req = {
         .method = "GET",
@@ -61,7 +61,7 @@ i64 Net_get(const utf8 *host, i32 port, const utf8 *path,
     return resp.status;
 }
 
-bool Net_getJson(const utf8 *host, i32 port, const utf8 *path,
+bool Net_getJson(string host, i32 port, string path,
                  JsonDoc *doc, JsonNode *nodes, u32 nodeCap,
                  utf8 *scratch, u32 scratchCap) {
     static _Thread_local utf8 body[16384];
@@ -82,8 +82,8 @@ bool Net_getJson(const utf8 *host, i32 port, const utf8 *path,
     return Json_parse(doc, nodes, nodeCap, scratch, scratchCap, body);
 }
 
-i64 Net_postJson(const utf8 *host, i32 port, const utf8 *path,
-                     const utf8 *jsonBody, utf8 *respBody, bytes cap) {
+i64 Net_postJson(string host, i32 port, string path,
+                     string jsonBody, utf8 *respBody, bytes cap) {
     HttpHeader headers[1] = {
         { .name = "Content-Type", .value = "application/json" },
     };

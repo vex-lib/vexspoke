@@ -11,7 +11,7 @@ typedef struct DownloadOptions {
     u32 timeout_seconds;
     bool follow_redirects;
     bool silent;
-    const utf8 *user_agent;
+    string user_agent;
 } DownloadOptions;
 
 static inline DownloadOptions DownloadOptions_0() {
@@ -35,7 +35,7 @@ static inline fn DownloadOptions_setSilent(DownloadOptions *options, bool enable
         (*options).silent = enabled;
 }
 ;;SETTER
-static inline fn DownloadOptions_setUserAgent(DownloadOptions *options, const utf8 *agent) {
+static inline fn DownloadOptions_setUserAgent(DownloadOptions *options, string agent) {
     if (options)
         (*options).user_agent = agent;
 }
@@ -51,10 +51,10 @@ static inline DownloadResponse DownloadResponse_0() { return (DownloadResponse) 
 #define DownloadResponse(...) CONSTRUCTOR_DISPATCH(DownloadResponse, __VA_ARGS__)
 
 /** Download URL to an output file path on disk. */
-bool Download_to_file(const utf8 *url, const utf8 *output_file, const DownloadOptions *opts);
+bool Download_to_file(string url, string output_file, const DownloadOptions *opts);
 
 /** Download URL directly to memory buffer (caller frees with DownloadResponse_free). */
-bool Download_to_memory(const utf8 *url, const DownloadOptions *opts, DownloadResponse *response_out);
+bool Download_to_memory(string url, const DownloadOptions *opts, DownloadResponse *response_out);
 
 fn DownloadResponse_free(DownloadResponse *res);
 
@@ -63,8 +63,8 @@ fn DownloadResponse_free(DownloadResponse *res);
  * downloads and caches it under <subsystem>. Populates cached_path_out.
  */
 bool Download_fetch_cached(
-    const utf8 *url,
-    const utf8 *subsystem,
+    string url,
+    string subsystem,
     u64 ttl_sec,
     const DownloadOptions *opts,
     utf8 *cached_path_out,

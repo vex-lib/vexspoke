@@ -1,5 +1,7 @@
 #include "vex.h"
 #include "net/tls.h"
+#include "nio/vexspoke_memory.h"
+#include "re/type/re_type.h"
 
 #import <Foundation/Foundation.h>
 #import <Network/Network.h>
@@ -147,7 +149,7 @@ static TlsBackendKind s_lastBackend = TLS_BACKEND_NONE;
 @implementation VexTlsSession
 - (discard)dealloc {
     if (_readBytes != nullptr)
-        free(_readBytes);
+        MemoryArena_free(Vexspoke_arena(), _readBytes);
 }
 @end
 
@@ -291,7 +293,7 @@ static inline VexTlsSession *vexSession(const TlsConn *conn) {
  * framework performs certificate verification against the system trust anchors;
  * an untrusted peer fails here and yields no connection.
  */
-bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
+bool Tls_connect(string host, i32 port, TlsConn **connOut) {
     if (connOut == nullptr) {
         THROW("Tls_connect: null output");
         return false;
@@ -327,7 +329,7 @@ bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
         session.readArmed = false;
         session.readReady = false;
         session.readFailed = false;
-        session.readBytes = (u8*) malloc(VEX_TLS_READ_BYTES);
+        session.readBytes = (u8*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, VEX_TLS_READ_BYTES);
         if (session.readBytes == nullptr) {
             nw_connection_cancel(connection);
             THROW("Tls_connect: read slot allocation failed");
@@ -339,12 +341,13 @@ bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
             THROW("Tls_connect: handshake did not complete");
             return false;
         }
-        TlsConn *conn = (TlsConn*) malloc(sizeof(TlsConn));
+        TlsConn *conn = (TlsConn*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, sizeof(TlsConn));
         if (conn == nullptr) {
             nw_connection_cancel(connection);
             THROW("Tls_connect: connection record allocation failed");
             return false;
         }
+        memset(conn, 0, sizeof(TlsConn));
         TlsConn_setBackend(conn, (i32) TLS_BACKEND_APPLE);
         TlsConn_setOpaque(conn, (__bridge_retained any) session);
         s_lastBackend = TLS_BACKEND_APPLE;
@@ -354,7 +357,7 @@ bool Tls_connect(const utf8 *host, i32 port, TlsConn **connOut) {
 }
 
 /** Send a whole buffer, bounded. False on a null/closing connection or timeout. */
-bool Tls_send(TlsConn *conn, const utf8 *buf, bytes len) {
+bool Tls_send(TlsConn *conn, string buf, bytes len) {
     VexTlsSession *session = vexSession(conn);
     if (session == nullptr || (buf == nullptr && len != 0u))
         return false;
@@ -437,7 +440,7 @@ fn Tls_close(TlsConn *conn) {
     }
     TlsConn_setOpaque(conn, nullptr);
     TlsConn_setBackend(conn, (i32) TLS_BACKEND_NONE);
-    free(conn);
+    MemoryArena_free(Vexspoke_arena(), conn);
 }
 
 /** Which backend answered; TLS_BACKEND_NONE until one completes a handshake. */

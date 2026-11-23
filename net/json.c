@@ -10,7 +10,7 @@
 #include "vex.h"
 #include "net/json.h"
 #include "net/json_internal.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 #include <stdlib.h>
 
@@ -54,7 +54,7 @@
  *     JsonNode *nodes; // caller-owned pool
  *     u32 nodeCap; // node pool state
  *     u32 nodeCount; // live entry count
- *     const utf8 *src; // input text (must outlive all string views)
+ *     string src; // input text (must outlive all string views)
  *     utf8 *scratch; // caller-owned: decoded escape copies
  *     u32 scratchCap; // input/decode buffer state
  *     u32 scratchUsed; // input/decode buffer state
@@ -63,7 +63,7 @@
  *   }
  *   Parser {
  *     JsonDoc *doc;              // destination document being built
- *     const utf8 *p;             // input cursor
+ *     string p;             // input cursor
  *   }
  *
  * FUNCTION REGISTRY:
@@ -182,12 +182,12 @@ static inline fn JsonDoc_setScratchUsed(JsonDoc *s, u32 v)
     (*s).scratchUsed = v;
 }
 ;;GETTER
-static inline const utf8 * JsonDoc_src(const JsonDoc *s)
+static inline string  JsonDoc_src(const JsonDoc *s)
 {
     return (*s).src;
 }
 ;;SETTER
-static inline fn JsonDoc_setSrc(JsonDoc *s, const utf8 * v)
+static inline fn JsonDoc_setSrc(JsonDoc *s, string  v)
 {
     (*s).src = v;
 }
@@ -262,12 +262,12 @@ static inline JsonDoc * Parser_doc(const Parser *s)
     return (*s).doc;
 }
 ;;GETTER
-static inline const utf8 * Parser_p(const Parser *s)
+static inline string  Parser_p(const Parser *s)
 {
     return (*s).p;
 }
 ;;SETTER
-static inline fn Parser_setP(Parser *s, const utf8 * v)
+static inline fn Parser_setP(Parser *s, string  v)
 {
     (*s).p = v;
 }
@@ -303,10 +303,11 @@ static bool fail(JsonDoc *d) {
  */
 static bool parseStringBody(Parser *ps, u32 *offOut, u32 *lenOut, bool *scratchFlagOut) {
     JsonDoc *d = Parser_doc(ps);
-    const utf8 *start = Parser_p(ps);
+    string start = Parser_p(ps);
 
-    const utf8 *q = start;
-    while (*q && *q != '"' && *q != '\\') q++;
+    string q = start;
+    while (*q && *q != '"' && *q != '\\')
+        q++;
     if (*q == '"') {
         *offOut = (u32)(start - JsonDoc_src(d));
         *lenOut = (u32)(q - start);
@@ -509,7 +510,7 @@ static bool parseValue(Parser *ps, JsonRef *out, i32 depth) {
     }
 
     if (c == 't') {
-        if (!CharSequence_hasPrefix(CharSequence_cstr(Parser_p(ps)), "true"))
+        if (!string_startsWith(Parser_p(ps), "true"))
             return fail(d);
         Parser_setP(ps, Parser_p(ps) + (4));
         JsonRef v = allocNode(ps);
@@ -520,7 +521,7 @@ static bool parseValue(Parser *ps, JsonRef *out, i32 depth) {
         return true;
     }
     if (c == 'f') {
-        if (!CharSequence_hasPrefix(CharSequence_cstr(Parser_p(ps)), "false"))
+        if (!string_startsWith(Parser_p(ps), "false"))
             return fail(d);
         Parser_setP(ps, Parser_p(ps) + (5));
         JsonRef v = allocNode(ps);
@@ -531,7 +532,7 @@ static bool parseValue(Parser *ps, JsonRef *out, i32 depth) {
         return true;
     }
     if (c == 'n') {
-        if (!CharSequence_hasPrefix(CharSequence_cstr(Parser_p(ps)), "null"))
+        if (!string_startsWith(Parser_p(ps), "null"))
             return fail(d);
         Parser_setP(ps, Parser_p(ps) + (4));
         JsonRef v = allocNode(ps);
@@ -557,7 +558,7 @@ static bool parseValue(Parser *ps, JsonRef *out, i32 depth) {
 }
 
 bool Json_parse(JsonDoc *doc, JsonNode *nodes, u32 nodeCap,
-                utf8 *scratch, u32 scratchCap, const utf8 *text) {
+                utf8 *scratch, u32 scratchCap, string text) {
     JsonDoc_setNodes(doc, nodes);
     JsonDoc_setNodeCap(doc, nodeCap);
     JsonDoc_setNodeCount(doc, 0);
@@ -591,13 +592,13 @@ bool Json_ok(const JsonDoc *doc) {
     return JsonDoc_ok(doc);
 }
 
-JsonRef Json_member(const JsonDoc *doc, JsonRef obj, const utf8 *key) {
+JsonRef Json_member(const JsonDoc *doc, JsonRef obj, string key) {
     if (obj < 0 || JsonDoc_nodes(doc)[obj].type != JSON_OBJECT)
         return -1;
     bytes klen = strlen(key);
     for (JsonRef m = JsonDoc_nodes(doc)[obj].child; m >= 0; m = JsonDoc_nodes(doc)[m].next) {
         u32 len = 0;
-        const utf8 *base = Json_key(doc, m, &len);
+        string base = Json_key(doc, m, &len);
         if (len == klen && memcmp(base, key, klen) == 0)
             return JsonDoc_nodes(doc)[m].child;
     }
@@ -624,7 +625,8 @@ u32 Json_count(const JsonDoc *doc, JsonRef node) {
     if (t != JSON_ARRAY && t != JSON_OBJECT)
         return 0;
     u32 n = 0;
-    for (JsonRef e = JsonDoc_nodes(doc)[node].child; e >= 0; e = JsonDoc_nodes(doc)[e].next) n++;
+    for (JsonRef e = JsonDoc_nodes(doc)[node].child; e >= 0; e = JsonDoc_nodes(doc)[e].next)
+       n++;
     return n;
 }
 
@@ -646,7 +648,7 @@ d64 Json_number(const JsonDoc *doc, JsonRef ref) {
     return JsonDoc_nodes(doc)[ref].number;
 }
 
-const utf8 *Json_string(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
+string Json_string(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
     if (lengthOut)
         *lengthOut = 0;
     if (ref < 0 || JsonDoc_nodes(doc)[ref].type != JSON_STRING)
@@ -658,7 +660,7 @@ const utf8 *Json_string(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
     return JsonDoc_src(doc) + JsonDoc_nodes(doc)[ref].offset;
 }
 
-const utf8 *Json_key(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
+string Json_key(const JsonDoc *doc, JsonRef ref, u32 *lengthOut) {
     if (lengthOut)
         *lengthOut = 0;
     if (ref < 0)
@@ -679,14 +681,14 @@ i64 Json_writeNumber(utf8 *out, bytes cap, d64 v) {
     return (i64)snprintf(out, cap, "%.17g", v);
 }
 
-i64 Json_writeString(utf8 *out, bytes cap, const utf8 *s) {
+i64 Json_writeString(utf8 *out, bytes cap, string s) {
     bytes used = 0;
     if (cap < 2)
         return -1;
     out[used++] = '"';
-    for (const utf8 *p = s; *p; p++) {
+    for (string p = s; *p; p++) {
         utf8 c = *p;
-        const utf8 *esc = nullptr;
+        string esc = nullptr;
         switch (c) {
             case '"': esc = "\\\""; break;
             case '\\': esc = "\\\\"; break;
@@ -722,17 +724,17 @@ i64 Json_writeBool(utf8 *out, bytes cap, bool v) {
 
 /** --- JS-flex helpers (defaults + paths, still zero-alloc) --- */
 
-bool Json_has(const JsonDoc *doc, JsonRef obj, const utf8 *key) {
+bool Json_has(const JsonDoc *doc, JsonRef obj, string key) {
     if (!doc || obj < 0 || !key)
         return false;
     return Json_member(doc, obj, key) >= 0;
 }
 
-JsonRef Json_path(const JsonDoc *doc, JsonRef root, const utf8 *path) {
+JsonRef Json_path(const JsonDoc *doc, JsonRef root, string path) {
     if (!doc || root < 0 || !path || (*path) == '\0')
         return -1;
     JsonRef cur = root;
-    const utf8 *p = path;
+    string p = path;
     utf8 keyBuf[128];
     while (*p) {
         if ((*p) == '.') {
@@ -829,7 +831,7 @@ static bool writerPut(JsonWriter *w, utf8 c) {
     return true;
 }
 
-static bool writerAppend(JsonWriter *w, const utf8 *s, bytes n) {
+static bool writerAppend(JsonWriter *w, string s, bytes n) {
     if (n == 0)
         return true;
     if (!writerReserve(w, n))
@@ -840,10 +842,10 @@ static bool writerAppend(JsonWriter *w, const utf8 *s, bytes n) {
     return true;
 }
 
-static bool writerStringBody(JsonWriter *w, const utf8 *s) {
-    for (const utf8 *p = s; *p; p++) {
+static bool writerStringBody(JsonWriter *w, string s) {
+    for (string p = s; *p; p++) {
         utf8 c = *p;
-        const utf8 *esc = nullptr;
+        string esc = nullptr;
         switch (c) {
             case '"': esc = "\\\""; break;
             case '\\': esc = "\\\\"; break;
@@ -961,7 +963,7 @@ bool Json_endArray(JsonWriter *w) {
     return writerValueClose(w);
 }
 
-bool Json_addKey(JsonWriter *w, const utf8 *k) {
+bool Json_addKey(JsonWriter *w, string k) {
     if (!w || !k || !JsonWriter_ok(w))
         return false;
     if (JsonWriter_depth(w) <= 0)
@@ -981,7 +983,7 @@ bool Json_addKey(JsonWriter *w, const utf8 *k) {
     return true;
 }
 
-bool Json_stringVal(JsonWriter *w, const utf8 *s) {
+bool Json_stringVal(JsonWriter *w, string s) {
     if (!w || !s || !writerValueOpen(w))
         return false;
     if (!writerPut(w, '"'))
@@ -1026,7 +1028,7 @@ bool Json_nullVal(JsonWriter *w) {
     return writerValueClose(w);
 }
 
-bool Json_rawVal(JsonWriter *w, const utf8 *raw) {
+bool Json_rawVal(JsonWriter *w, string raw) {
     if (!w || !raw || !writerValueOpen(w))
         return false;
     if (!writerAppend(w, raw, strlen(raw)))
