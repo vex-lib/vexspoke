@@ -88,7 +88,7 @@ static const CoordBasis s_bases[COORD_FRAME_COUNT] = {
     { .axis = {1, 0, 2}, .sign = {-1,  1,  1} }
 };
 
-static const utf8 *s_names[COORD_FRAME_COUNT] = {
+static string s_names[COORD_FRAME_COUNT] = {
     "Y_UP_LEFT",
     "Y_UP_RIGHT",
     "Z_UP_LEFT",
@@ -104,23 +104,20 @@ static const utf8 *s_names[COORD_FRAME_COUNT] = {
 };
 
 CoordBasis CoordFrame_getBasis(CoordFrame frame) {
-    if ((u32) frame >= COORD_FRAME_COUNT) {
+    if ((u32) frame >= COORD_FRAME_COUNT)
         return s_bases[COORD_FRAME_DEFAULT];
-    }
     return s_bases[frame];
 }
 
 i32 CoordFrame_getAxisIndex(CoordFrame frame, i32 xyzIndex) {
-    if ((u32) frame >= COORD_FRAME_COUNT || (u32) xyzIndex >= 3) {
+    if ((u32) frame >= COORD_FRAME_COUNT || (u32) xyzIndex >= 3)
         return 0;
-    }
     return s_bases[frame].axis[xyzIndex];
 }
 
 f32 CoordFrame_getAxisSign(CoordFrame frame, i32 xyzIndex) {
-    if ((u32) frame >= COORD_FRAME_COUNT || (u32) xyzIndex >= 3) {
+    if ((u32) frame >= COORD_FRAME_COUNT || (u32) xyzIndex >= 3)
         return 1.0f;
-    }
     return (f32) s_bases[frame].sign[xyzIndex];
 }
 
@@ -128,10 +125,9 @@ bool CoordFrame_isValid(u32 frame) {
     return frame < COORD_FRAME_COUNT;
 }
 
-const utf8 *CoordFrame_name(CoordFrame frame) {
-    if ((u32) frame >= COORD_FRAME_COUNT) {
+string CoordFrame_name(CoordFrame frame) {
+    if ((u32) frame >= COORD_FRAME_COUNT)
         return "UNKNOWN";
-    }
     return s_names[frame];
 }
 
@@ -141,9 +137,8 @@ vec3f CoordFrame_transferVec3f(CoordFrame from, CoordFrame to, vec3f v) {
     CoordBasis bf = CoordFrame_getBasis(from);
     CoordBasis bt = CoordFrame_getBasis(to);
     f32 semantic[3] = { 0.0f, 0.0f, 0.0f };
-    for (u32 i = 0; i < 3; i++) {
+    for (u32 i = 0; i < 3; i++)
         semantic[bf.axis[i]] = v.data[i] * (f32) bf.sign[i];
-    }
     return vec3f_3(
         semantic[bt.axis[0]] * (f32) bt.sign[0],
         semantic[bt.axis[1]] * (f32) bt.sign[1],
@@ -157,9 +152,8 @@ vec3d CoordFrame_transferVec3d(CoordFrame from, CoordFrame to, vec3d v) {
     CoordBasis bf = CoordFrame_getBasis(from);
     CoordBasis bt = CoordFrame_getBasis(to);
     d64 semantic[3] = { 0.0, 0.0, 0.0 };
-    for (u32 i = 0; i < 3; i++) {
+    for (u32 i = 0; i < 3; i++)
         semantic[bf.axis[i]] = v.data[i] * (d64) bf.sign[i];
-    }
     return vec3d_3(
         semantic[bt.axis[0]] * (d64) bt.sign[0],
         semantic[bt.axis[1]] * (d64) bt.sign[1],

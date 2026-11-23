@@ -107,12 +107,10 @@ f32 FastMath_tan(f32 x) {
 }
 
 f32 FastMath_atan(f32 x) {
-    if (x > 1.0f) {
+    if (x > 1.0f)
         return FAST_MATH_HALF_PI - FastMath_atan(1.0f / x);
-    }
-    if (x < -1.0f) {
+    if (x < -1.0f)
         return -FAST_MATH_HALF_PI - FastMath_atan(1.0f / x);
-    }
     f32 x2 = x * x;
     return x * (0.999866f + x2 * (-0.3302995f + x2 * (0.180141f - 0.085133f * x2)));
 }
