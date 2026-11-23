@@ -49,11 +49,11 @@ static inline utf8 normalize_char(utf8 c, bool caseSensitive) {
 }
 
 /** Matches a NUL-terminated string against SQL-style '%' and '_' wildcards. */
-static bool match_like(const utf8 *t, const utf8 *p, bool caseSensitive) {
-    const utf8 *text = t;
-    const utf8 *pattern = p;
-    const utf8 *last_star = nullptr;
-    const utf8 *last_match = nullptr;
+static bool match_like(string t, string p, bool caseSensitive) {
+    string text = t;
+    string pattern = p;
+    string last_star = nullptr;
+    string last_match = nullptr;
 
     while (*text != '\0') {
         if (*pattern == '%') {
@@ -72,9 +72,8 @@ static bool match_like(const utf8 *t, const utf8 *p, bool caseSensitive) {
         }
     }
 
-    while (*pattern == '%') {
+    while (*pattern == '%')
         pattern++;
-    }
 
     return *pattern == '\0';
 }
@@ -85,7 +84,7 @@ static bool is_word_boundary(utf8 c) {
 }
 
 /** Finds the first substring match, optionally requiring word boundaries; returns -1 when absent. */
-static i32 find_substring(const utf8 *text, const utf8 *pattern, bool caseSensitive, bool exactWord) {
+static i32 find_substring(string text, string pattern, bool caseSensitive, bool exactWord) {
     if (!text || !pattern)
         return -1;
     bytes tlen = strlen(text);
@@ -107,9 +106,8 @@ static i32 find_substring(const utf8 *text, const utf8 *pattern, bool caseSensit
             if (exactWord) {
                 bool leftOk = (i == 0) || is_word_boundary(text[i - 1]);
                 bool rightOk = (i + plen == tlen) || is_word_boundary(text[i + plen]);
-                if (!leftOk || !rightOk) {
+                if (!leftOk || !rightOk)
                     continue;
-                }
             }
             return (i32) i;
         }
@@ -118,24 +116,22 @@ static i32 find_substring(const utf8 *text, const utf8 *pattern, bool caseSensit
 }
 
 /** Tests text using the requested case, whole-word, and wildcard flags. */
-bool Search_match(const utf8 *text, const utf8 *pattern, u32 flags) {
+bool Search_match(string text, string pattern, u32 flags) {
     if (!text || !pattern)
         return false;
     bool caseSensitive = (flags & FIND_CASE_SENSITIVE) != 0;
     bool exactWord = (flags & FIND_EXACT_WORD) != 0;
     bool isLike = (flags & FIND_LIKE_WILDCARD) != 0;
 
-    if (isLike) {
+    if (isLike)
         return match_like(text, pattern, caseSensitive);
-    }
-    if (exactWord) {
+    if (exactWord)
         return find_substring(text, pattern, caseSensitive, true) >= 0;
-    }
     return find_substring(text, pattern, caseSensitive, false) >= 0;
 }
 
 /** Returns the first matching byte offset, or -1 when inputs or match are absent. */
-i32 Search_findFirst(const utf8 *text, const utf8 *pattern, u32 flags) {
+i32 Search_findFirst(string text, string pattern, u32 flags) {
     if (!text || !pattern)
         return -1;
     bool caseSensitive = (flags & FIND_CASE_SENSITIVE) != 0;
@@ -144,14 +140,14 @@ i32 Search_findFirst(const utf8 *text, const utf8 *pattern, u32 flags) {
 }
 
 /** Tests text against a SQL-style wildcard pattern with optional case folding. */
-bool Search_like(const utf8 *text, const utf8 *pattern, bool caseSensitive) {
+bool Search_like(string text, string pattern, bool caseSensitive) {
     if (!text || !pattern)
         return false;
     return match_like(text, pattern, caseSensitive);
 }
 
 /** Tests whether word occurs as a complete word in text. */
-bool Search_exactWord(const utf8 *text, const utf8 *word, bool caseSensitive) {
+bool Search_exactWord(string text, string word, bool caseSensitive) {
     if (!text || !word)
         return false;
     return find_substring(text, word, caseSensitive, true) >= 0;

@@ -20,15 +20,15 @@
 #define FIND_LIKE_WILDCARD   (1u << 2)
 
 /** Returns true if text matches pattern under the specified flags. */
-bool Search_match(const utf8 *text, const utf8 *pattern, u32 flags);
+bool Search_match(string text, string pattern, u32 flags);
 
 /** Finds the 0-indexed offset of pattern within text, or -1 if not found. */
-i32 Search_findFirst(const utf8 *text, const utf8 *pattern, u32 flags);
+i32 Search_findFirst(string text, string pattern, u32 flags);
 
 /** Convenience SQL LIKE matcher (supports '%' and '_') */
-bool Search_like(const utf8 *text, const utf8 *pattern, bool caseSensitive);
+bool Search_like(string text, string pattern, bool caseSensitive);
 
 /** Convenience exact whole-word matcher */
-bool Search_exactWord(const utf8 *text, const utf8 *word, bool caseSensitive);
+bool Search_exactWord(string text, string word, bool caseSensitive);
 
 #endif

@@ -12,19 +12,22 @@
  * and handles calculator spotlight queries.
  */
 
+/**
+ * i32 score - higher is better
+ */
 typedef struct SpotlightMatch {
     u32 id;
-    i32 score; /** higher is better */
+    i32 score;
 } SpotlightMatch;
 
 /**
  * Ranks candidate strings against query. Fills outMatches up to maxCount.
  * Returns total number of matches found.
  */
-bytes Spotlight_rank(const utf8 *query, const utf8 *const *candidates, const u32 *ids,
+bytes Spotlight_rank(string query, string const *candidates, const u32 *ids,
                       bytes candidateCount, SpotlightMatch *outMatches, bytes maxCount);
 
 /** Evaluates whether a query string represents a math expression and computes its result. */
-bool Spotlight_tryCalculate(const utf8 *query, d64 *outResult);
+bool Spotlight_tryCalculate(string query, d64 *outResult);
 
 #endif

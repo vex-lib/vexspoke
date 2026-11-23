@@ -5,7 +5,7 @@
 
 /** Stack-allocated recursive-descent expression parser cursor and error flag. */
 typedef struct CalcParser {
-    const utf8 *p;
+    string p;
     bool hasError;
 } CalcParser;
 

@@ -23,12 +23,12 @@
  */
 
 /** Evaluates an expression string into a d64 result. Returns true on success, false on syntax error. */
-bool Calc_eval(const utf8 *expr, d64 *outValue);
+bool Calc_eval(string expr, d64 *outValue);
 
 /** Evaluates into a f32 result. */
-bool Calc_evalFloat(const utf8 *expr, f32 *outValue);
+bool Calc_evalFloat(string expr, f32 *outValue);
 
 /** Convenience: returns value directly, or fallback upon error. */
-d64 Calc_evalWithFallback(const utf8 *expr, d64 fallback);
+d64 Calc_evalWithFallback(string expr, d64 fallback);
 
 #endif

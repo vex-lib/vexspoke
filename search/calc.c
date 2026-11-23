@@ -2,7 +2,7 @@
 #include "search/calc.h"
 #include "search/calc_internal.h"
 #include "math/strict_math.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -34,7 +34,7 @@
  * STRUCT FIELDS (local to this file):
  * ----------------------------------------------------------------------------
  *   CalcParser {
- *     const utf8 *p;  // current parse cursor into the expression string
+ *     string p;  // current parse cursor into the expression string
  *     bool hasError;  // syntax-error latch, fails the eval closed
  *   }
  *
@@ -61,12 +61,12 @@ static inline fn CalcParser_setHasError(CalcParser *s, bool v)
     (*s).hasError = v;
 }
 ;;GETTER
-static inline const utf8 * CalcParser_p(const CalcParser *s)
+static inline string  CalcParser_p(const CalcParser *s)
 {
     return (*s).p;
 }
 ;;SETTER
-static inline fn CalcParser_setP(CalcParser *s, const utf8 * v)
+static inline fn CalcParser_setP(CalcParser *s, string  v)
 {
     (*s).p = v;
 }
@@ -74,9 +74,8 @@ static inline fn CalcParser_setP(CalcParser *s, const utf8 * v)
 
 /** Advances the parser cursor past ASCII whitespace. */
 static fn skip_whitespace(CalcParser *cp) {
-    while (*CalcParser_p(cp) != '\0' && isspace((u8)*CalcParser_p(cp))) {
+    while (*CalcParser_p(cp) != '\0' && isspace((u8)*CalcParser_p(cp)))
         CalcParser_setP(cp, CalcParser_p(cp) + 1u);
-    }
 }
 
 static d64 parse_expression(CalcParser *cp);
@@ -131,12 +130,12 @@ static d64 parse_primary(CalcParser *cp) {
         name[n] = '\0';
         skip_whitespace(cp);
 
-        CharSequence nameSeq = CharSequence_cstr(name);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("pi")))
+        string nameSeq = name;
+        if (string_equals(nameSeq, "pi"))
             return STRICT_MATH_PI;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("e")))
+        if (string_equals(nameSeq, "e"))
             return STRICT_MATH_E;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("tau")))
+        if (string_equals(nameSeq, "tau"))
             return STRICT_MATH_TAU;
 
         if (*CalcParser_p(cp) != '(') {
@@ -166,47 +165,47 @@ static d64 parse_primary(CalcParser *cp) {
             return 0.0;
         }
 
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("sin")))
+        if (string_equals(nameSeq, "sin"))
             return sin(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("cos")))
+        if (string_equals(nameSeq, "cos"))
             return cos(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("tan")))
+        if (string_equals(nameSeq, "tan"))
             return tan(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("asin")))
+        if (string_equals(nameSeq, "asin"))
             return asin(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("acos")))
+        if (string_equals(nameSeq, "acos"))
             return acos(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("atan")))
+        if (string_equals(nameSeq, "atan"))
             return atan(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("atan2")))
+        if (string_equals(nameSeq, "atan2"))
             return atan2(arg1, arg2);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("rad")))
+        if (string_equals(nameSeq, "rad"))
             return arg1 * STRICT_MATH_DEG_TO_RAD;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("deg")))
+        if (string_equals(nameSeq, "deg"))
             return arg1 * STRICT_MATH_RAD_TO_DEG;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("sqrt")))
+        if (string_equals(nameSeq, "sqrt"))
             return arg1 >= 0.0 ? sqrt(arg1) : 0.0;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("invsqrt")))
+        if (string_equals(nameSeq, "invsqrt"))
             return arg1 > 0.0 ? 1.0 / sqrt(arg1) : 0.0;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("abs")))
+        if (string_equals(nameSeq, "abs"))
             return fabs(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("round")))
+        if (string_equals(nameSeq, "round"))
             return round(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("floor")))
+        if (string_equals(nameSeq, "floor"))
             return floor(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("ceil")))
+        if (string_equals(nameSeq, "ceil"))
             return ceil(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("min")))
+        if (string_equals(nameSeq, "min"))
             return arg1 < arg2 ? arg1 : arg2;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("max")))
+        if (string_equals(nameSeq, "max"))
             return arg1 > arg2 ? arg1 : arg2;
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("clamp")))
+        if (string_equals(nameSeq, "clamp"))
             return StrictMath_clampD(arg1, arg2, arg3);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("pow")))
+        if (string_equals(nameSeq, "pow"))
             return pow(arg1, arg2);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("exp")))
+        if (string_equals(nameSeq, "exp"))
             return exp(arg1);
-        if (CharSequence_equals(nameSeq, CharSequence_cstr("log")))
+        if (string_equals(nameSeq, "log"))
             return arg1 > 0.0 ? log(arg1) : 0.0;
 
         CalcParser_setHasError(cp, true);
@@ -275,7 +274,7 @@ static d64 parse_expression(CalcParser *cp) {
 }
 
 /** Evaluates a complete expression into outValue; leaves output unchanged on failure. */
-bool Calc_eval(const utf8 *expr, d64 *outValue) {
+bool Calc_eval(string expr, d64 *outValue) {
     if (!expr || !outValue)
         return false;
     CalcParser cp;
@@ -287,15 +286,14 @@ bool Calc_eval(const utf8 *expr, d64 *outValue) {
 
     d64 res = parse_expression(&cp);
     skip_whitespace(&cp);
-    if (cp.hasError || *cp.p != '\0') {
+    if (cp.hasError || *cp.p != '\0')
         return false;
-    }
     *outValue = res;
     return true;
 }
 
 /** Evaluates an expression and converts its result to f32 on success. */
-bool Calc_evalFloat(const utf8 *expr, f32 *outValue) {
+bool Calc_evalFloat(string expr, f32 *outValue) {
     if (!outValue)
         return false;
     d64 d = 0.0;
@@ -306,7 +304,7 @@ bool Calc_evalFloat(const utf8 *expr, f32 *outValue) {
 }
 
 /** Evaluates an expression, returning fallback when parsing or evaluation fails. */
-d64 Calc_evalWithFallback(const utf8 *expr, d64 fallback) {
+d64 Calc_evalWithFallback(string expr, d64 fallback) {
     d64 d = 0.0;
     if (Calc_eval(expr, &d))
         return d;

@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "search/spotlight.h"
 #include "search/calc.h"
-#include "re/primitive/char_sequence.h"
+#include "re/primitive/vex-string.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -48,7 +48,7 @@
  */
 
 /** Scores exact, prefix, boundary, substring, then subsequence matches in descending tiers. */
-static i32 calculate_score(const utf8 *candidate, const utf8 *query) {
+static i32 calculate_score(string candidate, string query) {
     if (!candidate || !query)
         return 0;
     bytes qlen = strlen(query);
@@ -56,13 +56,11 @@ static i32 calculate_score(const utf8 *candidate, const utf8 *query) {
     if (qlen == 0)
         return 0;
 
-    if (strcasecmp(candidate, query) == 0) {
+    if (strcasecmp(candidate, query) == 0)
         return 1000;
-    }
 
-    if (strncasecmp(candidate, query, qlen) == 0) {
+    if (strncasecmp(candidate, query, qlen) == 0)
         return 800 - (i32)(clen - qlen);
-    }
 
     for (bytes i = 1; i < clen; i++) {
         if ((candidate[i - 1] == '_' || candidate[i - 1] == '-' || isupper((u8)candidate[i])) &&
@@ -74,26 +72,25 @@ static i32 calculate_score(const utf8 *candidate, const utf8 *query) {
     utf8 qlower[64];
     utf8 clower[128];
     bytes ql = qlen < sizeof(qlower) - 1 ? qlen : sizeof(qlower) - 1;
-    for (bytes i = 0; i < ql; i++) qlower[i] = (utf8) tolower((u8)query[i]);
+    for (bytes i = 0; i < ql; i++)
+       qlower[i] = (utf8) tolower((u8)query[i]);
     qlower[ql] = '\0';
 
     bytes cl = clen < sizeof(clower) - 1 ? clen : sizeof(clower) - 1;
-    for (bytes i = 0; i < cl; i++) clower[i] = (utf8) tolower((u8)candidate[i]);
+    for (bytes i = 0; i < cl; i++)
+       clower[i] = (utf8) tolower((u8)candidate[i]);
     clower[cl] = '\0';
 
-    if (CharSequence_find(CharSequence_cstr(clower), CharSequence_cstr(qlower)) != SIZE_MAX) {
+    if (string_indexOf(clower, qlower) != SIZE_MAX)
         return 400 - (i32)(clen - qlen);
-    }
 
     bytes qi = 0;
     for (bytes ci = 0; ci < cl && qi < ql; ci++) {
-        if (clower[ci] == qlower[qi]) {
+        if (clower[ci] == qlower[qi])
             qi++;
-        }
     }
-    if (qi == ql) {
+    if (qi == ql)
         return 200 - (i32)(clen - qlen);
-    }
 
     return 0;
 }
@@ -112,7 +109,7 @@ static i32 compare_matches(const_any a, const_any b) {
 }
 
 /** Writes up to maxCount ranked matches and returns the total number that scored. */
-bytes Spotlight_rank(const utf8 *query, const utf8 *const *candidates, const u32 *ids,
+bytes Spotlight_rank(string query, string const *candidates, const u32 *ids,
                       bytes candidateCount, SpotlightMatch *outMatches, bytes maxCount) {
     if (!query || !candidates || !outMatches || maxCount == 0)
         return 0;
@@ -131,15 +128,14 @@ bytes Spotlight_rank(const utf8 *query, const utf8 *const *candidates, const u32
         }
     }
 
-    if (matchCount > 1) {
+    if (matchCount > 1)
         qsort(outMatches, matchCount, sizeof(SpotlightMatch), compare_matches);
-    }
 
     return total;
 }
 
 /** Evaluates query as a calculator expression and writes the result on success. */
-bool Spotlight_tryCalculate(const utf8 *query, d64 *outResult) {
+bool Spotlight_tryCalculate(string query, d64 *outResult) {
     if (!query || !outResult)
         return false;
     return Calc_eval(query, outResult);
