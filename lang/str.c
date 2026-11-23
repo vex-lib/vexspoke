@@ -121,7 +121,7 @@ fn Str_putc(Str *s, utf8 c) {
     Str_dest(s)[Str_len(s)] = '\0';
 }
 
-fn Str_put(Str *s, const utf8 *text) {
+fn Str_put(Str *s, string text) {
     if (s == nullptr || text == nullptr)
         return;
     bytes n = strlen(text);
@@ -137,12 +137,12 @@ fn Str_put(Str *s, const utf8 *text) {
     }
 }
 
-fn Str_putQuoted(Str *s, const utf8 *text) {
+fn Str_putQuoted(Str *s, string text) {
     if (s == nullptr)
         return;
     Str_putc(s, '"');
     if (text != nullptr) {
-        for (const utf8 *p = text; *p != '\0'; p++) {
+        for (string p = text; *p != '\0'; p++) {
             switch (*p) {
                 case '\n': Str_put(s, "\\n"); break;
                 case '\t': Str_put(s, "\\t"); break;
@@ -156,7 +156,7 @@ fn Str_putQuoted(Str *s, const utf8 *text) {
     Str_putc(s, '"');
 }
 
-fn Str_printf(Str *s, const utf8 *fmt, ...) {
+fn Str_printf(Str *s, string fmt, ...) {
     if (s == nullptr || fmt == nullptr)
         return;
     if (Str_dest(s) == nullptr || Str_cap(s) == 0) {
@@ -192,6 +192,6 @@ bytes Str_length(const Str *s) {
 }
 
 ;;GETTER
-const utf8 *Str_cstr(const Str *s) {
+string Str_cstr(const Str *s) {
     return (s && Str_dest(s)) ? Str_dest(s) : "";
 }

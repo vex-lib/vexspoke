@@ -65,7 +65,7 @@
  *   - Rectangle_translate(src, dx, dy, dest)
  *   - Rectangle_inflate(src, dx, dy, dest)
  *   - Rectangle_inset(src, l, t, r, b.sh, dest)
- *   - Rectangle_intersection(a, b.sh, dest)   : disjoint -> empty (0,0,0,0)
+ *   - Rectangle_intersection(a, b.sh, dest)   : disjoint  to  empty (0,0,0,0)
  *   - Rectangle_merge(a, b.sh, dest)
  *   - Rectangle_isEmpty(r)                 : bool (w <= 0 || h <= 0)
  *   - Rectangle_containsPoint(r, px, py)   : bool (touching edges count)

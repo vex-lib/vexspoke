@@ -19,9 +19,13 @@
  * top-left origin, matching CoreAnimation/Vulkan/Direct drawables).
  */
 
+/**
+ * i32 x - horizontal pixel position (native pixels)
+ * i32 y - vertical pixel position (native pixels, Y-down)
+ */
 typedef struct Point {
-    i32 x; /** horizontal pixel position (native pixels) */
-    i32 y; /** vertical pixel position (native pixels, Y-down) */
+    i32 x;
+    i32 y;
 } Point;
 
 #define POINT_BYTES 8u

@@ -13,11 +13,17 @@
  * bounds check. Always null-terminated (a byte is reserved for the terminator).
  */
 
+/**
+ * utf8 *dest     - borrowed destination buffer
+ * bytes cap      - total capacity (including the terminator)
+ * bytes len      - Bytes written so far (excluding the terminator)
+ * bool truncated - a write was cut
+ */
 typedef struct Str {
-    utf8  *dest; /** borrowed destination buffer */
-    bytes cap; /** total capacity (including the terminator) */
-    bytes len; /** Bytes written so far (excluding the terminator) */
-    bool   truncated; /** a write was cut */
+    utf8  *dest;
+    bytes cap;
+    bytes len;
+    bool   truncated;
 } Str;
 
 /**
@@ -29,14 +35,14 @@ Str Str_2(utf8 *dest, bytes cap);
 #define Str(...) CONSTRUCTOR_DISPATCH(Str, __VA_ARGS__)
 
 /** --- Core functions (all bounded) --- */
-fn Str_put(Str *s, const utf8 *text); /** append a C string */
+fn Str_put(Str *s, string text); /** append a C string */
 fn Str_putc(Str *s, utf8 c); /** append one utf8 */
-fn Str_putQuoted(Str *s, const utf8 *text); /** append "text" with \n/\t/\" escapes */
-fn Str_printf(Str *s, const utf8 *fmt, ...); /** bounded printf (cold path) */
+fn Str_putQuoted(Str *s, string text); /** append "text" with \n/\t/\" escapes */
+fn Str_printf(Str *s, string fmt, ...); /** bounded printf (cold path) */
 
 /** --- Getters (the Symmetric Getter/Setter Completeness Law: null-safe) --- */
 bool   Str_isTruncated(const Str *s);
 bytes Str_length(const Str *s);
-const utf8 *Str_cstr(const Str *s); /** the written buffer (null-safe) */
+string Str_cstr(const Str *s); /** the written buffer (null-safe) */
 
 #endif /** LANG_STR_H */

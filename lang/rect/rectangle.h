@@ -19,11 +19,17 @@
  * An empty rectangle is width <= 0 or height <= 0.
  */
 
+/**
+ * f32 x      - top-left x, native pixels
+ * f32 y      - top-left y, native pixels (Y-down)
+ * f32 width  - extent along +X, native pixels
+ * f32 height - extent along +Y, native pixels
+ */
 typedef struct Rectangle {
-    f32 x; /** top-left x, native pixels */
-    f32 y; /** top-left y, native pixels (Y-down) */
-    f32 width; /** extent along +X, native pixels */
-    f32 height; /** extent along +Y, native pixels */
+    f32 x;
+    f32 y;
+    f32 width;
+    f32 height;
 } Rectangle;
 
 #define RECTANGLE_BYTES 16u
