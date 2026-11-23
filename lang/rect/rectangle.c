@@ -2,6 +2,7 @@
 #include "lang/rect/rectangle.h"
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -23,7 +24,7 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: Rectangle (lang/rect/rectangle.c — defined in lang/rect/rectangle.h)
+ * CLASS: Rectangle (lang/rect/rectangle.c, defined in lang/rect/rectangle.h)
  * ============================================================================
  * Axis-aligned rectangle in native pixel space (the Pixel Coordinate
  * Contract: the Graphics API, layout buffers and hit-testing all speak
@@ -76,18 +77,31 @@
 
 
 ;;GETTER
-static inline f32 Rectangle_height(const Rectangle *s) { return (*s).height; }
+static inline f32 Rectangle_height(const Rectangle *s)
+{
+    return (*s).height;
+}
 ;;GETTER
-static inline f32 Rectangle_width(const Rectangle *s) { return (*s).width; }
+static inline f32 Rectangle_width(const Rectangle *s)
+{
+    return (*s).width;
+}
 ;;GETTER
-static inline f32 Rectangle_x(const Rectangle *s) { return (*s).x; }
+static inline f32 Rectangle_x(const Rectangle *s)
+{
+    return (*s).x;
+}
 ;;GETTER
-static inline f32 Rectangle_y(const Rectangle *s) { return (*s).y; }
+static inline f32 Rectangle_y(const Rectangle *s)
+{
+    return (*s).y;
+}
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 Rectangle *Rectangle_0() {
-    Rectangle *r = (Rectangle*) Memory_alloc(ID_RECT, RECTANGLE_BYTES);
-    if (!r) return nullptr;
+    Rectangle *r = (Rectangle*) Memory_alloc(ID_RECT, Vexspoke_arena(), RECTANGLE_BYTES);
+    if (!r)
+        return nullptr;
     Rectangle_setX(r, 0.0f);
     Rectangle_setY(r, 0.0f);
     Rectangle_setWidth(r, 0.0f);
@@ -96,8 +110,9 @@ Rectangle *Rectangle_0() {
 }
 
 Rectangle *Rectangle_4(f32 x, f32 y, f32 width, f32 height) {
-    Rectangle *r = (Rectangle*) Memory_alloc(ID_RECT, RECTANGLE_BYTES);
-    if (!r) return nullptr;
+    Rectangle *r = (Rectangle*) Memory_alloc(ID_RECT, Vexspoke_arena(), RECTANGLE_BYTES);
+    if (!r)
+        return nullptr;
     Rectangle_setX(r, x);
     Rectangle_setY(r, y);
     Rectangle_setWidth(r, width);
@@ -106,40 +121,83 @@ Rectangle *Rectangle_4(f32 x, f32 y, f32 width, f32 height) {
 }
 
 fn Rectangle_free(Rectangle *r) {
-    if (r) Memory_free(r);
+    if (r)
+        Memory_free(r);
 }
 
-// SETTERS
+/** SETTERS */
 ;;SETTER
-fn Rectangle_setX(Rectangle *r, f32 x) { if (r) (*r).x = x; }
+fn Rectangle_setX(Rectangle *r, f32 x)
+{
+    if (r)
+        (*r).x = x;
+}
 ;;SETTER
-fn Rectangle_setY(Rectangle *r, f32 y) { if (r) (*r).y = y; }
+fn Rectangle_setY(Rectangle *r, f32 y)
+{
+    if (r)
+        (*r).y = y;
+}
 ;;SETTER
-fn Rectangle_setWidth(Rectangle *r, f32 width) { if (r) (*r).width = width; }
+fn Rectangle_setWidth(Rectangle *r, f32 width)
+{
+    if (r)
+        (*r).width = width;
+}
 ;;SETTER
-fn Rectangle_setHeight(Rectangle *r, f32 height) { if (r) (*r).height = height; }
+fn Rectangle_setHeight(Rectangle *r, f32 height)
+{
+    if (r)
+        (*r).height = height;
+}
 
 fn Rectangle_set(Rectangle *r, f32 x, f32 y, f32 width, f32 height) {
-    if (!r) return;
+    if (!r)
+        return;
     Rectangle_setX(r, x);
     Rectangle_setY(r, y);
     Rectangle_setWidth(r, width);
     Rectangle_setHeight(r, height);
 }
 
-// GETTERS
-f32 Rectangle_getX(const Rectangle *r) { return r ? Rectangle_x(r) : 0.0f; }
-f32 Rectangle_getY(const Rectangle *r) { return r ? Rectangle_y(r) : 0.0f; }
-f32 Rectangle_getWidth(const Rectangle *r) { return r ? Rectangle_width(r) : 0.0f; }
-f32 Rectangle_getHeight(const Rectangle *r) { return r ? Rectangle_height(r) : 0.0f; }
-f32 Rectangle_getLeft(const Rectangle *r) { return r ? Rectangle_x(r) : 0.0f; }
-f32 Rectangle_getTop(const Rectangle *r) { return r ? Rectangle_y(r) : 0.0f; }
-f32 Rectangle_getRight(const Rectangle *r) { return r ? Rectangle_x(r) + Rectangle_width(r) : 0.0f; }
-f32 Rectangle_getBottom(const Rectangle *r) { return r ? Rectangle_y(r) + Rectangle_height(r) : 0.0f; }
+/** GETTERS */
+f32 Rectangle_getX(const Rectangle *r)
+{
+    return r ? Rectangle_x(r) : 0.0f;
+}
+f32 Rectangle_getY(const Rectangle *r)
+{
+    return r ? Rectangle_y(r) : 0.0f;
+}
+f32 Rectangle_getWidth(const Rectangle *r)
+{
+    return r ? Rectangle_width(r) : 0.0f;
+}
+f32 Rectangle_getHeight(const Rectangle *r)
+{
+    return r ? Rectangle_height(r) : 0.0f;
+}
+f32 Rectangle_getLeft(const Rectangle *r)
+{
+    return r ? Rectangle_x(r) : 0.0f;
+}
+f32 Rectangle_getTop(const Rectangle *r)
+{
+    return r ? Rectangle_y(r) : 0.0f;
+}
+f32 Rectangle_getRight(const Rectangle *r)
+{
+    return r ? Rectangle_x(r) + Rectangle_width(r) : 0.0f;
+}
+f32 Rectangle_getBottom(const Rectangle *r)
+{
+    return r ? Rectangle_y(r) + Rectangle_height(r) : 0.0f;
+}
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 fn Rectangle_copy(const Rectangle *src, Rectangle *dest) {
-    if (!src || !dest) return;
+    if (!src || !dest)
+        return;
     Rectangle_setX(dest, Rectangle_x(src));
     Rectangle_setY(dest, Rectangle_y(src));
     Rectangle_setWidth(dest, Rectangle_width(src));
@@ -147,7 +205,8 @@ fn Rectangle_copy(const Rectangle *src, Rectangle *dest) {
 }
 
 fn Rectangle_translate(const Rectangle *src, f32 dx, f32 dy, Rectangle *dest) {
-    if (!src || !dest) return;
+    if (!src || !dest)
+        return;
     Rectangle_setX(dest, Rectangle_x(src) + dx);
     Rectangle_setY(dest, Rectangle_y(src) + dy);
     Rectangle_setWidth(dest, Rectangle_width(src));
@@ -155,7 +214,8 @@ fn Rectangle_translate(const Rectangle *src, f32 dx, f32 dy, Rectangle *dest) {
 }
 
 fn Rectangle_inflate(const Rectangle *src, f32 dx, f32 dy, Rectangle *dest) {
-    if (!src || !dest) return;
+    if (!src || !dest)
+        return;
     Rectangle_setX(dest, Rectangle_x(src) - dx);
     Rectangle_setY(dest, Rectangle_y(src) - dy);
     Rectangle_setWidth(dest, Rectangle_width(src) + dx + dx);
@@ -163,17 +223,21 @@ fn Rectangle_inflate(const Rectangle *src, f32 dx, f32 dy, Rectangle *dest) {
 }
 
 fn Rectangle_inset(const Rectangle *src, f32 l, f32 t, f32 r, f32 b, Rectangle *dest) {
-    if (!src || !dest) return;
+    if (!src || !dest)
+        return;
     Rectangle_setX(dest, Rectangle_x(src) + l);
     Rectangle_setY(dest, Rectangle_y(src) + t);
     Rectangle_setWidth(dest, Rectangle_width(src) - l - r);
     Rectangle_setHeight(dest, Rectangle_height(src) - t - b);
-    if (Rectangle_width(dest) < 0.0f) Rectangle_setWidth(dest, 0.0f);
-    if (Rectangle_height(dest) < 0.0f) Rectangle_setHeight(dest, 0.0f);
+    if (Rectangle_width(dest) < 0.0f)
+        Rectangle_setWidth(dest, 0.0f);
+    if (Rectangle_height(dest) < 0.0f)
+        Rectangle_setHeight(dest, 0.0f);
 }
 
 fn Rectangle_intersection(const Rectangle *a, const Rectangle *b, Rectangle *dest) {
-    if (!a || !b || !dest) return;
+    if (!a || !b || !dest)
+        return;
     f32 l = (Rectangle_x(a) > Rectangle_x(b)) ? Rectangle_x(a) : Rectangle_x(b);
     f32 t = (Rectangle_y(a) > Rectangle_y(b)) ? Rectangle_y(a) : Rectangle_y(b);
     f32 rA = Rectangle_x(a) + Rectangle_width(a);
@@ -196,7 +260,8 @@ fn Rectangle_intersection(const Rectangle *a, const Rectangle *b, Rectangle *des
 }
 
 fn Rectangle_merge(const Rectangle *a, const Rectangle *b, Rectangle *dest) {
-    if (!a || !b || !dest) return;
+    if (!a || !b || !dest)
+        return;
     f32 l = (Rectangle_x(a) < Rectangle_x(b)) ? Rectangle_x(a) : Rectangle_x(b);
     f32 t = (Rectangle_y(a) < Rectangle_y(b)) ? Rectangle_y(a) : Rectangle_y(b);
     f32 rA = Rectangle_x(a) + Rectangle_width(a);
@@ -212,36 +277,50 @@ fn Rectangle_merge(const Rectangle *a, const Rectangle *b, Rectangle *dest) {
 }
 
 bool Rectangle_isEmpty(const Rectangle *r) {
-    if (!r) return true;
+    if (!r)
+        return true;
     return Rectangle_width(r) <= 0.0f || Rectangle_height(r) <= 0.0f;
 }
 
 bool Rectangle_containsPoint(const Rectangle *r, f32 px, f32 py) {
-    if (!r) return false;
-    if (px < Rectangle_x(r) || py < Rectangle_y(r)) return false;
-    if (px > Rectangle_x(r) + Rectangle_width(r) || py > Rectangle_y(r) + Rectangle_height(r)) return false;
+    if (!r)
+        return false;
+    if (px < Rectangle_x(r) || py < Rectangle_y(r))
+        return false;
+    if (px > Rectangle_x(r) + Rectangle_width(r) || py > Rectangle_y(r) + Rectangle_height(r))
+        return false;
     return true;
 }
 
 bool Rectangle_containsRect(const Rectangle *outer, const Rectangle *inner) {
-    if (!outer || !inner) return false;
-    if (Rectangle_x(inner) < Rectangle_x(outer) || Rectangle_y(inner) < Rectangle_y(outer)) return false;
-    if (Rectangle_x(inner) + Rectangle_width(inner) > Rectangle_x(outer) + Rectangle_width(outer)) return false;
-    if (Rectangle_y(inner) + Rectangle_height(inner) > Rectangle_y(outer) + Rectangle_height(outer)) return false;
+    if (!outer || !inner)
+        return false;
+    if (Rectangle_x(inner) < Rectangle_x(outer) || Rectangle_y(inner) < Rectangle_y(outer))
+        return false;
+    if (Rectangle_x(inner) + Rectangle_width(inner) > Rectangle_x(outer) + Rectangle_width(outer))
+        return false;
+    if (Rectangle_y(inner) + Rectangle_height(inner) > Rectangle_y(outer) + Rectangle_height(outer))
+        return false;
     return true;
 }
 
 bool Rectangle_intersects(const Rectangle *a, const Rectangle *b) {
-    if (!a || !b) return false;
-    if (Rectangle_x(a) + Rectangle_width(a) <= Rectangle_x(b)) return false;
-    if (Rectangle_x(b) + Rectangle_width(b) <= Rectangle_x(a)) return false;
-    if (Rectangle_y(a) + Rectangle_height(a) <= Rectangle_y(b)) return false;
-    if (Rectangle_y(b) + Rectangle_height(b) <= Rectangle_y(a)) return false;
+    if (!a || !b)
+        return false;
+    if (Rectangle_x(a) + Rectangle_width(a) <= Rectangle_x(b))
+        return false;
+    if (Rectangle_x(b) + Rectangle_width(b) <= Rectangle_x(a))
+        return false;
+    if (Rectangle_y(a) + Rectangle_height(a) <= Rectangle_y(b))
+        return false;
+    if (Rectangle_y(b) + Rectangle_height(b) <= Rectangle_y(a))
+        return false;
     return true;
 }
 
 bool Rectangle_equals(const Rectangle *a, const Rectangle *b) {
-    if (!a || !b) return false;
+    if (!a || !b)
+        return false;
     return Rectangle_x(a) == Rectangle_x(b) && Rectangle_y(a) == Rectangle_y(b) &&
            Rectangle_width(a) == Rectangle_width(b) && Rectangle_height(a) == Rectangle_height(b);
 }

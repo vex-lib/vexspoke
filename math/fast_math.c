@@ -12,7 +12,7 @@
  * sign-bit absolute value) and low-order polynomial / rational approximations
  * (Bhaskara I sine, minimax atan). Deliberately trades IEEE 754 bit-exactness
  * for speed; callers needing exact results use math/strict_math.h. Stateless
- * and allocation-free — every function is a pure scalar transform. Lives at
+ * and allocation-free, every function is a pure scalar transform. Lives at
  * R2 as a leaf math primitive.
  * ============================================================================
  */
@@ -20,13 +20,13 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: FastMath (math/fast_math.c — defined in math/fast_math.h)
+ * CLASS: FastMath (math/fast_math.c, defined in math/fast_math.h)
  * ============================================================================
  * High-speed mathematical approximations for real-time 3D, procedural animations,
  * particles, and graphics. Replaces expensive libm routines with branchless
  * bit manipulations and low-order polynomial / rational approximations.
  *
- * STRUCT FIELDS: none — procedural (operates on scalar f32 operands; stateless)
+ * STRUCT FIELDS: none, procedural (operates on scalar f32 operands; stateless)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -65,7 +65,6 @@ f32 FastMath_invSqrt(f32 x) {
 f32 FastMath_inv(f32 x) {
     if (x == 0.0f)
         return 0.0f;
-    // Single Newton-Raphson refinement on IEEE exponent reciprocal
     u32 i;
     memcpy(&i, &x, 4);
     i = 0x7ef311c2u - i;
@@ -75,7 +74,6 @@ f32 FastMath_inv(f32 x) {
 }
 
 static inline f32 wrap_pi(f32 x) {
-    // Wrap into [-PI, PI]
     while (x > FAST_MATH_PI)
         x -= FAST_MATH_TWO_PI;
     while (x < -FAST_MATH_PI)
@@ -85,8 +83,6 @@ static inline f32 wrap_pi(f32 x) {
 
 f32 FastMath_sin(f32 x) {
     x = wrap_pi(x);
-    // Bhaskara I formula on [-PI, PI]:
-    // For x in [0, PI]: 16*x*(PI - x) / (5*PI^2 - 4*x*(PI - x))
     if (x >= 0.0f) {
         f32 num = 16.0f * x * (FAST_MATH_PI - x);
         f32 den = 5.0f * FAST_MATH_PI * FAST_MATH_PI - 4.0f * x * (FAST_MATH_PI - x);
@@ -111,27 +107,28 @@ f32 FastMath_tan(f32 x) {
 }
 
 f32 FastMath_atan(f32 x) {
-    // Fast minimax polynomial approximation on [-1, 1] with range reduction
     if (x > 1.0f) {
         return FAST_MATH_HALF_PI - FastMath_atan(1.0f / x);
     }
     if (x < -1.0f) {
         return -FAST_MATH_HALF_PI - FastMath_atan(1.0f / x);
     }
-    // P(x) = x * (1 - 0.3333 * x^2)
     f32 x2 = x * x;
     return x * (0.999866f + x2 * (-0.3302995f + x2 * (0.180141f - 0.085133f * x2)));
 }
 
 f32 FastMath_atan2(f32 y, f32 x) {
     if (x == 0.0f) {
-        if (y > 0.0f) return FAST_MATH_HALF_PI;
-        if (y < 0.0f) return -FAST_MATH_HALF_PI;
+        if (y > 0.0f)
+            return FAST_MATH_HALF_PI;
+        if (y < 0.0f)
+            return -FAST_MATH_HALF_PI;
         return 0.0f;
     }
     f32 a = FastMath_atan(y / x);
     if (x < 0.0f) {
-        if (y >= 0.0f) return a + FAST_MATH_PI;
+        if (y >= 0.0f)
+            return a + FAST_MATH_PI;
         return a - FAST_MATH_PI;
     }
     return a;
@@ -146,10 +143,6 @@ f32 FastMath_abs(f32 x) {
 }
 
 f32 FastMath_round(f32 x) {
-    // 2^23 is the magic constant for f3232: adding it forces the mantissa to
-    // integer precision, so the add/sub round-trip rounds x to the nearest
-    // integer (IEEE round-half-to-even). 2^14 (the old constant) only rounded
-    // to the f32 ulp at that magnitude (~2^-9), i.e. not to integers at all.
     if (x >= 0.0f) {
         f32 f = x + 8388608.0f;
         return f - 8388608.0f;
@@ -160,8 +153,10 @@ f32 FastMath_round(f32 x) {
 }
 
 f32 FastMath_clamp(f32 val, f32 min, f32 max) {
-    if (val < min) return min;
-    if (val > max) return max;
+    if (val < min)
+        return min;
+    if (val > max)
+        return max;
     return val;
 }
 

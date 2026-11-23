@@ -1,8 +1,10 @@
-// input/focus.c — THE spotlight (one focused window per machine).
-//
-// One atomic word. Thread 0 writes after reading [NSApp keyWindow] during
-// the pump; any thread reads lock-free. No AppKit calls may happen here —
-// this module is the firewall between the game thread and the OS.
+/**
+ * input/focus.c, THE spotlight (one focused window per machine).
+ *
+ * One atomic word. Thread 0 writes after reading [NSApp keyWindow] during
+ * the pump; any thread reads lock-free. No AppKit calls may happen here,
+ * this module is the firewall between the game thread and the OS.
+ */
 
 #include "vex.h"
 #include "input/focus.h"
@@ -15,7 +17,7 @@
  * The single spotlight: one focused window id per machine, stored in one
  * atomic word so any thread can read it lock-free while Thread 0 writes it
  * after reading [NSApp keyWindow] during the event pump. This module is the
- * firewall between the game thread and AppKit — no AppKit calls may happen
+ * firewall between the game thread and AppKit, no AppKit calls may happen
  * here. FOCUS_BROADCAST (0) means no window has focus. Lives at R2 as a leaf
  * input behavior consumed by the R1 window pump.
  * ============================================================================
@@ -28,7 +30,7 @@
  * ============================================================================
  * THE spotlight (one focused window per machine).
  *
- * STRUCT FIELDS: none — procedural (operates on focused window id (single atomic word))
+ * STRUCT FIELDS: none, procedural (operates on focused window id (single atomic word))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------

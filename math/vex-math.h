@@ -5,16 +5,18 @@
 #include "math/strict_math.h"
 #include "math/fast_math.h"
 
-// math/math.h — Unified Math Facade.
-//
-// Single Class Per File Law: Math.
-//
-// Unifies the Strict IEEE 754 precision math engine with the Relaxed Fast Math
-// approximations under a single consistent API.
-//
-// DOCTRINE:
-//   - Functions without the "fast_" prefix are STRICT (exact IEEE 754 precision by default).
-//   - Functions with the "fast_" prefix are RELAXED APPROXIMATIONS (violates IEEE 754 for speed).
+/**
+ * math/math.h, Unified Math Facade.
+ *
+ * Single Class Per File Law: Math.
+ *
+ * Unifies the Strict IEEE 754 precision math engine with the Relaxed Fast Math
+ * approximations under a single consistent API.
+ *
+ * DOCTRINE:
+ * - Functions without the "fast_" prefix are STRICT (exact IEEE 754 precision by default).
+ * - Functions with the "fast_" prefix are RELAXED APPROXIMATIONS (violates IEEE 754 for speed).
+ */
 
 #define MATH_PI         STRICT_MATH_PI
 #define MATH_HALF_PI    STRICT_MATH_HALF_PI
@@ -24,7 +26,7 @@
 #define MATH_DEG_TO_RAD STRICT_MATH_DEG_TO_RAD
 #define MATH_RAD_TO_DEG STRICT_MATH_RAD_TO_DEG
 
-// Strict by default (Exact IEEE 754 precision)
+/** Strict by default (Exact IEEE 754 precision) */
 f32 Math_sin(f32 x);
 f32 Math_cos(f32 x);
 f32 Math_tan(f32 x);
@@ -46,13 +48,13 @@ f32 Math_lerp(f32 a, f32 b, f32 t);
 f32 Math_toRadians(f32 deg);
 f32 Math_toDegrees(f32 rad);
 
-// d64 precision strict
+/** d64 precision strict */
 d64 Math_sinD(d64 x);
 d64 Math_cosD(d64 x);
 d64 Math_sqrtD(d64 x);
 d64 Math_atan2D(d64 y, d64 x);
 
-// Fast approximations (deliberately relaxes IEEE 754 for real-time 3D/graphics)
+/** Fast approximations (deliberately relaxes IEEE 754 for real-time 3D/graphics) */
 f32 Math_fast_sin(f32 x);
 f32 Math_fast_cos(f32 x);
 f32 Math_fast_tan(f32 x);

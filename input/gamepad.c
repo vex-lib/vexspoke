@@ -51,7 +51,10 @@
 
 
 ;;GETTER
-static inline u32 GamepadState_buttons(const GamepadState *s) { return (*s).buttons; }
+static inline u32 GamepadState_buttons(const GamepadState *s)
+{
+    return (*s).buttons;
+}
 
 GamepadState GamepadState_0() {
     GamepadState state;
@@ -61,7 +64,8 @@ GamepadState GamepadState_0() {
 }
 
 bool GamepadState_isDown(const GamepadState *state, u32 buttonMask) {
-    if (state == nullptr) return false;
+    if (state == nullptr)
+        return false;
     return (GamepadState_buttons(state) & buttonMask) == buttonMask;
 }
 
@@ -81,7 +85,6 @@ vec2f Gamepad_applyCircularDeadzone(vec2f rawStick, f32 deadzone) {
         return filtered;
     }
 
-    // Rescale vector smoothly from (deadzone..1.0) to (0.0..1.0)
     f32 normalizedMag = (mag - deadzone) / (1.0f - deadzone);
     if (normalizedMag > 1.0f) {
         normalizedMag = 1.0f;

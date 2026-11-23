@@ -22,13 +22,13 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: StrictMath (math/strict_math.c — defined in math/strict_math.h)
+ * CLASS: StrictMath (math/strict_math.c, defined in math/strict_math.h)
  * ============================================================================
  * Full-precision f32ing-point functions conforming strictly to IEEE 754.
  * Guaranteed accuracy, bit-exact roundings, and rigorous domain checks for
  * rigid-body physics, trajectory integration, and orbital mechanics.
  *
- * STRUCT FIELDS: none — procedural (operates on scalar f32/d64 values (pure IEEE 754 functions))
+ * STRUCT FIELDS: none, procedural (operates on scalar f32/d64 values (pure IEEE 754 functions))
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -110,8 +110,10 @@ f32 StrictMath_round(f32 x) {
 }
 
 f32 StrictMath_clamp(f32 val, f32 min, f32 max) {
-    if (val < min) return min;
-    if (val > max) return max;
+    if (val < min)
+        return min;
+    if (val > max)
+        return max;
     return val;
 }
 
@@ -194,8 +196,10 @@ d64 StrictMath_roundD(d64 x) {
 }
 
 d64 StrictMath_clampD(d64 val, d64 min, d64 max) {
-    if (val < min) return min;
-    if (val > max) return max;
+    if (val < min)
+        return min;
+    if (val > max)
+        return max;
     return val;
 }
 

@@ -4,35 +4,39 @@
 #include "vex.h"
 #include "event/keyhandler.h"
 
-// Window id carried by every queued event (0 = FOCUS_BROADCAST, no window).
-// Events only exist on the window the OS delivered them to; dispatch routes
-// on this tag, read at delivery time — never stale. windowId is an opaque OS
-// tag, never a slot index: scoped registries grow on demand (the Dynamic
-// Scalability & Anti-Hardcoding Law), so any id attaches.
+/**
+ * Window id carried by every queued event (0 = FOCUS_BROADCAST, no window).
+ * Events only exist on the window the OS delivered them to; dispatch routes
+ * on this tag, read at delivery time, never stale. windowId is an opaque OS
+ * tag, never a slot index: scoped registries grow on demand (the Dynamic
+ * Scalability & Anti-Hardcoding Law), so any id attaches.
+ */
 
-// input/key.h — keyboard state + event stream (Legacy: input/Key.java).
-//
-// GLFW-style cross-platform key codes, a 512-slot off-heap state table
-// (press/release/hold/taps per key), and a packed 64-bit event ring between
-// the producer (Thread 0, the AppKit pump) and the consumer (the game thread,
-// via Key_dispatchEvents()).
-//
-// Multi-tap recognition is windowed (settle-based): a press opens a tap
-// sequence whose pending window closes `tapWindowNanos` after the LAST press.
-// While the window is open the sequence is offered (Key_tapPhase reports
-// PENDING); when it closes the count settles into SINGLE / d64 / TRIPLE
-// and the KeyMap resolver fires the matching binding exactly once.
-// A modifier-state change between presses breaks the sequence.
-//
-// Event wire format (one u64, identical to legacy):
-//   [63:18] micros since engine start (46 bits, ~2.2 years wrap)
-//   [17:14] modifier mask (1 shift | 2 ctrl | 4 alt/option | 8 cmd/super)
-//   [13: 2] key code (12 bits)
-//    [1: 0] action (0 up | 1 down | 2 repeat)
-// Char events reuse the same carrier:
-//   [63:18] micros | [17: 2] UTF-16 unit | [1:0] = 3
+/**
+ * input/key.h, keyboard state + event stream (Legacy: input/Key.java).
+ *
+ * GLFW-style cross-platform key codes, a 512-slot off-heap state table
+ * (press/release/hold/taps per key), and a packed 64-bit event ring between
+ * the producer (Thread 0, the AppKit pump) and the consumer (the game thread,
+ * via Key_dispatchEvents()).
+ *
+ * Multi-tap recognition is windowed (settle-based): a press opens a tap
+ * sequence whose pending window closes `tapWindowNanos` after the LAST press.
+ * While the window is open the sequence is offered (Key_tapPhase reports
+ * PENDING); when it closes the count settles into SINGLE / d64 / TRIPLE
+ * and the KeyMap resolver fires the matching binding exactly once.
+ * A modifier-state change between presses breaks the sequence.
+ *
+ * Event wire format (one u64, identical to legacy):
+ * [63:18] micros since engine start (46 bits, ~2.2 years wrap)
+ * [17:14] modifier mask (1 shift | 2 ctrl | 4 alt/option | 8 cmd/super)
+ * [13: 2] key code (12 bits)
+ * [1: 0] action (0 up | 1 down | 2 repeat)
+ * Char events reuse the same carrier:
+ * [63:18] micros | [17: 2] UTF-16 unit | [1:0] = 3
+ */
 
-// --- GLFW-style standard cross-platform key codes ---
+/** --- GLFW-style standard cross-platform key codes --- */
 enum {
     KEY_SPACE         = 32,
     KEY_APOSTROPHE    = 39,
@@ -138,101 +142,115 @@ enum {
     KEY_RIGHT_ALT     = 346,
     KEY_RIGHT_SUPER   = 347,
     KEY_MENU          = 348,
-    KEY_FN            = 349, // Mac Fn / Globe key
+    KEY_FN            = 349, /** Mac Fn / Globe key */
 };
 
-// Platform-exclusive aliases (Legacy @PlatformExclusive).
+/** Platform-exclusive aliases (Legacy @PlatformExclusive). */
 #define KEY_MAC_COMMAND  KEY_LEFT_SUPER
 #define KEY_MAC_OPTION   KEY_LEFT_ALT
 #define KEY_MAC_CONTROL  KEY_LEFT_CONTROL
 #define KEY_MAC_FN       KEY_FN
 
-// --- Packed-event modifier bits and the listener-facing event flags ---
+/** --- Packed-event modifier bits and the listener-facing event flags --- */
 #define KEY_MOD_SHIFT    0x01000000
-#define KEY_MOD_CONTROL  0x02000000 // Mac: control
-#define KEY_MOD_OPTION   0x04000000 // Mac: option (Win/Linux: alt)
-#define KEY_MOD_COMMAND  0x08000000 // Mac: command (Win: windows, Linux: super)
+#define KEY_MOD_CONTROL  0x02000000 /** Mac: control */
+#define KEY_MOD_OPTION   0x04000000 /** Mac: option (Win/Linux: alt) */
+#define KEY_MOD_COMMAND  0x08000000 /** Mac: command (Win: windows, Linux: super) */
 #define KEY_MASK_CODE    0x0000FFFF
 
-// Actions pushed through Key_pushEvent.
+/** Actions pushed through Key_pushEvent. */
 #define KEY_ACTION_UP     0
 #define KEY_ACTION_DOWN   1
 #define KEY_ACTION_REPEAT 2
 
-// Bootstrap the state table + event ring. Idempotent; called automatically on
-// first push if the backend forgot.
+/**
+ * Bootstrap the state table + event ring. Idempotent; called automatically on
+ * first push if the backend forgot.
+ */
 fn Key_init();
 fn Key_shutdown();
 
-// Register a global listener. The registry grows exponentially on demand;
-// registration is dropped only when the arena allocator runs out of memory.
+/**
+ * Register a global listener. The registry grows exponentially on demand;
+ * registration is dropped only when the arena allocator runs out of memory.
+ */
 fn Key_addListener(const KeyHandler *listener);
 bool Key_removeListener(const KeyHandler *listener);
 
-// Window-scoped registration: the listener only receives events whose
-// windowId tag matches (broadcast-tagged events reach every window). Any
-// nonzero windowId is accepted and grows the registry as needed.
+/**
+ * Window-scoped registration: the listener only receives events whose
+ * windowId tag matches (broadcast-tagged events reach every window). Any
+ * nonzero windowId is accepted and grows the registry as needed.
+ */
 fn Key_attachWindow(u32 windowId, const KeyHandler *listener);
 bool Key_detachWindow(u32 windowId, const KeyHandler *listener);
 fn Key_detachWindowAll(u32 windowId);
 
-// Producer: Thread 0 only. Updates the state table (with multi-tap counting
-// inside tapWindowNanos — the same window that gates when a tap sequence
-// settles) and offers one packed event to the ring. An already-down key
-// arriving as "down" is an OS repeat and is forwarded as KEY_ACTION_REPEAT
-// without touching tap counts. A modifier-state change between presses breaks
-// the tap sequence (different modifiers => fresh sequence). windowId tags
-// which window the OS delivered the event to.
+/**
+ * Producer: Thread 0 only. Updates the state table (with multi-tap counting
+ * inside tapWindowNanos, the same window that gates when a tap sequence
+ * settles) and offers one packed event to the ring. An already-down key
+ * arriving as "down" is an OS repeat and is forwarded as KEY_ACTION_REPEAT
+ * without touching tap counts. A modifier-state change between presses breaks
+ * the tap sequence (different modifiers => fresh sequence). windowId tags
+ * which window the OS delivered the event to.
+ */
 fn Key_pushEvent(u32 windowId, i32 keyCode, i32 action, u64 tapWindowNanos);
 
-// Producer: text input, fired alongside down events that carry a character.
+/** Producer: text input, fired alongside down events that carry a character. */
 fn Key_pushCharEvent(u32 windowId, u32 c);
 
-// Consumer: drain the ring into the listeners. Game thread, once per frame.
-// Global taps get every event; window-scoped listeners only get events
-// tagged with their window (or broadcast).
+/**
+ * Consumer: drain the ring into the listeners. Game thread, once per frame.
+ * Global taps get every event; window-scoped listeners only get events
+ * tagged with their window (or broadcast).
+ */
 fn Key_dispatchEvents();
 
-// --- State queries (lock-free reads of the state table) ---
+/** --- State queries (lock-free reads of the state table) --- */
 bool     Key_isDown(i32 keyCode);
 u64 Key_pressTime(i32 keyCode);
 u64 Key_lastReleaseTime(i32 keyCode);
 u64 Key_lastHoldDurationNanos(i32 keyCode);
 u64 Key_currentHoldDurationNanos(i32 keyCode);
-u64 Key_holdDurationNanos(i32 keyCode); // current if held, else last
+u64 Key_holdDurationNanos(i32 keyCode); /** current if held, else last */
 u64 Key_durationSinceReleaseNanos(i32 keyCode);
 i32      Key_taps(i32 keyCode);
 fn     Key_resetTaps(i32 keyCode);
 
-// --- Multi-tap gesture timeline (windowed settlement) ---
-// The per-key tap counter is a windowed sequence: it is PENDING from the most
-// recent press until its pending window closes, then settles into
-// SINGLE / d64 / TRIPLE (taps >= 3 clamp to TRIPLE). A consumed sequence
-// (Key_resetTaps / KeyMap resolution) reads NONE again.
+/**
+ * --- Multi-tap gesture timeline (windowed settlement) ---
+ * The per-key tap counter is a windowed sequence: it is PENDING from the most
+ * recent press until its pending window closes, then settles into
+ * SINGLE / d64 / TRIPLE (taps >= 3 clamp to TRIPLE). A consumed sequence
+ * (Key_resetTaps / KeyMap resolution) reads NONE again.
+ */
 typedef enum KeyTapPhase {
-    KEY_TAP_NONE    = 0, // no taps in flight (or consumed)
-    KEY_TAP_PENDING = 1, // taps counted, window still open — not yet settled
-    KEY_TAP_SINGLE  = 2, // settled: window closed, taps == 1
-    KEY_TAP_f64  = 3, // settled: window closed, taps == 2
-    KEY_TAP_TRIPLE  = 4, // settled: window closed, taps >= 3
+    KEY_TAP_NONE    = 0,
+    KEY_TAP_PENDING = 1,
+    KEY_TAP_SINGLE  = 2,
+    KEY_TAP_f64  = 3,
+    KEY_TAP_TRIPLE  = 4,
 } KeyTapPhase;
 
-// Settled-or-windowed gesture readout for a key (none / pending / 1 / 2 / 3+).
+/** Settled-or-windowed gesture readout for a key (none / pending / 1 / 2 / 3+). */
 KeyTapPhase Key_tapPhase(i32 keyCode);
 
-// One-shot LONG_PRESS latch: set when a i64-press gesture fired for this
-// press, cleared on release. Guards against re-firing while still held.
+/**
+ * One-shot LONG_PRESS latch: set when a i64-press gesture fired for this
+ * press, cleared on release. Guards against re-firing while still held.
+ */
 bool Key_isLongPressFired(i32 keyCode);
 fn Key_setLongPressFired(i32 keyCode, bool fired);
 
-// --- Packed keyEvent helpers ---
+/** --- Packed keyEvent helpers --- */
 i32  Key_code(i32 keyEvent);
 bool Key_hasShift(i32 keyEvent);
 bool Key_hasControl(i32 keyEvent);
 bool Key_hasOption(i32 keyEvent);
 bool Key_hasCommand(i32 keyEvent);
 
-// O(1) name lookup ("Space", "Left Shift", ...). "" for unknown codes.
-const char *Key_name(i32 keyCode);
+/** O(1) name lookup ("Space", "Left Shift", ...). "" for unknown codes. */
+const utf8 *Key_name(i32 keyCode);
 
 #endif

@@ -16,7 +16,7 @@
  * Input binding registry: maps composable i64 combo IDs to function
  * pointers. A combo packs gesture kind, modifier nibbles, and a key/mouse
  * code into 14 hex digits, so bindings are exact-match lookups over a flat
- * arena-backed array that f64s on growth. Pure behavior — zero UI, zero
+ * arena-backed array that f64s on growth. Pure behavior, zero UI, zero
  * GPU, zero steady-state allocation. Multi-tap resolution is settle-based
  * (pending windows never fire; the most specific settled KMODE binding fires
  * exactly once and consumes the tap counters), rhythm mode resolves every
@@ -32,7 +32,7 @@
  * CLASS: KeyMap (input/key_map.c)
  * ============================================================================
  * Input binding registry: maps composable i64 combo IDs to function
- * pointers. Pure behavior — zero UI, zero GPU, zero steady-state allocation.
+ * pointers. Pure behavior, zero UI, zero GPU, zero steady-state allocation.
  *
  * Combo encoding (14 hex digits):
  *   0x [KMODE][FN][CTRL][OPT][CMD][SHIFT][KEY × 8]
@@ -82,64 +82,111 @@
 
 
 ;;GETTER
-static inline i64 KeyBinding_combo(const KeyBinding *s) { return (*s).combo; }
+static inline i64 KeyBinding_combo(const KeyBinding *s)
+{
+    return (*s).combo;
+}
 ;;GETTER
-static inline KeyBindingFn KeyBinding_fn(const KeyBinding *s) { return (*s).fn; }
+static inline KeyBindingFn KeyBinding_fn(const KeyBinding *s)
+{
+    return (*s).fn;
+}
 ;;GETTER
-static inline any KeyBinding_userdata(const KeyBinding *s) { return (*s).userdata; }
+static inline any KeyBinding_userdata(const KeyBinding *s)
+{
+    return (*s).userdata;
+}
 
 ;;GETTER
-static inline any KeyMap_arena(const KeyMap *s) { return (*s).arena; }
+static inline any KeyMap_arena(const KeyMap *s)
+{
+    return (*s).arena;
+}
 ;;SETTER
-static inline fn KeyMap_setArena(KeyMap *s, any v) { (*s).arena = v; }
+static inline fn KeyMap_setArena(KeyMap *s, any v)
+{
+    (*s).arena = v;
+}
 ;;GETTER
-static inline KeyBinding * KeyMap_bindings(const KeyMap *s) { return (*s).bindings; }
+static inline KeyBinding * KeyMap_bindings(const KeyMap *s)
+{
+    return (*s).bindings;
+}
 ;;SETTER
-static inline fn KeyMap_setBindings(KeyMap *s, KeyBinding * v) { (*s).bindings = v; }
+static inline fn KeyMap_setBindings(KeyMap *s, KeyBinding * v)
+{
+    (*s).bindings = v;
+}
 ;;GETTER
-static inline u32 KeyMap_capacity(const KeyMap *s) { return (*s).capacity; }
+static inline u32 KeyMap_capacity(const KeyMap *s)
+{
+    return (*s).capacity;
+}
 ;;SETTER
-static inline fn KeyMap_setCapacity(KeyMap *s, u32 v) { (*s).capacity = v; }
+static inline fn KeyMap_setCapacity(KeyMap *s, u32 v)
+{
+    (*s).capacity = v;
+}
 ;;GETTER
-static inline u32 KeyMap_countRaw(const KeyMap *s) { return (*s).count; }
+static inline u32 KeyMap_countRaw(const KeyMap *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn KeyMap_setCount(KeyMap *s, u32 v) { (*s).count = v; }
+static inline fn KeyMap_setCount(KeyMap *s, u32 v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline u64 KeyMap_longPressNanos(const KeyMap *s) { return (*s).longPressNanos; }
+static inline u64 KeyMap_longPressNanos(const KeyMap *s)
+{
+    return (*s).longPressNanos;
+}
 ;;SETTER
-static inline fn KeyMap_setLongPressNanosRaw(KeyMap *s, u64 v) { (*s).longPressNanos = v; }
+static inline fn KeyMap_setLongPressNanosRaw(KeyMap *s, u64 v)
+{
+    (*s).longPressNanos = v;
+}
 ;;GETTER
-static inline bool KeyMap_multiTapEnabled(const KeyMap *s) { return (*s).multiTapEnabled; }
+static inline bool KeyMap_multiTapEnabled(const KeyMap *s)
+{
+    return (*s).multiTapEnabled;
+}
 ;;SETTER
-static inline fn KeyMap_setMultiTapEnabledRaw(KeyMap *s, bool v) { (*s).multiTapEnabled = v; }
+static inline fn KeyMap_setMultiTapEnabledRaw(KeyMap *s, bool v)
+{
+    (*s).multiTapEnabled = v;
+}
 
-// ── Gesture resolution (KeyMap_resolve) ───────────────────
-// Multi-tap recognition is windowed (settle-based): taps are OFFERED while the
-// per-key pending window (tapWindowNanos, 250ms on the platform drivers) is
-// still open and settle into SINGLE/d64/TRIPLE once it closes. Resolve
-// therefore fires nothing while a gesture is pending; at settlement the most
-// specific KMODE binding aware of the settled count fires exactly once (tap
-// counters are consumed on hit). Modifier-state changes between presses break
-// the sequence (different mods => fresh sequence).
-//
-// Rhythm-game mode (KeyMap_setMultiTapEnabled(false)): every press-release is
-// a single tap resolved immediately — zero window latency; d64/TRIPLE
-// bindings never resolve on this map.
-//
-// LONG_PRESS fires once per hold (one-shot latch in the driver slot, cleared
-// on release). Its hit also consumes the tap count, so releasing the same
-// press never ALSO fires a TAP. Threshold is per-map longPressNanos
-// (KEYMAP_LONG_PRESS_NANOS by default; 0 disables i64-press).
-//
-// Mouse buttons occupy codes 0..7 (MOUSE_LEFT..MOUSE_BUTTON_8); keyboard
-// codes start at 32 (KEY_SPACE), so code < 32 always means a mouse button.
+/**
+ * ── Gesture resolution (KeyMap_resolve) ───────────────────
+ * Multi-tap recognition is windowed (settle-based): taps are OFFERED while the
+ * per-key pending window (tapWindowNanos, 250ms on the platform drivers) is
+ * still open and settle into SINGLE/d64/TRIPLE once it closes. Resolve
+ * therefore fires nothing while a gesture is pending; at settlement the most
+ * specific KMODE binding aware of the settled count fires exactly once (tap
+ * counters are consumed on hit). Modifier-state changes between presses break
+ * the sequence (different mods => fresh sequence).
+ *
+ * Rhythm-game mode (KeyMap_setMultiTapEnabled(false)): every press-release is
+ * a single tap resolved immediately, zero window latency; d64/TRIPLE
+ * bindings never resolve on this map.
+ *
+ * LONG_PRESS fires once per hold (one-shot latch in the driver slot, cleared
+ * on release). Its hit also consumes the tap count, so releasing the same
+ * press never ALSO fires a TAP. Threshold is per-map longPressNanos
+ * (KEYMAP_LONG_PRESS_NANOS by default; 0 disables i64-press).
+ *
+ * Mouse buttons occupy codes 0..7 (MOUSE_LEFT..MOUSE_BUTTON_8); keyboard
+ * codes start at 32 (KEY_SPACE), so code < 32 always means a mouse button.
+ */
 #define KMAP_MOUSE_ID_MAX 32
 
 
-// ── Initial capacity for the binding array ────────────────
+/** ── Initial capacity for the binding array ──────────────── */
 #define KEYMAP_INITIAL_CAPACITY 16
 
-// ── Helpers ───────────────────────────────────────────────
+/** ── Helpers ─────────────────────────────────────────────── */
 
 static i64 modifierState()
 {
@@ -157,7 +204,7 @@ static i64 modifierState()
     return mods;
 }
 
-// Gesture type from tap count (reads vexspoke's multi-tap state).
+/** Gesture type from tap count (reads vexspoke's multi-tap state). */
 static i64 gestureFromTaps(i32 taps)
 {
     if (taps >= 3)
@@ -167,7 +214,7 @@ static i64 gestureFromTaps(i32 taps)
     return KMODE_TAP;
 }
 
-// Gesture type from mouse button tap count.
+/** Gesture type from mouse button tap count. */
 static i64 mouseGestureFromTaps(i32 taps)
 {
     if (taps >= 3)
@@ -177,7 +224,7 @@ static i64 mouseGestureFromTaps(i32 taps)
     return KMODE_TAP;
 }
 
-// Gesture type from hold duration (nanoseconds).
+/** Gesture type from hold duration (nanoseconds). */
 static i64 gestureFromHoldDuration(u64 holdNanos, u64 longPressThresholdNanos)
 {
     if (longPressThresholdNanos > 0 && holdNanos >= longPressThresholdNanos)
@@ -185,15 +232,17 @@ static i64 gestureFromHoldDuration(u64 holdNanos, u64 longPressThresholdNanos)
     return KMODE_TAP;
 }
 
-// True when live Key/Mouse state currently shows the combo's gesture.
-// Multi-tap modes read the SETTLED phase (Key_tapPhase / Mouse_tapPhase):
-// a pending (window still open) sequence never matches, so nothing fires
-// until the count settles. Rhythm mode (multiTapEnabled == false) reads the
-// raw tap counter and requires the key/button released — every press-release
-// is an instant single. LONG_PRESS reads the hold clock against the map's
-// longPressNanos and refuses while the one-shot latch is set (a given press
-// fires at most once). DRAG/SCROLL/ZOOM are event-stream gestures: they never
-// match under per-frame polling (;;DRAFT — event-driven resolver comes later).
+/**
+ * True when live Key/Mouse state currently shows the combo's gesture.
+ * Multi-tap modes read the SETTLED phase (Key_tapPhase / Mouse_tapPhase):
+ * a pending (window still open) sequence never matches, so nothing fires
+ * until the count settles. Rhythm mode (multiTapEnabled == false) reads the
+ * raw tap counter and requires the key/button released, every press-release
+ * is an instant single. LONG_PRESS reads the hold clock against the map's
+ * longPressNanos and refuses while the one-shot latch is set (a given press
+ * fires at most once). DRAG/SCROLL/ZOOM are event-stream gestures: they never
+ * match under per-frame polling (;;DRAFT, event-driven resolver comes later).
+ */
 static bool gestureMatches(const KeyMap *map, i64 combo)
 {
     bool multiTap = (map == nullptr) || KeyMap_multiTapEnabled(map);
@@ -210,14 +259,14 @@ static bool gestureMatches(const KeyMap *map, i64 combo)
                 && Mouse_currentHoldDurationNanos(button) >= longPressNanos
                 && !Mouse_isLongPressFired(button);
         }
-        if (!multiTap) { // rhythm mode: instant singles only
+        if (!multiTap) {
             if (kmode != KMODE_TAP)
                 return false;
             return Mouse_taps(button) > 0 && !Mouse_isDown(button);
         }
         MouseTapPhase phase = Mouse_tapPhase(button);
         if (phase == MOUSE_TAP_PENDING)
-            return false; // window still open — nothing settles yet
+            return false;
         if (kmode == KMODE_TAP)
             return phase == MOUSE_TAP_SINGLE && !Mouse_isDown(button);
         if (kmode == KMODE_f64_TAP)
@@ -235,14 +284,14 @@ static bool gestureMatches(const KeyMap *map, i64 combo)
             && Key_currentHoldDurationNanos(key) >= longPressNanos
             && !Key_isLongPressFired(key);
     }
-    if (!multiTap) { // rhythm mode: instant singles only
+    if (!multiTap) {
         if (kmode != KMODE_TAP)
             return false;
         return Key_taps(key) > 0 && !Key_isDown(key);
     }
     KeyTapPhase phase = Key_tapPhase(key);
     if (phase == KEY_TAP_PENDING)
-        return false; // window still open — nothing settles yet
+        return false;
     if (kmode == KMODE_TAP)
         return phase == KEY_TAP_SINGLE && !Key_isDown(key);
     if (kmode == KMODE_f64_TAP)
@@ -252,10 +301,12 @@ static bool gestureMatches(const KeyMap *map, i64 combo)
     return false;
 }
 
-// Consume the gesture source after a hit so it cannot re-fire next frame.
-// A LONG_PRESS hit also latches the driver slot: while the same press is
-// still held nothing re-fires, and the tap count is gone so the release of
-// the same press never fires a TAP either.
+/**
+ * Consume the gesture source after a hit so it cannot re-fire next frame.
+ * A LONG_PRESS hit also latches the driver slot: while the same press is
+ * still held nothing re-fires, and the tap count is gone so the release of
+ * the same press never fires a TAP either.
+ */
 static fn consumeGesture(i64 combo)
 {
     i64 code = (combo & KEY_CODE_MASK);
@@ -274,9 +325,11 @@ static fn consumeGesture(i64 combo)
 }
 
 
-// ═══════════════════════════════════════════════════════════
-// CONSTRUCTORS
-// ═══════════════════════════════════════════════════════════
+/**
+ * ═══════════════════════════════════════════════════════════
+ * CONSTRUCTORS
+ * ═══════════════════════════════════════════════════════════
+ */
 
 KeyMap *KeyMap_1(any arena)
 {
@@ -298,24 +351,23 @@ KeyMap *KeyMap_1(any arena)
     KeyMap_setCount(map, 0);
     KeyMap_setCapacity(map, KEYMAP_INITIAL_CAPACITY);
     KeyMap_setArena(map, arena);
-    KeyMap_setMultiTapEnabled(map, true); // settle-based multi-tap on by default
+    KeyMap_setMultiTapEnabled(map, true);
     KeyMap_setLongPressNanos(map, KEYMAP_LONG_PRESS_NANOS);
 
     return map;
 }
 
 
-// ═══════════════════════════════════════════════════════════
-// CORE FUNCTIONS
-// ═══════════════════════════════════════════════════════════
+/**
+ * ═══════════════════════════════════════════════════════════
+ * CORE FUNCTIONS
+ * ═══════════════════════════════════════════════════════════
+ */
 
 fn KeyMap_destroy(KeyMap *map)
 {
     if (map == nullptr)
         return;
-    // Arena owns the memory — bindings and map are freed when
-    // MemoryArena_freeAll runs (Teardown Order Law). We NULL the
-    // count so stale pointers don't match.
     KeyMap_setCount(map, 0);
     KeyMap_setBindings(map, nullptr);
 }
@@ -340,8 +392,6 @@ i64 KeyMap_buildComboForMouse(i32 button, i64 gestureType)
     i64 gesture = gestureType;
     if (gesture == KMODE_TAP && taps > 1)
         gesture = mouseGestureFromTaps(taps);
-    // Mouse buttons use their enum index (MOUSE_LEFT=0, etc.)
-    // as the low bits of the key code.
     return gesture | (i64) button | modifierState();
 }
 
@@ -368,10 +418,10 @@ bool KeyMap_resolve(const KeyMap *map, i64 *outCombo)
 
         i64 bm = KeyBinding_combo(b) & KMODE_MASK;
         if (best != nullptr && bm <= bestKm)
-            continue; // strictly-less specific, or earlier equal already chosen
+            continue;
 
         if ((KeyBinding_combo(b) & KMOD_ALL_MASK) != liveMods)
-            continue; // exact modifier equality
+            continue;
 
         if (!gestureMatches(map, KeyBinding_combo(b)))
             continue;
@@ -380,14 +430,6 @@ bool KeyMap_resolve(const KeyMap *map, i64 *outCombo)
         bestKm = bm;
     }
 
-    // Second pass (no fire): expire stale taps that were "offered but
-    // declined on modifiers." A binding whose gesture is live (SETTLED) for
-    // its code but which was rejected because modifiers differ has consumed
-    // its implicit offer — consuming the tap now keeps a bare-Q tap from
-    // lingering until Cmd+A arrives later. Pending (window still open)
-    // sequences are never consumed here — they may still upgrade. Only the
-    // losing modifier-space is expired; gesture-kind upgrades (a settled
-    // d64 against a TAP binding) are preserved by phase semantics.
     for (u32 i = 0; i < KeyMap_count(map); i++) {
         const KeyBinding *b = &KeyMap_bindings(map)[i];
         if (KeyBinding_fn(b) == nullptr)
@@ -395,14 +437,13 @@ bool KeyMap_resolve(const KeyMap *map, i64 *outCombo)
         if (!gestureMatches(map, KeyBinding_combo(b)))
             continue;
         if ((KeyBinding_combo(b) & KMOD_ALL_MASK) == liveMods)
-            continue; // would have matched — handled above or already the winner
+            continue;
         consumeGesture(KeyBinding_combo(b));
     }
 
     if (best == nullptr)
         return false;
 
-    // Consume BEFORE invoking so a re-entrant render cannot re-fire.
     consumeGesture(KeyBinding_combo(best));
 
     if (outCombo != nullptr)
@@ -412,16 +453,17 @@ bool KeyMap_resolve(const KeyMap *map, i64 *outCombo)
 }
 
 
-// ═══════════════════════════════════════════════════════════
-// SETTERS
-// ═══════════════════════════════════════════════════════════
+/**
+ * ═══════════════════════════════════════════════════════════
+ * SETTERS
+ * ═══════════════════════════════════════════════════════════
+ */
 
 bool KeyMap_bind(KeyMap *map, i64 combo, KeyBindingFn fn, any userdata)
 {
     if (map == nullptr || fn == nullptr)
         return false;
 
-    // Check if this combo is already bound — replace in-place.
     for (u32 i = 0; i < KeyMap_count(map); i++) {
         if (KeyMap_bindings(map)[i].combo == combo && KeyMap_bindings(map)[i].fn == fn) {
             KeyMap_bindings(map)[i].userdata = userdata;
@@ -429,7 +471,6 @@ bool KeyMap_bind(KeyMap *map, i64 combo, KeyBindingFn fn, any userdata)
         }
     }
 
-    // Grow if full (doubling).
     if (KeyMap_count(map) >= KeyMap_capacity(map)) {
         u32 newCap = KeyMap_capacity(map) * 2;
         MemoryArena *a = (MemoryArena*) KeyMap_arena(map);
@@ -443,7 +484,6 @@ bool KeyMap_bind(KeyMap *map, i64 combo, KeyBindingFn fn, any userdata)
         KeyMap_setCapacity(map, newCap);
     }
 
-    // Append.
     u32 slot = KeyMap_count(map);
     KeyMap_bindings(map)[slot].combo    = combo;
     KeyMap_bindings(map)[slot].fn       = fn;
@@ -460,7 +500,6 @@ bool KeyMap_unbind(KeyMap *map, i64 combo, KeyBindingFn fn)
 
     for (u32 i = 0; i < KeyMap_count(map); i++) {
         if (KeyMap_bindings(map)[i].combo == combo && KeyMap_bindings(map)[i].fn == fn) {
-            // Swap-remove: move last entry into this slot (O(1)).
             u32 last = KeyMap_count(map) - 1;
             if (i != last)
                 KeyMap_bindings(map)[i] = KeyMap_bindings(map)[last];
@@ -486,9 +525,11 @@ fn KeyMap_setLongPressNanos(KeyMap *map, u64 nanos)
 }
 
 
-// ═══════════════════════════════════════════════════════════
-// GETTERS
-// ═══════════════════════════════════════════════════════════
+/**
+ * ═══════════════════════════════════════════════════════════
+ * GETTERS
+ * ═══════════════════════════════════════════════════════════
+ */
 
 const KeyBinding *KeyMap_match(const KeyMap *map, i64 liveCombo)
 {

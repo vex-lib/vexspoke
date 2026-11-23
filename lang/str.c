@@ -8,13 +8,13 @@
  * ============================================================================
  * DEFINITION: Str
  * ============================================================================
- * The bounded string builder — the engine the toString Law stands on. Every
+ * The bounded string builder, the engine the toString Law stands on. Every
  * write is capped at `cap` and flags `truncated` on a cut, so a class never
  * hand-rolls a bounds check and a deep/large dump can never overflow. The buffer
  * is always null-terminated (one byte reserved).
  *
  * Str owns nothing: it borrows the caller's buffer. It is the Cold-Strict,
- * Hot-Minimal Validation Law's Truncation-Never-Silent clause made concrete —
+ * Hot-Minimal Validation Law's Truncation-Never-Silent clause made concrete,
  * a cut is a loud flag, never a silent overwrite.
  * ============================================================================
  */
@@ -29,7 +29,7 @@
  *
  * STRUCT FIELDS (Mirroring lang/str.h):
  * ----------------------------------------------------------------------------
- *   char *dest;       // borrowed destination buffer
+ *   utf8 *dest;       // borrowed destination buffer
  *   bytes cap;       // total capacity (including the terminator)
  *   bytes len;       // Bytes written so far (excluding the terminator)
  *   bool truncated;   // a write was cut
@@ -53,28 +53,49 @@
 
 
 ;;GETTER
-static inline bytes Str_cap(const Str *s) { return (*s).cap; }
+static inline bytes Str_cap(const Str *s)
+{
+    return (*s).cap;
+}
 ;;GETTER
-static inline char * Str_dest(const Str *s) { return (*s).dest; }
+static inline utf8 * Str_dest(const Str *s)
+{
+    return (*s).dest;
+}
 ;;GETTER
-static inline bytes Str_len(const Str *s) { return (*s).len; }
+static inline bytes Str_len(const Str *s)
+{
+    return (*s).len;
+}
 ;;GETTER
-static inline bytes *Str_lenMut(Str *s) { return &(*s).len; }
+static inline bytes *Str_lenMut(Str *s)
+{
+    return &(*s).len;
+}
 ;;SETTER
-static inline fn Str_setLen(Str *s, bytes v) { (*s).len = v; }
+static inline fn Str_setLen(Str *s, bytes v)
+{
+    (*s).len = v;
+}
 ;;GETTER
-static inline bool Str_truncated(const Str *s) { return (*s).truncated; }
+static inline bool Str_truncated(const Str *s)
+{
+    return (*s).truncated;
+}
 ;;SETTER
-static inline fn Str_setTruncated(Str *s, bool v) { (*s).truncated = v; }
+static inline fn Str_setTruncated(Str *s, bool v)
+{
+    (*s).truncated = v;
+}
 
-// Remaining writable Bytes (excluding the reserved terminator).
+/** Remaining writable Bytes (excluding the reserved terminator). */
 static bytes room(const Str *s) {
     if (s == nullptr || Str_dest(s) == nullptr || Str_cap(s) == 0)
         return 0;
     return (Str_len(s) < Str_cap(s) - 1u) ? (Str_cap(s) - 1u - Str_len(s)) : 0u;
 }
 
-Str Str_2(char *dest, bytes cap) {
+Str Str_2(utf8 *dest, bytes cap) {
     Str result;
     result.dest = dest;
     result.cap = cap;
@@ -85,7 +106,7 @@ Str Str_2(char *dest, bytes cap) {
     return result;
 }
 
-fn Str_putc(Str *s, char c) {
+fn Str_putc(Str *s, utf8 c) {
     if (s == nullptr)
         return;
     if (Str_dest(s) == nullptr || Str_cap(s) == 0) {
@@ -100,7 +121,7 @@ fn Str_putc(Str *s, char c) {
     Str_dest(s)[Str_len(s)] = '\0';
 }
 
-fn Str_put(Str *s, const char *text) {
+fn Str_put(Str *s, const utf8 *text) {
     if (s == nullptr || text == nullptr)
         return;
     bytes n = strlen(text);
@@ -116,12 +137,12 @@ fn Str_put(Str *s, const char *text) {
     }
 }
 
-fn Str_putQuoted(Str *s, const char *text) {
+fn Str_putQuoted(Str *s, const utf8 *text) {
     if (s == nullptr)
         return;
     Str_putc(s, '"');
     if (text != nullptr) {
-        for (const char *p = text; *p != '\0'; p++) {
+        for (const utf8 *p = text; *p != '\0'; p++) {
             switch (*p) {
                 case '\n': Str_put(s, "\\n"); break;
                 case '\t': Str_put(s, "\\t"); break;
@@ -135,7 +156,7 @@ fn Str_putQuoted(Str *s, const char *text) {
     Str_putc(s, '"');
 }
 
-fn Str_printf(Str *s, const char *fmt, ...) {
+fn Str_printf(Str *s, const utf8 *fmt, ...) {
     if (s == nullptr || fmt == nullptr)
         return;
     if (Str_dest(s) == nullptr || Str_cap(s) == 0) {
@@ -153,7 +174,7 @@ fn Str_printf(Str *s, const char *fmt, ...) {
     bytes w = (bytes) written;
     bytes r = room(s);
     if (w > r) {
-        Str_setLen(s, Str_cap(s) - 1u);   // vsnprintf wrote r Bytes + terminator
+        Str_setLen(s, Str_cap(s) - 1u);
         Str_setTruncated(s, true);
     } else {
         Str_setLen(s, Str_len(s) + (w));
@@ -171,6 +192,6 @@ bytes Str_length(const Str *s) {
 }
 
 ;;GETTER
-const char *Str_cstr(const Str *s) {
+const utf8 *Str_cstr(const Str *s) {
     return (s && Str_dest(s)) ? Str_dest(s) : "";
 }

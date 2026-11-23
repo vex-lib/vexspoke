@@ -10,7 +10,7 @@
  * (piano keys, DJ turntables, trackpad gestures, gamepads) into one
  * fixed-size discriminated union packet with a type tag, device id, and
  * microsecond timestamp. The fixed layout keeps events cache-friendly and
- * trivially copyable across thread boundaries — the event pump hands whole
+ * trivially copyable across thread boundaries, the event pump hands whole
  * packets to consumers with no per-type allocation. Factory constructors
  * zero the packet first so unused union members never leak stale Bytes.
  * ============================================================================

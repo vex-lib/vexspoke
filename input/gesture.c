@@ -58,23 +58,50 @@
 
 
 ;;GETTER
-static inline f32 GestureState_currentRotationRad(const GestureState *s) { return (*s).currentRotationRad; }
+static inline f32 GestureState_currentRotationRad(const GestureState *s)
+{
+    return (*s).currentRotationRad;
+}
 ;;SETTER
-static inline fn GestureState_setCurrentRotationRad(GestureState *s, f32 v) { (*s).currentRotationRad = v; }
+static inline fn GestureState_setCurrentRotationRad(GestureState *s, f32 v)
+{
+    (*s).currentRotationRad = v;
+}
 ;;GETTER
-static inline f32 GestureState_currentScale(const GestureState *s) { return (*s).currentScale; }
+static inline f32 GestureState_currentScale(const GestureState *s)
+{
+    return (*s).currentScale;
+}
 ;;SETTER
-static inline fn GestureState_setCurrentScale(GestureState *s, f32 v) { (*s).currentScale = v; }
+static inline fn GestureState_setCurrentScale(GestureState *s, f32 v)
+{
+    (*s).currentScale = v;
+}
 ;;SETTER
-static inline fn GestureState_setFocalPoint(GestureState *s, vec2f v) { (*s).focalPoint = v; }
+static inline fn GestureState_setFocalPoint(GestureState *s, vec2f v)
+{
+    (*s).focalPoint = v;
+}
 ;;SETTER
-static inline fn GestureState_setIsPinching(GestureState *s, bool v) { (*s).isPinching = v; }
+static inline fn GestureState_setIsPinching(GestureState *s, bool v)
+{
+    (*s).isPinching = v;
+}
 ;;SETTER
-static inline fn GestureState_setIsRotating(GestureState *s, bool v) { (*s).isRotating = v; }
+static inline fn GestureState_setIsRotating(GestureState *s, bool v)
+{
+    (*s).isRotating = v;
+}
 ;;GETTER
-static inline vec2f GestureState_scrollVelocity(const GestureState *s) { return (*s).scrollVelocity; }
+static inline vec2f GestureState_scrollVelocity(const GestureState *s)
+{
+    return (*s).scrollVelocity;
+}
 ;;SETTER
-static inline fn GestureState_setScrollVelocity(GestureState *s, vec2f v) { (*s).scrollVelocity = v; }
+static inline fn GestureState_setScrollVelocity(GestureState *s, vec2f v)
+{
+    (*s).scrollVelocity = v;
+}
 
 GestureState GestureState_0() {
     GestureState state;
@@ -84,7 +111,8 @@ GestureState GestureState_0() {
 }
 
 fn GestureState_processEvent(GestureState *state, GestureEvent event) {
-    if (state == nullptr) return;
+    if (state == nullptr)
+        return;
 
     GestureState_setFocalPoint(state, event.focalPoint);
     vec2f delta = event.scrollDelta;
@@ -100,15 +128,14 @@ fn GestureState_processEvent(GestureState *state, GestureEvent event) {
             break;
 
         case GESTURE_PHASE_CHANGED:
-            // Accumulate magnification
             GestureState_setCurrentScale(state, GestureState_currentScale(state) * (1.0f + event.magnificationDelta));
-            if (GestureState_currentScale(state) < 0.05f) GestureState_setCurrentScale(state, 0.05f);
-            if (GestureState_currentScale(state) > 50.0f) GestureState_setCurrentScale(state, 50.0f);
+            if (GestureState_currentScale(state) < 0.05f)
+                GestureState_setCurrentScale(state, 0.05f);
+            if (GestureState_currentScale(state) > 50.0f)
+                GestureState_setCurrentScale(state, 50.0f);
 
-            // Accumulate rotation
             GestureState_setCurrentRotationRad(state, GestureState_currentRotationRad(state) + (event.rotationDeltaRad));
 
-            // Update scroll velocity
             GestureState_setScrollVelocity(state, delta);
             break;
 
@@ -119,7 +146,6 @@ fn GestureState_processEvent(GestureState *state, GestureEvent event) {
             break;
 
         case GESTURE_PHASE_MOMENTUM:
-            // Momentum scroll tick
             GestureState_setScrollVelocity(state, delta);
             break;
 
@@ -129,9 +155,9 @@ fn GestureState_processEvent(GestureState *state, GestureEvent event) {
 }
 
 fn GestureState_tick(GestureState *state, f32 deltaSeconds) {
-    if (state == nullptr || deltaSeconds <= 0.0f) return;
+    if (state == nullptr || deltaSeconds <= 0.0f)
+        return;
 
-    // Decay momentum velocity with smooth exponential friction
     f32 friction = powf(0.1f, deltaSeconds);
     vec2f velocity = GestureState_scrollVelocity(state);
     velocity.x *= friction;

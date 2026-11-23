@@ -63,19 +63,37 @@
 
 
 ;;GETTER
-static inline u32 PianoState_activeNotesCount(const PianoState *s) { return (*s).activeNotesCount; }
+static inline u32 PianoState_activeNotesCount(const PianoState *s)
+{
+    return (*s).activeNotesCount;
+}
 ;;SETTER
-static inline fn PianoState_setActiveNotesCount(PianoState *s, u32 v) { (*s).activeNotesCount = v; }
+static inline fn PianoState_setActiveNotesCount(PianoState *s, u32 v)
+{
+    (*s).activeNotesCount = v;
+}
 ;;SETTER
-static inline fn PianoState_setPitchBend(PianoState *s, f32 v) { (*s).pitchBend = v; }
+static inline fn PianoState_setPitchBend(PianoState *s, f32 v)
+{
+    (*s).pitchBend = v;
+}
 ;;GETTER
-static inline f32 *PianoState_pressuresMut(PianoState *s) { return (*s).pressures; }
+static inline f32 *PianoState_pressuresMut(PianoState *s)
+{
+    return (*s).pressures;
+}
 ;;GETTER
-static inline f32 *PianoState_velocitiesMut(PianoState *s) { return (*s).velocities; }
+static inline f32 *PianoState_velocitiesMut(PianoState *s)
+{
+    return (*s).velocities;
+}
 ;;GETTER
-static inline const f32 *PianoState_velocities(const PianoState *s) { return (*s).velocities; }
+static inline const f32 *PianoState_velocities(const PianoState *s)
+{
+    return (*s).velocities;
+}
 
-static const char *const PITCH_NAMES[12] = {
+static const utf8 *const PITCH_NAMES[12] = {
     "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"
 };
 
@@ -83,7 +101,6 @@ f32 PianoKey_frequency(u8 note) {
     if (note >= PIANO_MAX_NOTES) {
         note = 127;
     }
-    // Equal temperament formula: f = 440 * 2^((note - 69) / 12)
     f32 semitoneOffset = (f32) ((i32) note - PIANO_A4_NOTE);
     return PIANO_A4_FREQ * powf(2.0f, semitoneOffset / 12.0f);
 }
@@ -93,12 +110,12 @@ PianoPitchClass PianoKey_pitchClass(u8 note) {
 }
 
 i32 PianoKey_octave(u8 note) {
-    // MIDI 60 (Middle C) is C4. 60 / 12 = 5, minus 1 = 4.
     return ((i32) note / 12) - 1;
 }
 
-fn PianoKey_noteName(u8 note, char *dest, bytes maxLen) {
-    if (dest == nullptr || maxLen == 0) return;
+fn PianoKey_noteName(u8 note, utf8 *dest, bytes maxLen) {
+    if (dest == nullptr || maxLen == 0)
+        return;
     PianoPitchClass pc = PianoKey_pitchClass(note);
     i32 oct = PianoKey_octave(note);
     snprintf(dest, maxLen, "%s%d", PITCH_NAMES[pc], oct);
@@ -136,11 +153,13 @@ fn PianoState_processEvent(PianoState *state, PianoKeyEvent event) {
 }
 
 bool PianoState_isNoteOn(const PianoState *state, u8 note) {
-    if (state == nullptr || note >= PIANO_MAX_NOTES) return false;
+    if (state == nullptr || note >= PIANO_MAX_NOTES)
+        return false;
     return PianoState_velocities(state)[note] > 0.0f;
 }
 
 f32 PianoState_noteVelocity(const PianoState *state, u8 note) {
-    if (state == nullptr || note >= PIANO_MAX_NOTES) return 0.0f;
+    if (state == nullptr || note >= PIANO_MAX_NOTES)
+        return 0.0f;
     return PianoState_velocities(state)[note];
 }

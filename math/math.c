@@ -9,7 +9,7 @@
  * Unified math facade dispatching every operation to one of two engines per
  * the dual precision doctrine: no prefix means strictly IEEE 754 precision via
  * StrictMath, while the "fast_" prefix means relaxed polynomial/bitwise
- * approximations via FastMath. Pure procedural — no state, no allocation, no
+ * approximations via FastMath. Pure procedural, no state, no allocation, no
  * struct; every function is a thin named dispatch so callers never include
  * the engine headers directly.
  * ============================================================================
@@ -18,13 +18,13 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: Math (math/math.c — defined in math/math.h)
+ * CLASS: Math (math/math.c, defined in math/math.h)
  * ============================================================================
  * Dispatches math operations according to the dual precision doctrine:
  *   - No fast prefix: strictly IEEE 754 precision via StrictMath.
  *   - "fast_" prefix: relaxed polynomial / bitwise approximations via FastMath.
  *
- * STRUCT FIELDS: none — procedural (operates on scalar f32/d64 operands;
+ * STRUCT FIELDS: none, procedural (operates on scalar f32/d64 operands;
  * no state)
  *
  * FUNCTION REGISTRY:

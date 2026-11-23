@@ -1,5 +1,5 @@
 
-// Vexspoke io; per-user layout policy above re File.
+/** Vexspoke io; per-user layout policy above re File. */
 
 #include "vex.h"
 #include "io/vexhome.h"
@@ -16,9 +16,9 @@
  * DEFINITION: VexHome
  * ============================================================================
  * Owns the per-user engine home directory layout on disk (was AntiHome,
- * renamed on the vexspoke/darling split). Resolves the root per-platform —
+ * renamed on the vexspoke/darling split). Resolves the root per-platform,
  * $VEX_HOME test seam first, then macOS Application Support, Windows
- * LOCALAPPDATA, XDG data home, and finally $HOME/vex — and derives the
+ * LOCALAPPDATA, XDG data home, and finally $HOME/vex, and derives the
  * projects/logs/fonts/placeholder/cache subpaths into static FILE_PATH_MAX
  * buffers. VexHome_ensure creates the tree idempotently; VexHome_cacheEnsure
  * writes a never-clobbered dictionary.ini index. Legacy ~/vex and ~/anti are
@@ -35,7 +35,7 @@
  * Manages the per-user engine home directory layout on disk.
  *
  * Root resolution precedence (implemented in resolve_base):
- *   1. $VEX_HOME (non-empty) — documented test seam, overrides everything
+ *   1. $VEX_HOME (non-empty), documented test seam, overrides everything
  *   2. macOS (VEX_PLATFORM_APPLE): $HOME/Library/Application Support/vexgraph
  *   3. Windows (VEX_PLATFORM_WINDOWS): %LOCALAPPDATA%\vexgraph (fallback %USERPROFILE%\vexgraph)
  *   4. Linux/other: $XDG_DATA_HOME/vexgraph (fallback $HOME/.local/share/vexgraph)
@@ -44,17 +44,17 @@
  * Cache paths derive from the resolved root: <root>/cache/<subsystem>/
  * with dictionary.ini created by VexHome_cacheEnsure (never clobbered).
  *
- * STRUCT FIELDS: none — procedural (operates on VexHome directory layout on disk)
+ * STRUCT FIELDS: none, procedural (operates on VexHome directory layout on disk)
  *
  * PRIVATE HELPERS:
  * ----------------------------------------------------------------------------
- *   static char root_buf[FILE_PATH_MAX];        // VexHome_root buffer
- *   static char projects_buf[FILE_PATH_MAX];    // VexHome_projects buffer
- *   static char logs_buf[FILE_PATH_MAX];        // VexHome_logs / defaultLogPath buffer
- *   static char fonts_buf[FILE_PATH_MAX];       // VexHome_fonts buffer
- *   static char placeholder_buf[FILE_PATH_MAX]; // VexHome_placeholder buffer
- *   static char cache_buf[FILE_PATH_MAX];       // VexHome_cache buffer
- *   static char cache_index_buf[FILE_PATH_MAX]; // VexHome_cacheIndex buffer
+ *   static utf8 root_buf[FILE_PATH_MAX];        // VexHome_root buffer
+ *   static utf8 projects_buf[FILE_PATH_MAX];    // VexHome_projects buffer
+ *   static utf8 logs_buf[FILE_PATH_MAX];        // VexHome_logs / defaultLogPath buffer
+ *   static utf8 fonts_buf[FILE_PATH_MAX];       // VexHome_fonts buffer
+ *   static utf8 placeholder_buf[FILE_PATH_MAX]; // VexHome_placeholder buffer
+ *   static utf8 cache_buf[FILE_PATH_MAX];       // VexHome_cache buffer
+ *   static utf8 cache_index_buf[FILE_PATH_MAX]; // VexHome_cacheIndex buffer
  *   static bool ensured;                        // VexHome_ensure idempotency flag
  *
  * FUNCTION REGISTRY:
@@ -73,8 +73,10 @@
  * ============================================================================
  */
 
-// vexhome.c — VexHome port (was AntiHome; Legacy: io/AntiHome.java).
-// Root resolved per-platform; legacy ~/vex and ~/anti never migrated or deleted.
+/**
+ * vexhome.c, VexHome port (was AntiHome; Legacy: io/AntiHome.java).
+ * Root resolved per-platform; legacy ~/vex and ~/anti never migrated or deleted.
+ */
 
 #define ROOT_NAME      "vex"
 #define PROJECTS_NAME  "projects"
@@ -85,42 +87,42 @@
 #define LOG_FILE       "engine.bin"
 #define INDEX_FILE     "dictionary.ini"
 
-static char root_buf[FILE_PATH_MAX];
-static char projects_buf[FILE_PATH_MAX];
-static char logs_buf[FILE_PATH_MAX];
-static char fonts_buf[FILE_PATH_MAX];
-static char placeholder_buf[FILE_PATH_MAX];
-static char cache_buf[FILE_PATH_MAX];
-static char cache_index_buf[FILE_PATH_MAX];
+static utf8 root_buf[FILE_PATH_MAX];
+static utf8 projects_buf[FILE_PATH_MAX];
+static utf8 logs_buf[FILE_PATH_MAX];
+static utf8 fonts_buf[FILE_PATH_MAX];
+static utf8 placeholder_buf[FILE_PATH_MAX];
+static utf8 cache_buf[FILE_PATH_MAX];
+static utf8 cache_index_buf[FILE_PATH_MAX];
 static bool ensured;
 
 /** Resolve the per-user home root using the platform-specific precedence below. */
-static fn resolve_base(char *out) {
-    const char *vex_home = getenv("VEX_HOME");
+static fn resolve_base(utf8 *out) {
+    const utf8 *vex_home = getenv("VEX_HOME");
     if (vex_home && *vex_home != '\0') {
         snprintf(out, FILE_PATH_MAX, "%s", vex_home);
         return;
     }
 
-    const char *home = getenv("HOME");
+    const utf8 *home = getenv("HOME");
     if (!home || *home == '\0')
         home = ".";
 
 #if defined(VEX_PLATFORM_APPLE)
     snprintf(out, FILE_PATH_MAX, "%s/Library/Application Support/vexgraph", home);
 #elif defined(VEX_PLATFORM_WINDOWS)
-    const char *localappdata = getenv("LOCALAPPDATA");
+    const utf8 *localappdata = getenv("LOCALAPPDATA");
     if (localappdata && *localappdata != '\0') {
         snprintf(out, FILE_PATH_MAX, "%s\\vexgraph", localappdata);
     } else {
-        const char *userprofile = getenv("USERPROFILE");
+        const utf8 *userprofile = getenv("USERPROFILE");
         if (userprofile && *userprofile != '\0')
             snprintf(out, FILE_PATH_MAX, "%s\\vexgraph", userprofile);
         else
             snprintf(out, FILE_PATH_MAX, "%s/%s", home, ROOT_NAME);
     }
 #else
-    const char *xdg_data_home = getenv("XDG_DATA_HOME");
+    const utf8 *xdg_data_home = getenv("XDG_DATA_HOME");
     if (xdg_data_home && *xdg_data_home != '\0') {
         snprintf(out, FILE_PATH_MAX, "%s/vexgraph", xdg_data_home);
     } else {
@@ -131,7 +133,7 @@ static fn resolve_base(char *out) {
 }
 
 /** Resolve the home root and append a nonempty relative subdirectory name. */
-static fn build_path(char *out, const char *sub) {
+static fn build_path(utf8 *out, const utf8 *sub) {
     resolve_base(out);
     if (*sub != '\0') {
         bytes len = strlen(out);
@@ -140,7 +142,7 @@ static fn build_path(char *out, const char *sub) {
 }
 
 /** Resolve the cache root and append cache plus an optional subsystem component. */
-static fn build_cache_path(char *out, const char *subsystem) {
+static fn build_cache_path(utf8 *out, const utf8 *subsystem) {
     resolve_base(out);
     bytes len = strlen(out);
     if (!subsystem || *subsystem == '\0')
@@ -150,55 +152,55 @@ static fn build_cache_path(char *out, const char *subsystem) {
 }
 
 /** Return the resolved per-user engine home directory in static storage. */
-const char *VexHome_root() {
+const utf8 *VexHome_root() {
     build_path(root_buf, "");
     return root_buf;
 }
 
 /** Return the projects directory path in static storage. */
-const char *VexHome_projects() {
+const utf8 *VexHome_projects() {
     build_path(projects_buf, PROJECTS_NAME);
     return projects_buf;
 }
 
 /** Return the logs directory path in static storage. */
-const char *VexHome_logs() {
+const utf8 *VexHome_logs() {
     build_path(logs_buf, LOGS_NAME);
     return logs_buf;
 }
 
 /** Return the fonts directory path in static storage. */
-const char *VexHome_fonts() {
+const utf8 *VexHome_fonts() {
     build_path(fonts_buf, FONTS_NAME);
     return fonts_buf;
 }
 
 /** Return the placeholder-assets directory path in static storage. */
-const char *VexHome_placeholder() {
+const utf8 *VexHome_placeholder() {
     build_path(placeholder_buf, PLACEHOLDER);
     return placeholder_buf;
 }
 
 /** Return the cache directory path for a subsystem, or the shared cache root when null/empty. */
-const char *VexHome_cache(const char *subsystem) {
+const utf8 *VexHome_cache(const utf8 *subsystem) {
     build_cache_path(cache_buf, subsystem);
     return cache_buf;
 }
 
 /** Return the subsystem cache's dictionary.ini path in static storage. */
-const char *VexHome_cacheIndex(const char *subsystem) {
-    const char *cache_dir = VexHome_cache(subsystem);
+const utf8 *VexHome_cacheIndex(const utf8 *subsystem) {
+    const utf8 *cache_dir = VexHome_cache(subsystem);
     snprintf(cache_index_buf, FILE_PATH_MAX, "%s/%s", cache_dir, INDEX_FILE);
     return cache_index_buf;
 }
 
 /** Ensure the subsystem cache directory and create its index only when absent. */
-bool VexHome_cacheEnsure(const char *subsystem) {
-    const char *cache_dir = VexHome_cache(subsystem);
+bool VexHome_cacheEnsure(const utf8 *subsystem) {
+    const utf8 *cache_dir = VexHome_cache(subsystem);
     if (!File_mkdirs(cache_dir))
         return false;
 
-    const char *index_path = VexHome_cacheIndex(subsystem);
+    const utf8 *index_path = VexHome_cacheIndex(subsystem);
     if (File_exists(index_path))
         return true;
 
@@ -206,16 +208,16 @@ bool VexHome_cacheEnsure(const char *subsystem) {
     if (!f)
         return false;
 
-    time_t now = time(nullptr);
+    timestamp now = time(nullptr);
     struct tm tm_buf;
     localtime_r(&now, &tm_buf);
-    char date_buf[32];
+    utf8 date_buf[32];
     strftime(date_buf, sizeof(date_buf), "%Y-%m-%d", &tm_buf);
 
-    const char *sub = subsystem ? subsystem : "";
-    char content[256];
+    const utf8 *sub = subsystem ? subsystem : "";
+    utf8 content[256];
     snprintf(content, sizeof(content),
-             "# vexgraph cache index — created by VexHome_cacheEnsure\n"
+             "# vexgraph cache index, created by VexHome_cacheEnsure\n"
              "[cache]\n"
              "subsystem = %s\n"
              "created = %s\n"
@@ -249,7 +251,7 @@ bool VexHome_ensure() {
 }
 
 /** Ensure the home layout and return the engine log path within its logs directory. */
-const char *VexHome_defaultLogPath() {
+const utf8 *VexHome_defaultLogPath() {
     VexHome_ensure();
     snprintf(logs_buf, FILE_PATH_MAX, "%s/%s", VexHome_logs(), LOG_FILE);
     return logs_buf;

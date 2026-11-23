@@ -7,11 +7,13 @@
 #include "input/gesture.h"
 #include "input/gamepad.h"
 
-// input/hardware_event.h — Unified Hardware Event Multiplexer.
-//
-// Unifies disparate hardware inputs (standard keyboards, musical piano keys,
-// DJ turntables, trackpad multi-touch gestures, and game controllers) into
-// a single, fixed-size discriminated event structure.
+/**
+ * input/hardware_event.h, Unified Hardware Event Multiplexer.
+ *
+ * Unifies disparate hardware inputs (standard keyboards, musical piano keys,
+ * DJ turntables, trackpad multi-touch gestures, and game controllers) into
+ * a single, fixed-size discriminated event structure.
+ */
 
 typedef enum HardwareEventType {
     HW_EVENT_NONE = 0,
@@ -33,7 +35,7 @@ typedef struct HardwareEvent {
     } data;
 } HardwareEvent;
 
-// Event constructors / factory helpers
+/** Event constructors / factory helpers */
 HardwareEvent HardwareEvent_makePiano(u32 devId, PianoKeyEvent piano);
 HardwareEvent HardwareEvent_makeTurntable(u32 devId, TurntableEvent tt);
 HardwareEvent HardwareEvent_makeGesture(u32 devId, GestureEvent gesture);

@@ -3,10 +3,12 @@
 
 #include "vex.h"
 
-// input/piano_key.h — Musical / MIDI Keyboard Pitch & Event Model.
-//
-// Represents musical keyboard input, MIDI note numbers (0..127), tuning frequencies,
-// polyphonic key velocity, channel pressure, pitch bend, and sustain pedal.
+/**
+ * input/piano_key.h, Musical / MIDI Keyboard Pitch & Event Model.
+ *
+ * Represents musical keyboard input, MIDI note numbers (0..127), tuning frequencies,
+ * polyphonic key velocity, channel pressure, pitch bend, and sustain pedal.
+ */
 
 #define PIANO_MAX_NOTES 128
 #define PIANO_A4_NOTE   69
@@ -28,13 +30,13 @@ typedef enum PianoPitchClass {
 } PianoPitchClass;
 
 typedef struct PianoKeyEvent {
-    u8  note;        // 0..127 (MIDI standard; 60 = Middle C / C4)
-    u8  channel;     // 0..15 MIDI channel
-    bool     isDown;      // true = Note On, false = Note Off
-    f32    velocity;    // Normalized strike velocity [0.0, 1.0]
-    f32    pressure;    // Polyphonic aftertouch [0.0, 1.0]
-    f32    pitchBend;   // [-1.0, +1.0]
-    u64 timestampUs; // Microsecond timestamp
+    u8  note; /** 0..127 (MIDI standard; 60 = Middle C / C4) */
+    u8  channel; /** 0..15 MIDI channel */
+    bool     isDown; /** true = Note On, false = Note Off */
+    f32    velocity; /** Normalized strike velocity [0.0, 1.0] */
+    f32    pressure; /** Polyphonic aftertouch [0.0, 1.0] */
+    f32    pitchBend; /** [-1.0, +1.0] */
+    u64 timestampUs; /** Microsecond timestamp */
 } PianoKeyEvent;
 
 static inline PianoKeyEvent PianoKeyEvent_3(u8 note, bool isDown, f32 velocity) {
@@ -43,34 +45,40 @@ static inline PianoKeyEvent PianoKeyEvent_3(u8 note, bool isDown, f32 velocity) 
 #define PianoKeyEvent(...) CONSTRUCTOR_DISPATCH(PianoKeyEvent, __VA_ARGS__)
 ;;SETTER
 static inline fn PianoKeyEvent_setNote(PianoKeyEvent *event, u8 note) {
-    if (event) (*event).note = note;
+    if (event)
+        (*event).note = note;
 }
 ;;SETTER
 static inline fn PianoKeyEvent_setDown(PianoKeyEvent *event, bool isDown) {
-    if (event) (*event).isDown = isDown;
+    if (event)
+        (*event).isDown = isDown;
 }
 ;;SETTER
 static inline fn PianoKeyEvent_setVelocity(PianoKeyEvent *event, f32 velocity) {
-    if (event) (*event).velocity = velocity;
+    if (event)
+        (*event).velocity = velocity;
 }
 
 typedef struct PianoState {
-    f32    velocities[PIANO_MAX_NOTES]; // 0.0 if not pressed
-    f32    pressures[PIANO_MAX_NOTES];  // Aftertouch per key
+    f32    velocities[PIANO_MAX_NOTES]; /** 0.0 if not pressed */
+    f32    pressures[PIANO_MAX_NOTES]; /** Aftertouch per key */
     u32 activeNotesCount;
-    f32    pitchBend;                   // Current pitch wheel bend [-1.0, 1.0]
-    f32    modWheel;                    // CC 1 modulation [0.0, 1.0]
-    bool     sustainPedal;                // CC 64 damper pedal
+    f32    pitchBend; /** Current pitch wheel bend [-1.0, 1.0] */
+    f32    modWheel; /** CC 1 modulation [0.0, 1.0] */
+    bool     sustainPedal; /** CC 64 damper pedal */
 } PianoState;
 
-// Note tuning and name calculations
+/** Note tuning and name calculations */
 f32           PianoKey_frequency(u8 note);
-static inline f32 PianoKey_equal_temperament_hz(u8 note) { return PianoKey_frequency(note); }
+static inline f32 PianoKey_equal_temperament_hz(u8 note)
+{
+    return PianoKey_frequency(note);
+}
 PianoPitchClass PianoKey_pitchClass(u8 note);
 i32         PianoKey_octave(u8 note);
-fn            PianoKey_noteName(u8 note, char *dest, bytes maxLen);
+fn            PianoKey_noteName(u8 note, utf8 *dest, bytes maxLen);
 
-// State container management
+/** State container management */
 PianoState PianoState_0();
 #define PianoState(...) CONSTRUCTOR_DISPATCH(PianoState, __VA_ARGS__)
 fn PianoState_processEvent(PianoState *state, PianoKeyEvent event);

@@ -3,13 +3,15 @@
 
 #include "vex.h"
 
-// math/strict_math.h — Strict IEEE 754 Math Engine.
-//
-// Single Class Per File Law: StrictMath.
-//
-// Full-precision, strictly IEEE 754-compliant f32ing-point routines for
-// physics simulations, celestial mechanics, exact trajectory integration,
-// and collision manifolds. Guaranteed bit-level conformance and error bounds.
+/**
+ * math/strict_math.h, Strict IEEE 754 Math Engine.
+ *
+ * Single Class Per File Law: StrictMath.
+ *
+ * Full-precision, strictly IEEE 754-compliant f32ing-point routines for
+ * physics simulations, celestial mechanics, exact trajectory integration,
+ * and collision manifolds. Guaranteed bit-level conformance and error bounds.
+ */
 
 #define STRICT_MATH_PI         3.14159265358979323846
 #define STRICT_MATH_HALF_PI    1.57079632679489661923
@@ -19,7 +21,7 @@
 #define STRICT_MATH_DEG_TO_RAD 0.01745329251994329577
 #define STRICT_MATH_RAD_TO_DEG 57.2957795130823208768
 
-// Single-precision strict routines
+/** Single-precision strict routines */
 f32 StrictMath_sin(f32 x);
 f32 StrictMath_cos(f32 x);
 f32 StrictMath_tan(f32 x);
@@ -41,7 +43,7 @@ f32 StrictMath_lerp(f32 a, f32 b, f32 t);
 f32 StrictMath_toRadians(f32 deg);
 f32 StrictMath_toDegrees(f32 rad);
 
-// d64-precision strict routines for celestial & large-world coordinates
+/** d64-precision strict routines for celestial & large-world coordinates */
 d64 StrictMath_sinD(d64 x);
 d64 StrictMath_cosD(d64 x);
 d64 StrictMath_tanD(d64 x);

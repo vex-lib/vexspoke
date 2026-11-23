@@ -1,21 +1,23 @@
-// input/key.c — keyboard state + event stream (Legacy: input/Key.java port).
-//
-// The state table is a static 512 x 40-byte arena — the C equivalent of the
-// legacy Arena.global() block, except it costs zero runtime allocation. Slot
-// layout matches legacy exactly plus the windowed-tap settlement fields:
-//   +0  pressTime (0 == up)        +8  lastReleaseTime
-//   +16 pendingUntil               +24 lastHoldDuration
-//   +32 taps (multi-tap counter)   +36 lastTapMods (4-bit wire mods)
-//   +37 longPressFired latch       +38 pad
-//
-// pendingUntil is the tap-sequence settlement instant: taps are OFFERED while
-// `now < pendingUntil` and settle (SINGLE/d64/TRIPLE) once it passes.
-// lastTapMods breaks the sequence when the modifier state changes between
-// presses. longPressFired is the one-shot hold latch, cleared on release.
-//
-// Producers (Thread 0) push packed events; Key_dispatchEvents() drains them
-// on the game thread. The ring is the same thread/ring MPMC the rest of the
-// engine talks through.
+/**
+ * input/key.c, keyboard state + event stream (Legacy: input/Key.java port).
+ *
+ * The state table is a static 512 x 40-byte arena, the C equivalent of the
+ * legacy Arena.global() block, except it costs zero runtime allocation. Slot
+ * layout matches legacy exactly plus the windowed-tap settlement fields:
+ * +0  pressTime (0 == up)        +8  lastReleaseTime
+ * +16 pendingUntil               +24 lastHoldDuration
+ * +32 taps (multi-tap counter)   +36 lastTapMods (4-bit wire mods)
+ * +37 longPressFired latch       +38 pad
+ *
+ * pendingUntil is the tap-sequence settlement instant: taps are OFFERED while
+ * `now < pendingUntil` and settle (SINGLE/d64/TRIPLE) once it passes.
+ * lastTapMods breaks the sequence when the modifier state changes between
+ * presses. longPressFired is the one-shot hold latch, cleared on release.
+ *
+ * Producers (Thread 0) push packed events; Key_dispatchEvents() drains them
+ * on the game thread. The ring is the same thread/ring MPMC the rest of the
+ * engine talks through.
+ */
 
 #include "vex.h"
 #include "input/key.h"
@@ -25,7 +27,11 @@
 #include "time/nanotime.h"
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
+#include "input/key_internal.h"
+
+;;FINAL
 ;;DEFINITION
 /**
  * ============================================================================
@@ -35,8 +41,8 @@
  * arena (zero runtime allocation) holds press/release timestamps, tap
  * settlement state, and the one-shot i64-press latch, while a bounded MPMC
  * ring carries packed 16-byte InputEvents from the producer (Thread 0) to
- * Key_dispatchEvents on the game thread. Listener registries — one global
- * segment plus per-window rows keyed by opaque OS window id — grow
+ * Key_dispatchEvents on the game thread. Listener registries, one global
+ * segment plus per-window rows keyed by opaque OS window id, grow
  * exponentially, arena-backed, per the Dynamic Scalability & Anti-Hardcoding
  * Law. Tap sequences settle once now passes pendingUntil; a modifier change
  * between presses breaks the sequence.
@@ -122,15 +128,30 @@
 
 
 ;;GETTER
-static inline fn  (*KeyHandler_onCharTyped(const KeyHandler *s))(any self, u32 character) { return (*s).onCharTyped; }
+static inline fn  (*KeyHandler_onCharTyped(const KeyHandler *s))(any self, u32 character)
+{
+    return (*s).onCharTyped;
+}
 ;;GETTER
-static inline fn  (*KeyHandler_onKeyDown(const KeyHandler *s))(any self, i32 keyEvent, u64 exactNanos) { return (*s).onKeyDown; }
+static inline fn  (*KeyHandler_onKeyDown(const KeyHandler *s))(any self, i32 keyEvent, u64 exactNanos)
+{
+    return (*s).onKeyDown;
+}
 ;;GETTER
-static inline fn  (*KeyHandler_onKeyRepeat(const KeyHandler *s))(any self, i32 keyEvent, u64 exactNanos) { return (*s).onKeyRepeat; }
+static inline fn  (*KeyHandler_onKeyRepeat(const KeyHandler *s))(any self, i32 keyEvent, u64 exactNanos)
+{
+    return (*s).onKeyRepeat;
+}
 ;;GETTER
-static inline fn  (*KeyHandler_onKeyUp(const KeyHandler *s))(any self, i32 keyEvent, u64 exactNanos) { return (*s).onKeyUp; }
+static inline fn  (*KeyHandler_onKeyUp(const KeyHandler *s))(any self, i32 keyEvent, u64 exactNanos)
+{
+    return (*s).onKeyUp;
+}
 ;;GETTER
-static inline any KeyHandler_self(const KeyHandler *s) { return (*s).self; }
+static inline any KeyHandler_self(const KeyHandler *s)
+{
+    return (*s).self;
+}
 
 #define KEY_COUNT 512
 ;;INTENTION("fixed KEY_COUNT: the GLFW-style keycode domain is a hardware enum (0..511), not a workload ceiling")
@@ -138,50 +159,68 @@ static inline any KeyHandler_self(const KeyHandler *s) { return (*s).self; }
 #define QUEUE_CAPACITY 1024
 ;;INTENTION("fixed input ring: a bounded hot-path sync budget; MPMC ring growth is a separate follow-up per the Dynamic Scalability & Anti-Hardcoding Law")
 
-// One queued event: the legacy 64-bit packing plus the window it belongs to.
-typedef struct {
-    u64 packed;
-    u32 windowId;
-    u32 pad;
-} InputEvent;
-
 _Static_assert(sizeof(InputEvent) == 16, "input event must stay 16 Bytes");
 
-typedef struct {
-    u64 pressTime;
-    u64 lastReleaseTime;
-    u64 pendingUntil;     // tap window close; taps settle once now >= pendingUntil
-    u64 lastHoldDuration;
-    i32 taps;
-    u8 lastTapMods;       // wire modifier mask at last press (change breaks sequence)
-    u8 longPressFired;    // one-shot LONG_PRESS latch, cleared on release
-    u8 pad[2];            // alignment padding
-} KeySlot;
-
 ;;SETTER
-static inline fn KeySlot_setLastHoldDuration(KeySlot *s, u64 v) { (*s).lastHoldDuration = v; }
+static inline fn KeySlot_setLastHoldDuration(KeySlot *s, u64 v)
+{
+    (*s).lastHoldDuration = v;
+}
 ;;GETTER
-static inline u64 KeySlot_lastReleaseTime(const KeySlot *s) { return (*s).lastReleaseTime; }
+static inline u64 KeySlot_lastReleaseTime(const KeySlot *s)
+{
+    return (*s).lastReleaseTime;
+}
 ;;SETTER
-static inline fn KeySlot_setLastReleaseTime(KeySlot *s, u64 v) { (*s).lastReleaseTime = v; }
+static inline fn KeySlot_setLastReleaseTime(KeySlot *s, u64 v)
+{
+    (*s).lastReleaseTime = v;
+}
 ;;GETTER
-static inline u8 KeySlot_lastTapMods(const KeySlot *s) { return (*s).lastTapMods; }
+static inline u8 KeySlot_lastTapMods(const KeySlot *s)
+{
+    return (*s).lastTapMods;
+}
 ;;SETTER
-static inline fn KeySlot_setLastTapMods(KeySlot *s, u8 v) { (*s).lastTapMods = v; }
+static inline fn KeySlot_setLastTapMods(KeySlot *s, u8 v)
+{
+    (*s).lastTapMods = v;
+}
 ;;SETTER
-static inline fn KeySlot_setLongPressFired(KeySlot *s, u8 v) { (*s).longPressFired = v; }
+static inline fn KeySlot_setLongPressFired(KeySlot *s, u8 v)
+{
+    (*s).longPressFired = v;
+}
 ;;GETTER
-static inline u64 KeySlot_pendingUntil(const KeySlot *s) { return (*s).pendingUntil; }
+static inline u64 KeySlot_pendingUntil(const KeySlot *s)
+{
+    return (*s).pendingUntil;
+}
 ;;SETTER
-static inline fn KeySlot_setPendingUntil(KeySlot *s, u64 v) { (*s).pendingUntil = v; }
+static inline fn KeySlot_setPendingUntil(KeySlot *s, u64 v)
+{
+    (*s).pendingUntil = v;
+}
 ;;GETTER
-static inline u64 KeySlot_pressTime(const KeySlot *s) { return (*s).pressTime; }
+static inline u64 KeySlot_pressTime(const KeySlot *s)
+{
+    return (*s).pressTime;
+}
 ;;SETTER
-static inline fn KeySlot_setPressTime(KeySlot *s, u64 v) { (*s).pressTime = v; }
+static inline fn KeySlot_setPressTime(KeySlot *s, u64 v)
+{
+    (*s).pressTime = v;
+}
 ;;GETTER
-static inline i32 KeySlot_taps(const KeySlot *s) { return (*s).taps; }
+static inline i32 KeySlot_taps(const KeySlot *s)
+{
+    return (*s).taps;
+}
 ;;SETTER
-static inline fn KeySlot_setTaps(KeySlot *s, i32 v) { (*s).taps = v; }
+static inline fn KeySlot_setTaps(KeySlot *s, i32 v)
+{
+    (*s).taps = v;
+}
 
 
 _Static_assert(sizeof(KeySlot) == 40, "key slot must stay 40 Bytes");
@@ -190,60 +229,88 @@ static KeySlot s_slots[KEY_COUNT];
 static RingBuffer s_queue;
 static bool s_ready = false;
 
-// keytryer (do not remove this comment)
+/** keytryer (do not remove this comment) */
 
-// --- PRIVATE HELPERS: growable listener registries ---
-// The Dynamic Scalability & Anti-Hardcoding Law: registries start at zero
-// allocations and d64 exponentially, arena-backed. windowId is an opaque
-// OS tag (0 = FOCUS_BROADCAST, reserved, never attached); broadcast events
-// fan _out to every attached row.
-typedef struct WinRow {
-    u32 windowId;
-    const KeyHandler **items;  // arena-allocated segment, doubling
-    i32 count;
-    i32 cap;
-} WinRow;
-
-;;GETTER
-static inline i32 *WinRow_capMut(WinRow *s) { return &(*s).cap; }
-;;SETTER
-static inline fn WinRow_setCap(WinRow *s, i32 v) { (*s).cap = v; }
-;;GETTER
-static inline i32 WinRow_count(const WinRow *s) { return (*s).count; }
-;;GETTER
-static inline i32 *WinRow_countMut(WinRow *s) { return &(*s).count; }
-;;SETTER
-static inline fn WinRow_setCount(WinRow *s, i32 v) { (*s).count = v; }
-;;GETTER
-static inline const KeyHandler ** WinRow_items(const WinRow *s) { return (*s).items; }
-;;GETTER
-static inline const KeyHandler ** *WinRow_itemsMut(WinRow *s) { return &(*s).items; }
-;;SETTER
-static inline fn WinRow_setItems(WinRow *s, const KeyHandler ** v) { (*s).items = v; }
-;;SETTER
-static inline fn WinRow_setWindowId(WinRow *s, u32 v) { (*s).windowId = v; }
+/**
+ * --- PRIVATE HELPERS: growable listener registries ---
+ * The Dynamic Scalability & Anti-Hardcoding Law: registries start at zero
+ * allocations and d64 exponentially, arena-backed. windowId is an opaque
+ * OS tag (0 = FOCUS_BROADCAST, reserved, never attached); broadcast events
+ * fan _out to every attached row.
+ */
 
 
-static const KeyHandler **s_listeners = nullptr;  // global listener segment
+;;GETTER
+static inline i32 *WinRow_capMut(WinRow *s)
+{
+    return &(*s).cap;
+}
+;;SETTER
+static inline fn WinRow_setCap(WinRow *s, i32 v)
+{
+    (*s).cap = v;
+}
+;;GETTER
+static inline i32 WinRow_count(const WinRow *s)
+{
+    return (*s).count;
+}
+;;GETTER
+static inline i32 *WinRow_countMut(WinRow *s)
+{
+    return &(*s).count;
+}
+;;SETTER
+static inline fn WinRow_setCount(WinRow *s, i32 v)
+{
+    (*s).count = v;
+}
+;;GETTER
+static inline const KeyHandler ** WinRow_items(const WinRow *s)
+{
+    return (*s).items;
+}
+;;GETTER
+static inline const KeyHandler ** *WinRow_itemsMut(WinRow *s)
+{
+    return &(*s).items;
+}
+;;SETTER
+static inline fn WinRow_setItems(WinRow *s, const KeyHandler ** v)
+{
+    (*s).items = v;
+}
+;;SETTER
+static inline fn WinRow_setWindowId(WinRow *s, u32 v)
+{
+    (*s).windowId = v;
+}
+
+
+static const KeyHandler **s_listeners = nullptr; /** global listener segment */
 static i32 s_listenerCount = 0;
 static i32 s_listenerCap = 0;
 
-static WinRow *s_rows = nullptr;  // growable window-row table
+static WinRow *s_rows = nullptr; /** growable window-row table */
 static i32 s_rowCount = 0;
 static i32 s_rowCap = 0;
 
-// Grow a handler segment to at least `needed` slots. On OOM the segment is
-// left untouched and the registration is silently dropped (legacy parity).
-// Row structs move when the row TABLE grows, so their ITEM segments are
-// separate arena blocks: item pointers survive, row pointers do not — always
-// re-derive rows through rowFor() after any attach/detach.
+/**
+ * Grow a handler segment to at least `needed` slots. On OOM the segment is
+ * left untouched and the registration is silently dropped (legacy parity).
+ * Row structs move when the row TABLE grows, so their ITEM segments are
+ * separate arena blocks: item pointers survive, row pointers do not, always
+ * re-derive rows through rowFor() after any attach/detach.
+ */
 static bool growSegment(const KeyHandler ***items, i32 *cap, i32 needed) {
-    if (needed <= *cap) return true;
+    if (needed <= *cap)
+        return true;
     i32 newCap = (*cap == 0) ? 16 : *cap * 2;
     while (newCap < needed) newCap *= 2;
     const KeyHandler **nb = (const KeyHandler**) Memory_alloc(
-        TYPE_INT_POINTER, (bytes) newCap * sizeof(KeyHandler*));
-    if (nb == nullptr) return false;
+        TYPE_INT_POINTER, Vexspoke_arena(), (bytes) newCap * sizeof(KeyHandler*));
+    if (nb == nullptr)
+        return false;
     if (*items != nullptr && *cap > 0)
         memcpy(nb, *items, (bytes) *cap * sizeof(KeyHandler*));
     *items = nb;
@@ -251,14 +318,16 @@ static bool growSegment(const KeyHandler ***items, i32 *cap, i32 needed) {
     return true;
 }
 
-// Grow the window-row table to at least `needed` rows (doubling, cold 8).
+/** Grow the window-row table to at least `needed` rows (doubling, cold 8). */
 static bool growRows(i32 needed) {
-    if (needed <= s_rowCap) return true;
+    if (needed <= s_rowCap)
+        return true;
     i32 newCap = (s_rowCap == 0) ? 8 : s_rowCap * 2;
     while (newCap < needed) newCap *= 2;
-    WinRow *nb = (WinRow*) Memory_alloc(TYPE_INT_POINTER,
+    WinRow *nb = (WinRow*) Memory_alloc(TYPE_INT_POINTER, Vexspoke_arena(),
         (bytes) newCap * sizeof(WinRow));
-    if (nb == nullptr) return false;
+    if (nb == nullptr)
+        return false;
     if (s_rows != nullptr && s_rowCap > 0)
         memcpy(nb, s_rows, (bytes) s_rowCap * sizeof(WinRow));
     s_rows = nb;
@@ -266,7 +335,7 @@ static bool growRows(i32 needed) {
     return true;
 }
 
-// Find the row for an opaque OS window id, or NULL when not attached.
+/** Find the row for an opaque OS window id, or NULL when not attached. */
 static WinRow *rowFor(u32 windowId) {
     for (i32 i = 0; i < s_rowCount; i++)
         if (s_rows[i].windowId == windowId)
@@ -274,8 +343,8 @@ static WinRow *rowFor(u32 windowId) {
     return nullptr;
 }
 
-// O(1) name table; designated initializers leave every other slot nullptr.
-static const char *const s_names[KEY_COUNT] = {
+/** O(1) name table; designated initializers leave every other slot nullptr. */
+static const utf8 *const s_names[KEY_COUNT] = {
     [KEY_SPACE] = "Space",            [KEY_APOSTROPHE] = "Apostrophe",
     [KEY_COMMA] = "Comma",            [KEY_MINUS] = "Minus",
     [KEY_PERIOD] = "Period",          [KEY_SLASH] = "Slash",
@@ -331,28 +400,35 @@ static const char *const s_names[KEY_COUNT] = {
 };
 
 fn Key_init() {
-    if (s_ready) return;
+    if (s_ready)
+        return;
     NanoTime_init();
     s_queue = RingBuffer(sizeof(InputEvent), QUEUE_CAPACITY);
-    if (s_queue.slots == nullptr) return;
+    if (s_queue.slots == nullptr)
+        return;
     memset(s_slots, 0, sizeof(s_slots));
     s_ready = true;
 }
 
 fn Key_shutdown() {
-    if (!s_ready) return;
+    if (!s_ready)
+        return;
     RingBuffer_shutdown(&s_queue);
     s_ready = false;
 }
 
 fn Key_addListener(const KeyHandler *listener) {
-    if (listener == nullptr) return;
-    if (!growSegment(&s_listeners, &s_listenerCap, s_listenerCount + 1)) return;
+    if (listener == nullptr)
+        return;
+    if (!growSegment(&s_listeners, &s_listenerCap, s_listenerCount + 1))
+        return;
     s_listeners[s_listenerCount++] = listener;
 }
 
-// Swap-remove: order is not part of the contract, so the last slot fills the
-// hole in O(1). Returns true if the listener was found and removed.
+/**
+ * Swap-remove: order is not part of the contract, so the last slot fills the
+ * hole in O(1). Returns true if the listener was found and removed.
+ */
 bool Key_removeListener(const KeyHandler *listener) {
     for (i32 i = 0; i < s_listenerCount; i++) {
         if (s_listeners[i] == listener) {
@@ -364,24 +440,29 @@ bool Key_removeListener(const KeyHandler *listener) {
 }
 
 fn Key_attachWindow(u32 windowId, const KeyHandler *listener) {
-    if (listener == nullptr || windowId == 0) return;
+    if (listener == nullptr || windowId == 0)
+        return;
     WinRow *row = rowFor(windowId);
     if (row == nullptr) {
-        if (!growRows(s_rowCount + 1)) return;
+        if (!growRows(s_rowCount + 1))
+            return;
         row = &s_rows[s_rowCount++];
         WinRow_setWindowId(row, windowId);
         WinRow_setItems(row, nullptr);
         WinRow_setCount(row, 0);
         WinRow_setCap(row, 0);
     }
-    if (!growSegment(WinRow_itemsMut(row), WinRow_capMut(row), WinRow_count(row) + 1)) return;
+    if (!growSegment(WinRow_itemsMut(row), WinRow_capMut(row), WinRow_count(row) + 1))
+        return;
     WinRow_items(row)[(*WinRow_countMut(row))++] = listener;
 }
 
 bool Key_detachWindow(u32 windowId, const KeyHandler *listener) {
-    if (listener == nullptr || windowId == 0) return false;
+    if (listener == nullptr || windowId == 0)
+        return false;
     WinRow *row = rowFor(windowId);
-    if (row == nullptr) return false;
+    if (row == nullptr)
+        return false;
     for (i32 i = 0; i < WinRow_count(row); i++) {
         if (WinRow_items(row)[i] == listener) {
             WinRow_setCount(row, WinRow_count(row) - 1u);
@@ -393,49 +474,56 @@ bool Key_detachWindow(u32 windowId, const KeyHandler *listener) {
 }
 
 fn Key_detachWindowAll(u32 windowId) {
-    if (windowId == 0) return;
+    if (windowId == 0)
+        return;
     WinRow *row = rowFor(windowId);
     if (row != nullptr)
         WinRow_setCount(row, 0);
 }
 
-// Modifier snapshot from live state, packed into the wire-format nibble.
+/** Modifier snapshot from live state, packed into the wire-format nibble. */
 static i32 modifierMask() {
     i32 mods = 0;
-    if (Key_isDown(KEY_LEFT_SHIFT) || Key_isDown(KEY_RIGHT_SHIFT)) mods |= 1;
-    if (Key_isDown(KEY_LEFT_CONTROL) || Key_isDown(KEY_RIGHT_CONTROL)) mods |= 2;
-    if (Key_isDown(KEY_LEFT_ALT) || Key_isDown(KEY_RIGHT_ALT)) mods |= 4;
-    if (Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER)) mods |= 8;
+    if (Key_isDown(KEY_LEFT_SHIFT) || Key_isDown(KEY_RIGHT_SHIFT))
+        mods |= 1;
+    if (Key_isDown(KEY_LEFT_CONTROL) || Key_isDown(KEY_RIGHT_CONTROL))
+        mods |= 2;
+    if (Key_isDown(KEY_LEFT_ALT) || Key_isDown(KEY_RIGHT_ALT))
+        mods |= 4;
+    if (Key_isDown(KEY_LEFT_SUPER) || Key_isDown(KEY_RIGHT_SUPER))
+        mods |= 8;
     return mods;
 }
 
-// Engine-epoch micros truncated to the 46-bit carrier field.
+/** Engine-epoch micros truncated to the 46-bit carrier field. */
 static u64 epochMicros() {
     return (NanoTime_elapsedNanos() / 1000ULL) & 0x3FFFFFFFFFFFULL;
 }
 
 fn Key_pushEvent(u32 windowId, i32 keyCode, i32 action, u64 tapWindowNanos) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return;
-    if (!s_ready) Key_init();
-    if (!s_ready) return;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return;
+    if (!s_ready)
+        Key_init();
+    if (!s_ready)
+        return;
 
     KeySlot *slot = &s_slots[keyCode];
     u64 now = NanoTime_now();
 
     if (action == KEY_ACTION_DOWN) {
         if (KeySlot_pressTime(slot) != 0) {
-            // Already down: OS auto-repeat. Forward as repeat, state untouched.
-            InputEvent ev = { .packed = (epochMicros() << 18)
-                                       | (((u64)modifierMask() & 0xF) << 14)
-                                       | (((u64)keyCode & 0xFFF) << 2)
-                                       | KEY_ACTION_REPEAT,
-                              .windowId = windowId, .pad = 0 };
+            InputEvent ev;
+            ev.packed = (epochMicros() << 18)
+                      | (((u64)modifierMask() & 0xF) << 14)
+                      | (((u64)keyCode & 0xFFF) << 2)
+                      | KEY_ACTION_REPEAT;
+            ev.windowId = windowId;
+            ev.pad = 0;
             RingBuffer_push(&s_queue, &ev);
             return;
         }
         u64 lastRelease = KeySlot_lastReleaseTime(slot);
-        // A modifier-state change since the last press breaks the sequence:
-        // different modifiers => a fresh tap, never an upgrade to d64/triple.
         u8 modsNow = (u8)(modifierMask() & 0xF);
         if (lastRelease != 0 && (now - lastRelease) < tapWindowNanos
             && KeySlot_lastTapMods(slot) == modsNow)
@@ -450,31 +538,41 @@ fn Key_pushEvent(u32 windowId, i32 keyCode, i32 action, u64 tapWindowNanos) {
             KeySlot_setLastHoldDuration(slot, now - KeySlot_pressTime(slot));
         KeySlot_setLastReleaseTime(slot, now);
         KeySlot_setPressTime(slot, 0);
-        KeySlot_setLongPressFired(slot, 0); // release clears the one-shot hold latch
+        KeySlot_setLongPressFired(slot, 0);
     }
 
-    InputEvent ev = { .packed = (epochMicros() << 18)
-                               | (((u64)modifierMask() & 0xF) << 14)
-                               | (((u64)keyCode & 0xFFF) << 2)
-                               | ((u64)action & 0x3),
-                      .windowId = windowId, .pad = 0 };
+    InputEvent ev;
+    ev.packed = (epochMicros() << 18)
+              | (((u64)modifierMask() & 0xF) << 14)
+              | (((u64)keyCode & 0xFFF) << 2)
+              | ((u64)action & 0x3);
+    ev.windowId = windowId;
+    ev.pad = 0;
     RingBuffer_push(&s_queue, &ev);
 }
 
 fn Key_pushCharEvent(u32 windowId, u32 c) {
-    if (!s_ready) Key_init();
-    if (!s_ready) return;
-    InputEvent ev = { .packed = (epochMicros() << 18) | (((u64)c & 0xFFFF) << 2) | 3ULL,
-                      .windowId = windowId, .pad = 0 };
+    if (!s_ready)
+        Key_init();
+    if (!s_ready)
+        return;
+    InputEvent ev;
+    ev.packed = (epochMicros() << 18) | (((u64)c & 0xFFFF) << 2) | 3ULL;
+    ev.windowId = windowId;
+    ev.pad = 0;
     RingBuffer_push(&s_queue, &ev);
 }
 
-// Deliver one event to a scoped listener list. windowId 0 (FOCUS_BROADCAST)
-// is reserved and never attached; broadcast events fan _out to every row.
+/**
+ * Deliver one event to a scoped listener list. windowId 0 (FOCUS_BROADCAST)
+ * is reserved and never attached; broadcast events fan _out to every row.
+ */
 static fn deliverToWindow(u32 windowId, i32 action, i32 keyEvent, u64 exactNanos) {
-    if (windowId == 0) return;
+    if (windowId == 0)
+        return;
     WinRow *row = rowFor(windowId);
-    if (row == nullptr) return;
+    if (row == nullptr)
+        return;
     for (i32 i = 0; i < WinRow_count(row); i++) {
         const KeyHandler *l = WinRow_items(row)[i];
         any self = KeyHandler_self(l);
@@ -487,11 +585,13 @@ static fn deliverToWindow(u32 windowId, i32 action, i32 keyEvent, u64 exactNanos
     }
 }
 
-// Deliver a typed character to one window's scoped list.
+/** Deliver a typed character to one window's scoped list. */
 static fn deliverChar(u32 windowId, u32 c) {
-    if (windowId == 0) return;
+    if (windowId == 0)
+        return;
     WinRow *row = rowFor(windowId);
-    if (row == nullptr) return;
+    if (row == nullptr)
+        return;
     for (i32 i = 0; i < WinRow_count(row); i++) {
         const KeyHandler *l = WinRow_items(row)[i];
         if (KeyHandler_onCharTyped(l))
@@ -500,7 +600,8 @@ static fn deliverChar(u32 windowId, u32 c) {
 }
 
 fn Key_dispatchEvents() {
-    if (!s_ready) return;
+    if (!s_ready)
+        return;
 
     InputEvent ev;
     while (RingBuffer_pop(&s_queue, &ev)) {
@@ -509,7 +610,7 @@ fn Key_dispatchEvents() {
         u64 exactNanos = NanoTime_startNanos()
                             + (((packed >> 18) & 0x3FFFFFFFFFFFULL) * 1000ULL);
 
-        if (action == 3) { // char event
+        if (action == 3) {
             u32 c = (u32)((packed >> 2) & 0xFFFF);
             for (i32 i = 0; i < s_listenerCount; i++)
                 if (KeyHandler_onCharTyped(s_listeners[i]))
@@ -527,14 +628,16 @@ fn Key_dispatchEvents() {
         i32 modifiers = (i32)((packed >> 14) & 0xF);
 
         i32 mappedMods = 0;
-        if ((modifiers & 1) != 0) mappedMods |= KEY_MOD_SHIFT;
-        if ((modifiers & 2) != 0) mappedMods |= KEY_MOD_CONTROL;
-        if ((modifiers & 4) != 0) mappedMods |= KEY_MOD_OPTION;
-        if ((modifiers & 8) != 0) mappedMods |= KEY_MOD_COMMAND;
+        if ((modifiers & 1) != 0)
+            mappedMods |= KEY_MOD_SHIFT;
+        if ((modifiers & 2) != 0)
+            mappedMods |= KEY_MOD_CONTROL;
+        if ((modifiers & 4) != 0)
+            mappedMods |= KEY_MOD_OPTION;
+        if ((modifiers & 8) != 0)
+            mappedMods |= KEY_MOD_COMMAND;
         i32 keyEvent = keyCode | mappedMods;
 
-        // Global taps hear everything; window listeners only their own
-        // window (or broadcast).
         for (i32 i = 0; i < s_listenerCount; i++) {
             any self = KeyHandler_self(s_listeners[i]);
             if (action == KEY_ACTION_DOWN && KeyHandler_onKeyDown(s_listeners[i]))
@@ -554,22 +657,26 @@ fn Key_dispatchEvents() {
 }
 
 bool Key_isDown(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return false;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return false;
     return s_slots[keyCode].pressTime != 0;
 }
 
 u64 Key_pressTime(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return 0;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return 0;
     return s_slots[keyCode].pressTime;
 }
 
 u64 Key_lastReleaseTime(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return 0;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return 0;
     return s_slots[keyCode].lastReleaseTime;
 }
 
 u64 Key_lastHoldDurationNanos(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return 0;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return 0;
     return s_slots[keyCode].lastHoldDuration;
 }
 
@@ -589,17 +696,20 @@ u64 Key_durationSinceReleaseNanos(i32 keyCode) {
 }
 
 i32 Key_taps(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return 0;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return 0;
     return s_slots[keyCode].taps;
 }
 
 fn Key_resetTaps(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return;
     s_slots[keyCode].taps = 0;
 }
 
 KeyTapPhase Key_tapPhase(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return KEY_TAP_NONE;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return KEY_TAP_NONE;
     const KeySlot *slot = &s_slots[keyCode];
     if (KeySlot_taps(slot) == 0)
         return KEY_TAP_NONE;
@@ -613,12 +723,14 @@ KeyTapPhase Key_tapPhase(i32 keyCode) {
 }
 
 bool Key_isLongPressFired(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return false;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return false;
     return s_slots[keyCode].longPressFired != 0;
 }
 
 fn Key_setLongPressFired(i32 keyCode, bool fired) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return;
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return;
     s_slots[keyCode].longPressFired = (u8)(fired ? 1 : 0);
 }
 
@@ -642,8 +754,9 @@ bool Key_hasCommand(i32 keyEvent) {
     return (keyEvent & KEY_MOD_COMMAND) != 0;
 }
 
-const char *Key_name(i32 keyCode) {
-    if (keyCode < 0 || keyCode >= KEY_COUNT) return "";
-    const char *name = s_names[keyCode];
+const utf8 *Key_name(i32 keyCode) {
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return "";
+    const utf8 *name = s_names[keyCode];
     return name ? name : "";
 }

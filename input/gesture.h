@@ -3,10 +3,12 @@
 
 #include "vex.h"
 
-// input/gesture.h — Multi-Touch Trackpad & Gesture Hardware Model.
-//
-// Models trackpad pinch magnification, two-finger rotation, momentum scroll
-// inertia, and multi-finger directional swipes.
+/**
+ * input/gesture.h, Multi-Touch Trackpad & Gesture Hardware Model.
+ *
+ * Models trackpad pinch magnification, two-finger rotation, momentum scroll
+ * inertia, and multi-finger directional swipes.
+ */
 
 typedef enum GesturePhase {
     GESTURE_PHASE_NONE = 0,
@@ -27,11 +29,11 @@ typedef enum SwipeDirection {
 
 typedef struct GestureEvent {
     GesturePhase   phase;
-    vec2f            focalPoint;        // Normalized or pixel coordinate of gesture origin
-    f32          magnificationDelta;// Pinch scale delta (+ zoom in, - zoom out)
-    f32          rotationDeltaRad;  // Two-finger rotation angle in radians (+ CW, - CCW)
-    vec2f            scrollDelta;       // Smooth scroll delta (horizontal & vertical)
-    SwipeDirection swipe;             // Discrete multi-finger swipe if detected
+    vec2f            focalPoint; /** Normalized or pixel coordinate of gesture origin */
+    f32          magnificationDelta; /** Pinch scale delta (+ zoom in, - zoom out) */
+    f32          rotationDeltaRad; /** Two-finger rotation angle in radians (+ CW, - CCW) */
+    vec2f            scrollDelta; /** Smooth scroll delta (horizontal & vertical) */
+    SwipeDirection swipe; /** Discrete multi-finger swipe if detected */
     u64       timestampUs;
 } GestureEvent;
 
@@ -40,17 +42,19 @@ static inline GestureEvent GestureEvent_2(GesturePhase phase, f32 magnificationD
 }
 #define GestureEvent(...) CONSTRUCTOR_DISPATCH(GestureEvent, __VA_ARGS__)
 static inline fn GestureEvent_setPhase(GestureEvent *event, GesturePhase phase) {
-    if (event) (*event).phase = phase;
+    if (event)
+        (*event).phase = phase;
 }
 static inline fn GestureEvent_setMagnificationDelta(GestureEvent *event, f32 delta) {
-    if (event) (*event).magnificationDelta = delta;
+    if (event)
+        (*event).magnificationDelta = delta;
 }
 
 typedef struct GestureState {
-    f32  currentScale;       // Absolute accumulated zoom scale (default 1.0)
-    f32  currentRotationRad; // Absolute accumulated rotation
+    f32  currentScale; /** Absolute accumulated zoom scale (default 1.0) */
+    f32  currentRotationRad; /** Absolute accumulated rotation */
     vec2f    focalPoint;
-    vec2f    scrollVelocity;     // Inertia velocity decay
+    vec2f    scrollVelocity; /** Inertia velocity decay */
     bool   isPinching;
     bool   isRotating;
 } GestureState;
