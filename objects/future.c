@@ -2,6 +2,9 @@
 #include "re.h"
 #include "objects/future.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
+
+#include "objects/objects_internal.h"
 
 ;;DEFINITION
 /**
@@ -50,26 +53,35 @@
  */
 
 
-// future.c — Asynchronous single-assignment Future object wrapper implementation.
-typedef struct Future {
-    atomic_bool isGiven;
-    u64    value;
-} Future;
+/** future.c, Asynchronous single-assignment Future object wrapper implementation. */
+
 
 ;;GETTER
-static inline const atomic_bool *Future_isGivenPtr(const Future *s) { return &(*s).isGiven; }
+static inline const atomic_bool *Future_isGivenPtr(const Future *s)
+{
+    return &(*s).isGiven;
+}
 ;;GETTER
-static inline atomic_bool *Future_isGivenMut(Future *s) { return &(*s).isGiven; }
+static inline atomic_bool *Future_isGivenMut(Future *s)
+{
+    return &(*s).isGiven;
+}
 ;;GETTER
-static inline u64 Future_value(const Future *s) { return (*s).value; }
+static inline u64 Future_value(const Future *s)
+{
+    return (*s).value;
+}
 ;;SETTER
-static inline fn Future_setValue(Future *s, u64 v) { (*s).value = v; }
+static inline fn Future_setValue(Future *s, u64 v)
+{
+    (*s).value = v;
+}
 
 
-// Allocates one unresolved future with a zero payload.
+/** Allocates one unresolved future with a zero payload. */
 Future *Future_0() {
     u64 type = Type_make(PROJ_VEXSPOKE, FORM_SINGLETON, ID_FUTURE) | WRAP2_FUTURE;
-    Future *future = Memory_alloc(type, sizeof(Future));
+    Future *future = Memory_alloc(type, Vexspoke_arena(), sizeof(Future));
     if (!future)
         return nullptr;
     atomic_init(Future_isGivenMut(future), false);
@@ -78,11 +90,13 @@ Future *Future_0() {
 }
 
 
-// Allocates count future records, copying init when supplied or zeroing otherwise.
+/** Allocates count future records, copying init when supplied or zeroing otherwise. */
 Future *Future_2(const Future *init, bytes count) {
-    if (count == 0) return nullptr;
-    Future *p = (Future*) Memory_alloc(TYPE_FUTURE_ARRAY, sizeof(Future) * count);
-    if (!p) return nullptr;
+    if (count == 0)
+        return nullptr;
+    Future *p = (Future*) Memory_alloc(TYPE_FUTURE_ARRAY, Vexspoke_arena(), sizeof(Future) * count);
+    if (!p)
+        return nullptr;
     if (init) {
         for (bytes i = 0; i < count; i++) p[i] = *init;
     } else {
@@ -90,27 +104,31 @@ Future *Future_2(const Future *init, bytes count) {
     }
     return p;
 }
-// Releases the allocation through the engine-owned Memory ABI.
+/** Releases the allocation through the engine-owned Memory ABI. */
 fn Future_free(Future *future) {
-    if (!future) return;
+    if (!future)
+        return;
     Memory_free(future);
 }
 
-// Reports whether the future's atomic fulfillment flag is set.
+/** Reports whether the future's atomic fulfillment flag is set. */
 bool Future_isGiven(const Future *future) {
-    if (!future) return false;
+    if (!future)
+        return false;
     return atomic_load_explicit(Future_isGivenPtr(future), memory_order_acquire);
 }
 
-// Returns the payload, or zero for a null future.
+/** Returns the payload, or zero for a null future. */
 u64 Future_get(const Future *future) {
-    if (!future) return 0;
+    if (!future)
+        return 0;
     return Future_value(future);
 }
 
-// Attempts one single-assignment fulfillment; returns false if already fulfilled.
+/** Attempts one single-assignment fulfillment; returns false if already fulfilled. */
 bool Future_setDesiredValue(Future *future, u64 value) {
-    if (!future) return false;
+    if (!future)
+        return false;
     bool expected = false;
     if (atomic_compare_exchange_strong_explicit(
             Future_isGivenMut(future), &expected, true,

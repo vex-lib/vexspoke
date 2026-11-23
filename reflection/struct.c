@@ -1,10 +1,11 @@
-// reflection/struct.c — the Struct metadata record ("struct { field }").
+/** reflection/struct.c, the Struct metadata record ("struct { field }"). */
 
 #include "vex.h"
 #include "reflection/struct.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -12,7 +13,7 @@
  * DEFINITION: Struct
  * ============================================================================
  * A named, ordered list of Fields held in a never-moved ChunkedList (page-sized
- * leaves) — data-oriented, growable, and address-stable. "struct { field }". The
+ * leaves), data-oriented, growable, and address-stable. "struct { field }". The
  * kind is the header typeId (TYPE_REFLECT_STRUCT); the Field rows inside carry no
  * header (a field is identified by its index here).
  *
@@ -31,7 +32,7 @@
  * STRUCT FIELDS (Mirroring reflection/struct.h):
  * ----------------------------------------------------------------------------
  *   Struct {
- *     char name[24];     // folded name (atom grammar)
+ *     utf8 name[24];     // folded name (atom grammar)
  *     u32 count;    // live fields (== row count)
  *     u32 size;     // entity row byte stride (0 = unknown)
  *     ChunkedList *fields; // never-moved Field rows
@@ -52,21 +53,45 @@
 
 
 ;;GETTER
-static inline u32 Struct_countRaw(const Struct *s) { return (*s).count; }
+static inline u32 Struct_countRaw(const Struct *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn Struct_setCount(Struct *s, u32 v) { (*s).count = v; }
+static inline fn Struct_setCount(Struct *s, u32 v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline ChunkedList * Struct_fields(const Struct *s) { return (*s).fields; }
+static inline ChunkedList * Struct_fields(const Struct *s)
+{
+    return (*s).fields;
+}
 ;;SETTER
-static inline fn Struct_setFields(Struct *s, ChunkedList * v) { (*s).fields = v; }
+static inline fn Struct_setFields(Struct *s, ChunkedList * v)
+{
+    (*s).fields = v;
+}
 ;;GETTER
-static inline char *Struct_nameMut(Struct *s) { return (*s).name; }
+static inline utf8 *Struct_nameMut(Struct *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline const char *Struct_name(const Struct *s) { return (*s).name; }
+static inline const utf8 *Struct_name(const Struct *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline u32 Struct_size(const Struct *s) { return (*s).size; }
+static inline u32 Struct_size(const Struct *s)
+{
+    return (*s).size;
+}
 ;;SETTER
-static inline fn Struct_setSizeRaw(Struct *s, u32 v) { (*s).size = v; }
+static inline fn Struct_setSizeRaw(Struct *s, u32 v)
+{
+    (*s).size = v;
+}
 
 static bool ensureFields(Struct *self) {
     if (Struct_fields(self))
@@ -78,12 +103,12 @@ static bool ensureFields(Struct *self) {
     return true;
 }
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
-bool Struct_init(Struct *self, const char *name) {
+bool Struct_init(Struct *self, const utf8 *name) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_STRUCT_NAME_BYTES];
+    utf8 folded[REFLECT_STRUCT_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(self, 0, sizeof(*self));
@@ -92,7 +117,7 @@ bool Struct_init(Struct *self, const char *name) {
 }
 
 Struct *Struct_0() {
-    Struct *self = (Struct*) Memory_alloc(TYPE_REFLECT_STRUCT, sizeof(Struct));
+    Struct *self = (Struct*) Memory_alloc(TYPE_REFLECT_STRUCT, Vexspoke_arena(), sizeof(Struct));
     if (self == nullptr)
         return nullptr;
     memset(self, 0, sizeof(*self));
@@ -103,8 +128,8 @@ Struct *Struct_0() {
     return self;
 }
 
-Struct *Struct_1(const char *name) {
-    Struct *self = (Struct*) Memory_alloc(TYPE_REFLECT_STRUCT, sizeof(Struct));
+Struct *Struct_1(const utf8 *name) {
+    Struct *self = (Struct*) Memory_alloc(TYPE_REFLECT_STRUCT, Vexspoke_arena(), sizeof(Struct));
     if (self == nullptr)
         return nullptr;
     if (!Struct_init(self, name)) {
@@ -122,7 +147,7 @@ fn Struct_free(Struct *self) {
     Memory_free(self);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 u64 Struct_kind(const Struct *self) {
     if (self == nullptr)
@@ -167,12 +192,12 @@ fn Struct_forEach(Struct *self, StructVisitFn fn, any userdata) {
     }
 }
 
-// SETTERS
+/** SETTERS */
 
-bool Struct_setName(Struct *self, const char *name) {
+bool Struct_setName(Struct *self, const utf8 *name) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_STRUCT_NAME_BYTES];
+    utf8 folded[REFLECT_STRUCT_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(Struct_nameMut(self), 0, sizeof ((Struct){0}).name);
@@ -185,9 +210,9 @@ fn Struct_setSize(Struct *self, u32 size) {
         Struct_setSizeRaw(self, size);
 }
 
-// GETTERS
+/** GETTERS */
 
-const char *Struct_getName(const Struct *self) {
+const utf8 *Struct_getName(const Struct *self) {
     return self ? Struct_name(self) : nullptr;
 }
 
@@ -205,9 +230,9 @@ bool Struct_isEmpty(const Struct *self) {
     return Struct_count(self) == 0u;
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
-fn Struct_toString(const Struct *self, char *dest, bytes cap, bool *outTruncated) {
+fn Struct_toString(const Struct *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
@@ -224,7 +249,7 @@ fn Struct_toString(const Struct *self, char *dest, bytes cap, bool *outTruncated
     }
 }
 
-fn Struct_toStringStruct(const Struct *self, char *dest, bytes cap, bool *outTruncated) {
+fn Struct_toStringStruct(const Struct *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)

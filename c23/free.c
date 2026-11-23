@@ -1,6 +1,6 @@
 #include "vex.h"
 #include "c23/free.h"
-#undef free // We need the real free() for Memory_free later if we call it directly, though we actually call Memory_free here.
+#undef free /** We need the real free() for Memory_free later if we call it directly, though we actually call Memory_free here. */
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
@@ -28,7 +28,7 @@
  * ============================================================================
  * The Relational Destructor Dispatcher.
  *
- * STRUCT FIELDS: none — procedural (operates on generic memory blocks via runtime type dispatch)
+ * STRUCT FIELDS: none, procedural (operates on generic memory blocks via runtime type dispatch)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -38,19 +38,16 @@
  */
 
 
-typedef struct DestructorEntry {
-    u64     typeId;
-    DestructorFn fn;
-} DestructorEntry;
+
 
 #define MAX_CUSTOM_DESTRUCTORS 64
 static DestructorEntry s_destructors[MAX_CUSTOM_DESTRUCTORS];
 static u32 s_destructorCount = 0;
 
-// Registers or replaces a custom destructor for a nonzero type ID when capacity permits.
+/** Registers or replaces a custom destructor for a nonzero type ID when capacity permits. */
 fn Destructor_register(u64 typeId, DestructorFn fn) {
-    if (fn == nullptr || typeId == 0) return;
-    // Check if already registered to update
+    if (fn == nullptr || typeId == 0)
+        return;
     for (u32 i = 0; i < s_destructorCount; i++) {
         if (s_destructors[i].typeId == typeId) {
             s_destructors[i].fn = fn;
@@ -64,7 +61,7 @@ fn Destructor_register(u64 typeId, DestructorFn fn) {
     }
 }
 
-// Returns the registered destructor for typeId, or nullptr when absent.
+/** Returns the registered destructor for typeId, or nullptr when absent. */
 DestructorFn Destructor_lookup(u64 typeId) {
     for (u32 i = 0; i < s_destructorCount; i++) {
         if (s_destructors[i].typeId == typeId) {
@@ -74,13 +71,13 @@ DestructorFn Destructor_lookup(u64 typeId) {
     return nullptr;
 }
 
-// Runs the matching registered destructor, then releases ptr through Memory_free.
+/** Runs the matching registered destructor, then releases ptr through Memory_free. */
 fn c23_free(any ptr) {
-    if (!ptr) return;
+    if (!ptr)
+        return;
 
     u64 typeId = Memory_type(ptr);
 
-    // 1. Dynamic destructor table lookup
     for (u32 i = 0; i < s_destructorCount; i++) {
         if (s_destructors[i].typeId == typeId) {
             if (s_destructors[i].fn != nullptr) {
@@ -90,7 +87,6 @@ fn c23_free(any ptr) {
         }
     }
 
-    // 2. Built-in type cases
     switch (typeId) {
         case TYPE_PROBABLE:
         case TYPE_PROBABLE_ARRAY:
@@ -100,6 +96,5 @@ fn c23_free(any ptr) {
             break;
     }
 
-    // Once the type-specific destructor finishes, we reclaim the raw block.
     Memory_free(ptr);
 }

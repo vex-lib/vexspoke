@@ -1,4 +1,4 @@
-// reflection/field.c — the Field metadata record ("field { variable }").
+/** reflection/field.c, the Field metadata record ("field { variable }"). */
 
 #include "vex.h"
 #include "reflection/field.h"
@@ -6,6 +6,7 @@
 #include "nio/mem.h"
 #include "struct/stride.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -60,38 +61,80 @@
 
 
 ;;GETTER
-static inline u32 Field_flags(const Field *s) { return (*s).flags; }
+static inline u32 Field_flags(const Field *s)
+{
+    return (*s).flags;
+}
 ;;SETTER
-static inline fn Field_setFlagsRaw(Field *s, u32 v) { (*s).flags = v; }
+static inline fn Field_setFlagsRaw(Field *s, u32 v)
+{
+    (*s).flags = v;
+}
 ;;GETTER
-static inline u32 Field_offset(const Field *s) { return (*s).offset; }
+static inline u32 Field_offset(const Field *s)
+{
+    return (*s).offset;
+}
 ;;SETTER
-static inline fn Field_setOffsetRaw(Field *s, u32 v) { (*s).offset = v; }
+static inline fn Field_setOffsetRaw(Field *s, u32 v)
+{
+    (*s).offset = v;
+}
 ;;SETTER
-static inline fn Field_setPad(Field *s, u32 v) { (*s).pad = v; }
+static inline fn Field_setPad(Field *s, u32 v)
+{
+    (*s).pad = v;
+}
 ;;GETTER
-static inline FieldSetFn Field_set(const Field *s) { return (*s).set; }
+static inline FieldSetFn Field_set(const Field *s)
+{
+    return (*s).set;
+}
 ;;SETTER
-static inline fn Field_setSetRaw(Field *s, FieldSetFn v) { (*s).set = v; }
+static inline fn Field_setSetRaw(Field *s, FieldSetFn v)
+{
+    (*s).set = v;
+}
 ;;GETTER
-static inline u32 Field_size(const Field *s) { return (*s).size; }
+static inline u32 Field_size(const Field *s)
+{
+    return (*s).size;
+}
 ;;SETTER
-static inline fn Field_setSizeRaw(Field *s, u32 v) { (*s).size = v; }
+static inline fn Field_setSizeRaw(Field *s, u32 v)
+{
+    (*s).size = v;
+}
 ;;GETTER
-static inline u64 Field_typeId(const Field *s) { return (*s).typeId; }
+static inline u64 Field_typeId(const Field *s)
+{
+    return (*s).typeId;
+}
 ;;SETTER
-static inline fn Field_setTypeIdRaw(Field *s, u64 v) { (*s).typeId = v; }
+static inline fn Field_setTypeIdRaw(Field *s, u64 v)
+{
+    (*s).typeId = v;
+}
 ;;GETTER
-static inline const Variable *Field_variablePtr(const Field *s) { return &(*s).variable; }
+static inline const Variable *Field_variablePtr(const Field *s)
+{
+    return &(*s).variable;
+}
 ;;GETTER
-static inline Variable *Field_variableMut(Field *s) { return &(*s).variable; }
+static inline Variable *Field_variableMut(Field *s)
+{
+    return &(*s).variable;
+}
 
 ;;GETTER
-static inline const char *Variable_name(const Variable *s) { return (*s).name; }
+static inline const utf8 *Variable_name(const Variable *s)
+{
+    return (*s).name;
+}
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
-bool Field_init(Field *self, const char *name, VariableReadFn read, FieldSetFn set, any target) {
+bool Field_init(Field *self, const utf8 *name, VariableReadFn read, FieldSetFn set, any target) {
     if (self == nullptr)
         return false;
     Variable *variable = Field_variableMut(self);
@@ -107,26 +150,26 @@ bool Field_init(Field *self, const char *name, VariableReadFn read, FieldSetFn s
 }
 
 Field *Field_0() {
-    Field *self = (Field*) Memory_alloc(TYPE_REFLECT_FIELD, sizeof(Field));
+    Field *self = (Field*) Memory_alloc(TYPE_REFLECT_FIELD, Vexspoke_arena(), sizeof(Field));
     if (self == nullptr)
         return nullptr;
     memset(self, 0, sizeof(*self));
     return self;
 }
 
-Field *Field_1(const char *name) {
+Field *Field_1(const utf8 *name) {
     return Field_4(name, nullptr, nullptr, nullptr);
 }
 
-Field *Field_2(const char *name, VariableReadFn read) {
+Field *Field_2(const utf8 *name, VariableReadFn read) {
     return Field_4(name, read, nullptr, nullptr);
 }
 
-Field *Field_3(const char *name, VariableReadFn read, FieldSetFn set) {
+Field *Field_3(const utf8 *name, VariableReadFn read, FieldSetFn set) {
     return Field_4(name, read, set, nullptr);
 }
 
-Field *Field_4(const char *name, VariableReadFn read, FieldSetFn set, any target) {
+Field *Field_4(const utf8 *name, VariableReadFn read, FieldSetFn set, any target) {
     Field *self = Field_0();
     if (self == nullptr)
         return nullptr;
@@ -142,7 +185,7 @@ fn Field_free(Field *self) {
         Memory_free(self);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 u64 Field_kind(const Field *self) {
     if (self == nullptr)
@@ -175,9 +218,9 @@ fn Field_write(Field *self, any receiver, any value) {
     Field_set(self)(receiver, value);
 }
 
-// SETTERS
+/** SETTERS */
 
-bool Field_setName(Field *self, const char *name) {
+bool Field_setName(Field *self, const utf8 *name) {
     if (self == nullptr)
         return false;
     Variable *variable = Field_variableMut(self);
@@ -204,9 +247,9 @@ fn Field_setTarget(Field *self, any target) {
     Variable_setTarget(variable, target);
 }
 
-// GETTERS
+/** GETTERS */
 
-const char *Field_getName(const Field *self) {
+const utf8 *Field_getName(const Field *self) {
     if (self == nullptr)
         return nullptr;
     const Variable *variable = Field_variablePtr(self);
@@ -233,7 +276,7 @@ any Field_getTarget(const Field *self) {
     return Variable_getTarget(variable);
 }
 
-// PHYSICAL LAYOUT (the entity-field half)
+/** PHYSICAL LAYOUT (the entity-field half) */
 
 fn Field_setTypeId(Field *self, u64 typeId) {
     if (self == nullptr)
@@ -286,9 +329,9 @@ bool Field_isIndexed(const Field *self) {
     return self != nullptr && (Field_flags(self) & REFLECT_FIELD_INDEXED) != 0u;
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
-fn Field_toString(const Field *self, char *dest, bytes cap, bool *outTruncated) {
+fn Field_toString(const Field *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
@@ -305,7 +348,7 @@ fn Field_toString(const Field *self, char *dest, bytes cap, bool *outTruncated) 
     }
 }
 
-fn Field_toStringStruct(const Field *self, char *dest, bytes cap, bool *outTruncated) {
+fn Field_toStringStruct(const Field *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
@@ -315,7 +358,7 @@ fn Field_toStringStruct(const Field *self, char *dest, bytes cap, bool *outTrunc
         return;
     }
     const Variable *variable = Field_variablePtr(self);
-    char inner[96];
+    utf8 inner[96];
     bool innerTruncated = false;
     Variable_toString(variable, inner, sizeof(inner), &innerTruncated);
     i32 written = snprintf(dest, cap,

@@ -1,11 +1,14 @@
-// reactive/reactive_primitive.c — the whole scalar reactive family in one file.
-// See reactive/reactive_primitive.h (the ;;INTENTION for the Single Class Per File
-// waiver).
+/**
+ * reactive/reactive_primitive.c, the whole scalar reactive family in one file.
+ * See reactive/reactive_primitive.h (the ;;INTENTION for the Single Class Per File
+ * waiver).
+ */
 
 #include "vex.h"
 #include "reactive/reactive_primitive.h"
 
 #include "nio/mem.h"
+#include "nio/vexspoke_memory.h"
 #include "oop/vexspoke_type.h"
 
 ;;DEFINITION
@@ -29,7 +32,7 @@
  * the scalar typed-reactive family (ten template instantiations) + the bit-cast
  * helpers.
  *
- * STRUCT FIELDS: none — the classes live in the header; this file holds the
+ * STRUCT FIELDS: none, the classes live in the header; this file holds the
  * bodies and the static bit-cast pairs (f32Bits/f32Of, bitsOf/f64Of,
  * intFloatBits/intFloatOf/intFloatZero).
  *
@@ -40,7 +43,7 @@
  * ============================================================================
  */
 
-// --- bit-cast helpers (shared by the f32/d64/if64 packings) ---
+/** --- bit-cast helpers (shared by the f32/d64/if64 packings) --- */
 
 static pointer f32Bits(f32 value) {
     u32 bits = 0u;
@@ -86,7 +89,7 @@ static if64 if64Zero() {
     return zero;
 }
 
-// --- the ten instantiations ---
+/** --- the ten instantiations --- */
 
 #define VEX_NAME ReactiveBool
 #define VEX_T    bool
@@ -222,7 +225,7 @@ static if64 if64Zero() {
 #define VEX_TO_WORD(v)   ((pointer) (v))
 #define VEX_FROM_WORD(w) ((const u8*) (w))
 #define VEX_ZERO       nullptr
-#define VEX_VALUE_OF(out, cap, v) snprintf((out), (cap), "%s", (v) ? (const char*) (v) : "")
+#define VEX_VALUE_OF(out, cap, v) snprintf((out), (cap), "%s", (v) ? (const utf8*) (v) : "")
 #include "reactive/reactive_tmpl.inc"
 #undef VEX_NAME
 #undef VEX_T

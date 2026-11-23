@@ -1,10 +1,11 @@
-// reflection/method.c — the Method metadata record.
+/** reflection/method.c, the Method metadata record. */
 
 #include "vex.h"
 #include "reflection/method.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -32,7 +33,7 @@
  * STRUCT FIELDS (Mirroring reflection/method.h):
  * ----------------------------------------------------------------------------
  *   Method {
- *     char name[24];  // folded name (atom grammar)
+ *     utf8 name[24];  // folded name (atom grammar)
  *     MethodFn invoke; // the callable
  *     any target;   // the owner / default receiver
  *   }
@@ -51,24 +52,42 @@
 
 
 ;;GETTER
-static inline MethodFn Method_invoke(const Method *s) { return (*s).invoke; }
+static inline MethodFn Method_invoke(const Method *s)
+{
+    return (*s).invoke;
+}
 ;;SETTER
-static inline fn Method_setInvokeRaw(Method *s, MethodFn v) { (*s).invoke = v; }
+static inline fn Method_setInvokeRaw(Method *s, MethodFn v)
+{
+    (*s).invoke = v;
+}
 ;;GETTER
-static inline char *Method_nameMut(Method *s) { return (*s).name; }
+static inline utf8 *Method_nameMut(Method *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline const char *Method_name(const Method *s) { return (*s).name; }
+static inline const utf8 *Method_name(const Method *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline any Method_target(const Method *s) { return (*s).target; }
+static inline any Method_target(const Method *s)
+{
+    return (*s).target;
+}
 ;;SETTER
-static inline fn Method_setTargetRaw(Method *s, any v) { (*s).target = v; }
+static inline fn Method_setTargetRaw(Method *s, any v)
+{
+    (*s).target = v;
+}
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
-bool Method_init(Method *self, const char *name, MethodFn invoke, any target) {
+bool Method_init(Method *self, const utf8 *name, MethodFn invoke, any target) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_METHOD_NAME_BYTES];
+    utf8 folded[REFLECT_METHOD_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(self, 0, sizeof(*self));
@@ -79,22 +98,22 @@ bool Method_init(Method *self, const char *name, MethodFn invoke, any target) {
 }
 
 Method *Method_0() {
-    Method *self = (Method*) Memory_alloc(TYPE_REFLECT_METHOD, sizeof(Method));
+    Method *self = (Method*) Memory_alloc(TYPE_REFLECT_METHOD, Vexspoke_arena(), sizeof(Method));
     if (self == nullptr)
         return nullptr;
     memset(self, 0, sizeof(*self));
     return self;
 }
 
-Method *Method_1(const char *name) {
+Method *Method_1(const utf8 *name) {
     return Method_3(name, nullptr, nullptr);
 }
 
-Method *Method_2(const char *name, MethodFn invoke) {
+Method *Method_2(const utf8 *name, MethodFn invoke) {
     return Method_3(name, invoke, nullptr);
 }
 
-Method *Method_3(const char *name, MethodFn invoke, any target) {
+Method *Method_3(const utf8 *name, MethodFn invoke, any target) {
     Method *self = Method_0();
     if (self == nullptr)
         return nullptr;
@@ -110,7 +129,7 @@ fn Method_free(Method *self) {
         Memory_free(self);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 u64 Method_kind(const Method *self) {
     if (self == nullptr)
@@ -130,12 +149,12 @@ any Method_call(Method *self, any arg) {
     return Method_invoke(self)(arg);
 }
 
-// SETTERS
+/** SETTERS */
 
-bool Method_setName(Method *self, const char *name) {
+bool Method_setName(Method *self, const utf8 *name) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_METHOD_NAME_BYTES];
+    utf8 folded[REFLECT_METHOD_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(Method_nameMut(self), 0, sizeof ((Method){0}).name);
@@ -155,9 +174,9 @@ fn Method_setTarget(Method *self, any target) {
     Method_setTargetRaw(self, target);
 }
 
-// GETTERS
+/** GETTERS */
 
-const char *Method_getName(const Method *self) {
+const utf8 *Method_getName(const Method *self) {
     return self ? Method_name(self) : nullptr;
 }
 
@@ -173,9 +192,9 @@ any Method_getTarget(const Method *self) {
     return Method_target(self);
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
-fn Method_toString(const Method *self, char *dest, bytes cap, bool *outTruncated) {
+fn Method_toString(const Method *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
@@ -191,7 +210,7 @@ fn Method_toString(const Method *self, char *dest, bytes cap, bool *outTruncated
     }
 }
 
-fn Method_toStringStruct(const Method *self, char *dest, bytes cap, bool *outTruncated) {
+fn Method_toStringStruct(const Method *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)

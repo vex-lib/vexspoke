@@ -7,30 +7,34 @@
 #include "oop/vexspoke_type.h"
 #include "algo/segment_index.h"
 
-// generic/list_stamps.h — the stamped List family.
-//
-// The registry lives in generic/list_family.h. This header expands it twice:
-// once for the base declarations, once for the depth-2 List(List(T))
-// declarations. Then it writes the chooser lines that turn `List_u32(23)` into
-// a constructor call while `List_u32 *` stays the type.
-//
-// A macro cannot define another macro, so the chooser lines are the one
-// hand-written block per stamped type. They are literal on purpose: the
-// registry drives the class and the functions, and these lines name the
-// constructor. If a type is added to VEX_LIST_FAMILY it needs one base line
-// and one nested line here.
-//
-// The value stamps need complete element types for their `T value` parameters,
-// so the two segment slot records are reached through algo/segment_index.h.
-// The object stamps need only `T*`/`T**`, so a consumer that adds a class to
-// the registry does not have to include that class here; it includes the class
-// where it adds or gets elements.
+/**
+ * generic/list_stamps.h, the stamped List family.
+ *
+ * The registry lives in generic/list_family.h. This header expands it twice:
+ * once for the base declarations, once for the depth-2 List(List(T))
+ * declarations. Then it writes the chooser lines that turn `List_u32(23)` into
+ * a constructor call while `List_u32 *` stays the type.
+ *
+ * A macro cannot define another macro, so the chooser lines are the one
+ * hand-written block per stamped type. They are literal on purpose: the
+ * registry drives the class and the functions, and these lines name the
+ * constructor. If a type is added to VEX_LIST_FAMILY it needs one base line
+ * and one nested line here.
+ *
+ * The value stamps need complete element types for their `T value` parameters,
+ * so the two segment slot records are reached through algo/segment_index.h.
+ * The object stamps need only `T*`/`T**`, so a consumer that adds a class to
+ * the registry does not have to include that class here; it includes the class
+ * where it adds or gets elements.
+ */
 
-// The generic spelling. List(u32) -> List_u32; the engine type `List` is
-// untouched because a function-like macro only expands when followed by `(`.
+/**
+ * The generic spelling. List(u32) -> List_u32; the engine type `List` is
+ * untouched because a function-like macro only expands when followed by `(`.
+ */
 #define List(T) VEX_CAT(List_, T)
 
-// --- declarations ----------------------------------------------------------
+/** --- declarations ---------------------------------------------------------- */
 
 #define VEX_DECLARE_VALUE(T, ID)  TYPEDEF_LIST_VALUE(T, ID)
 #define VEX_DECLARE_OBJECT(T, ID) TYPEDEF_LIST_OBJECT(T, ID)
@@ -40,12 +44,14 @@ VEX_LIST_VALUES(VEX_DECLARE_VALUE)
 VEX_LIST_OBJECTS(VEX_DECLARE_OBJECT)
 VEX_LIST_FAMILY(VEX_DECLARE_NESTED)
 
-// --- constructors ----------------------------------------------------------
-// One chooser per stamped type: `List_u8(...)` is the constructor, `List_u8` is
-// the class. Both spellings live on the same token, which is exactly why the
-// type can be written once and the capacity passed separately.
-//
-// Base family, in VEX_LIST_FAMILY order (values then objects).
+/**
+ * --- constructors ----------------------------------------------------------
+ * One chooser per stamped type: `List_u8(...)` is the constructor, `List_u8` is
+ * the class. Both spellings live on the same token, which is exactly why the
+ * type can be written once and the capacity passed separately.
+ *
+ * Base family, in VEX_LIST_FAMILY order (values then objects).
+ */
 
 #define List_u8(...)             List_u8_2(__VA_ARGS__)
 #define List_u16(...)            List_u16_2(__VA_ARGS__)
@@ -95,7 +101,7 @@ VEX_LIST_FAMILY(VEX_DECLARE_NESTED)
 #define List_Stack(...)           List_Stack_2(__VA_ARGS__)
 #define List_Variable(...)        List_Variable_2(__VA_ARGS__)
 
-// Nested depth 2, derived from the same family: List(List(T)) -> List_List_<T>.
+/** Nested depth 2, derived from the same family: List(List(T)) -> List_List_<T>. */
 
 #define List_List_u8(...)             List_List_u8_2(__VA_ARGS__)
 #define List_List_u16(...)            List_List_u16_2(__VA_ARGS__)
@@ -145,4 +151,4 @@ VEX_LIST_FAMILY(VEX_DECLARE_NESTED)
 #define List_List_Stack(...)           List_List_Stack_2(__VA_ARGS__)
 #define List_List_Variable(...)        List_List_Variable_2(__VA_ARGS__)
 
-#endif // GENERIC_LIST_STAMPS_H
+#endif /** GENERIC_LIST_STAMPS_H */

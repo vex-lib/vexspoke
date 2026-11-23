@@ -1,10 +1,13 @@
-// reactive/reactive_probable.c — the ReactiveProbable family in one file.
-// See reactive/reactive_probable.h (the ;;INTENTION).
+/**
+ * reactive/reactive_probable.c, the ReactiveProbable family in one file.
+ * See reactive/reactive_probable.h (the ;;INTENTION).
+ */
 
 #include "vex.h"
 #include "reactive/reactive_probable.h"
 
 #include "nio/mem.h"
+#include "nio/vexspoke_memory.h"
 #include "oop/vexspoke_type.h"
 #include "util/random.h"
 
@@ -14,7 +17,7 @@
  * DEFINITION: ReactiveProbable (the probable family)
  * ============================================================================
  * The observable probable (one template, instantiated per value type). { value,
- * chance } with chance in [0, 1]: get() rolls — with probability `chance` it
+ * chance } with chance in [0, 1]: get() rolls, with probability `chance` it
  * yields the value, else the empty value. _set publishes a new value+chance
  * (atomic, never fires; the owner drains). Carries the four typed channels.
  * ============================================================================
@@ -25,9 +28,9 @@
  * ============================================================================
  * MODULE: ReactiveProbable (reactive/reactive_probable.c)
  * ============================================================================
- * the probable-reactive family (template instantiations) — currently Int.
+ * the probable-reactive family (template instantiations), currently Int.
  *
- * STRUCT FIELDS: none — the classes live in the header; this file holds the bodies
+ * STRUCT FIELDS: none, the classes live in the header; this file holds the bodies
  * (the shared random-based rolling get + the channel trampolines).
  *
  * FUNCTION REGISTRY:

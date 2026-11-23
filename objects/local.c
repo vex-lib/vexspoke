@@ -2,7 +2,12 @@
 #include "re.h"
 #include "objects/local.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
+#include "objects/objects_internal.h"
+
+;;FINAL
+;;DECONSTRUCT
 ;;DEFINITION
 /**
  * ============================================================================
@@ -58,26 +63,37 @@
  */
 
 
-// local.c — Thread-local variable slot table object wrapper implementation.
+/** local.c, Thread-local variable slot table object wrapper implementation. */
 
-typedef struct Local {
-    u64 *slots;   // arena-backed value table, indexed by threadId
-    bytes slotCap;    // live table size (grows by doubling)
-} Local;
+
 
 ;;GETTER
-static inline bytes Local_slotCap(const Local *s) { return (*s).slotCap; }
+static inline bytes Local_slotCap(const Local *s)
+{
+    return (*s).slotCap;
+}
 ;;SETTER
-static inline fn Local_setSlotCap(Local *s, bytes v) { (*s).slotCap = v; }
+static inline fn Local_setSlotCap(Local *s, bytes v)
+{
+    (*s).slotCap = v;
+}
 ;;GETTER
-static inline u64 * Local_slots(const Local *s) { return (*s).slots; }
+static inline u64 * Local_slots(const Local *s)
+{
+    return (*s).slots;
+}
 ;;SETTER
-static inline fn Local_setSlots(Local *s, u64 * v) { (*s).slots = v; }
+static inline fn Local_setSlots(Local *s, u64 * v)
+{
+    (*s).slots = v;
+}
 
 
-// Grow the slot table until threadId fits; the new tail is zeroed. On OOM
-// the table is untouched and false is returned (the Cold-Strict,
-// Hot-Minimal Validation Law drop-degrade).
+/**
+ * Grow the slot table until threadId fits; the new tail is zeroed. On OOM
+ * the table is untouched and false is returned (the Cold-Strict,
+ * Hot-Minimal Validation Law drop-degrade).
+ */
 static bool local_grow(Local *self, u32 threadId) {
     bytes need = (bytes) threadId + 1;
     bytes newCap = Local_slotCap(self) ? Local_slotCap(self) : 8;
@@ -87,7 +103,7 @@ static bool local_grow(Local *self, u32 threadId) {
         newCap *= 2;
     }
     u64 type = Type_make(PROJ_VEXSPOKE, FORM_SINGLETON, ID_LOCAL) | MOD_LOCALE;
-    u64 *nb = (u64*) Memory_alloc(type, newCap * sizeof(u64));
+    u64 *nb = (u64*) Memory_alloc(type, Vexspoke_arena(), newCap * sizeof(u64));
     if (!nb)
         return false;
     if (Local_slots(self)) {
@@ -102,7 +118,7 @@ static bool local_grow(Local *self, u32 threadId) {
 
 Local *Local_0() {
     u64 type = Type_make(PROJ_VEXSPOKE, FORM_SINGLETON, ID_LOCAL) | MOD_LOCALE;
-    Local *local = (Local*) Memory_alloc(type, sizeof(Local));
+    Local *local = (Local*) Memory_alloc(type, Vexspoke_arena(), sizeof(Local));
     if (!local)
         return nullptr;
     Local_setSlots(local, nullptr);
@@ -112,12 +128,13 @@ Local *Local_0() {
 
 
 Local *Local_2(const Local *init, bytes count) {
-    if (count == 0) return nullptr;
-    Local *p = (Local*) Memory_alloc(TYPE_LOCAL_ARRAY, sizeof(Local) * count);
-    if (!p) return nullptr;
+    if (count == 0)
+        return nullptr;
+    Local *p = (Local*) Memory_alloc(TYPE_LOCAL_ARRAY, Vexspoke_arena(), sizeof(Local) * count);
+    if (!p)
+        return nullptr;
     for (bytes i = 0; i < count; i++) {
         if (init) {
-            // Deep copy: each element owns a table of init's live size.
             p[i].slots = nullptr;
             p[i].slotCap = 0;
             if (Local_slotCap(init)) {
@@ -136,7 +153,8 @@ Local *Local_2(const Local *init, bytes count) {
     return p;
 }
 fn Local_free(Local *local) {
-    if (!local) return;
+    if (!local)
+        return;
     if (Local_slots(local))
         Memory_free(Local_slots(local));
     Memory_free(local);

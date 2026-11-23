@@ -1,10 +1,11 @@
-// reflection/class.c — the Class metadata record ("class { struct; methods }").
+/** reflection/class.c, the Class metadata record ("class { struct; methods }"). */
 
 #include "vex.h"
 #include "reflection/class.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -14,7 +15,7 @@
  * The top of the reflection hierarchy: a folded name, a constructor, a Struct
  * LAYOUT (its fields, borrowed), and a list of Methods held in a never-moved
  * ChunkedList. "class { struct of the class; methods }". The kind is the header
- * typeId (TYPE_REFLECT_CLASS). Class IS the generic kind — there is no separate
+ * typeId (TYPE_REFLECT_CLASS). Class IS the generic kind, there is no separate
  * Generic record.
  *
  * Lifetime: arena-allocated (TYPE_REFLECT_CLASS); free releases the method list
@@ -33,7 +34,7 @@
  * STRUCT FIELDS (Mirroring reflection/class.h):
  * ----------------------------------------------------------------------------
  *   Class {
- *     char name[24];         // folded name (atom grammar)
+ *     utf8 name[24];         // folded name (atom grammar)
  *     ClassConstructFn construct; // the constructor
  *     Struct *layout;        // the class's field layout (borrowed)
  *     ChunkedList *methods;  // never-moved Method rows
@@ -56,25 +57,55 @@
 
 
 ;;GETTER
-static inline ClassConstructFn Class_constructRaw(const Class *s) { return (*s).construct; }
+static inline ClassConstructFn Class_constructRaw(const Class *s)
+{
+    return (*s).construct;
+}
 ;;SETTER
-static inline fn Class_setConstructRaw(Class *s, ClassConstructFn v) { (*s).construct = v; }
+static inline fn Class_setConstructRaw(Class *s, ClassConstructFn v)
+{
+    (*s).construct = v;
+}
 ;;GETTER
-static inline Struct * Class_layout(const Class *s) { return (*s).layout; }
+static inline Struct * Class_layout(const Class *s)
+{
+    return (*s).layout;
+}
 ;;SETTER
-static inline fn Class_setLayoutRaw(Class *s, Struct * v) { (*s).layout = v; }
+static inline fn Class_setLayoutRaw(Class *s, Struct * v)
+{
+    (*s).layout = v;
+}
 ;;GETTER
-static inline u32 Class_methodCountRaw(const Class *s) { return (*s).methodCount; }
+static inline u32 Class_methodCountRaw(const Class *s)
+{
+    return (*s).methodCount;
+}
 ;;SETTER
-static inline fn Class_setMethodCount(Class *s, u32 v) { (*s).methodCount = v; }
+static inline fn Class_setMethodCount(Class *s, u32 v)
+{
+    (*s).methodCount = v;
+}
 ;;GETTER
-static inline ChunkedList * Class_methods(const Class *s) { return (*s).methods; }
+static inline ChunkedList * Class_methods(const Class *s)
+{
+    return (*s).methods;
+}
 ;;SETTER
-static inline fn Class_setMethods(Class *s, ChunkedList * v) { (*s).methods = v; }
+static inline fn Class_setMethods(Class *s, ChunkedList * v)
+{
+    (*s).methods = v;
+}
 ;;GETTER
-static inline char *Class_nameMut(Class *s) { return (*s).name; }
+static inline utf8 *Class_nameMut(Class *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline const char *Class_name(const Class *s) { return (*s).name; }
+static inline const utf8 *Class_name(const Class *s)
+{
+    return (*s).name;
+}
 
 static bool ensureMethods(Class *self) {
     if (Class_methods(self))
@@ -86,12 +117,12 @@ static bool ensureMethods(Class *self) {
     return true;
 }
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
-bool Class_init(Class *self, const char *name, Struct *layout, ClassConstructFn construct) {
+bool Class_init(Class *self, const utf8 *name, Struct *layout, ClassConstructFn construct) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_CLASS_NAME_BYTES];
+    utf8 folded[REFLECT_CLASS_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(self, 0, sizeof(*self));
@@ -102,7 +133,7 @@ bool Class_init(Class *self, const char *name, Struct *layout, ClassConstructFn 
 }
 
 Class *Class_0() {
-    Class *self = (Class*) Memory_alloc(TYPE_REFLECT_CLASS, sizeof(Class));
+    Class *self = (Class*) Memory_alloc(TYPE_REFLECT_CLASS, Vexspoke_arena(), sizeof(Class));
     if (self == nullptr)
         return nullptr;
     memset(self, 0, sizeof(*self));
@@ -113,16 +144,16 @@ Class *Class_0() {
     return self;
 }
 
-Class *Class_1(const char *name) {
+Class *Class_1(const utf8 *name) {
     return Class_3(name, nullptr, nullptr);
 }
 
-Class *Class_2(const char *name, Struct *layout) {
+Class *Class_2(const utf8 *name, Struct *layout) {
     return Class_3(name, layout, nullptr);
 }
 
-Class *Class_3(const char *name, Struct *layout, ClassConstructFn construct) {
-    Class *self = (Class*) Memory_alloc(TYPE_REFLECT_CLASS, sizeof(Class));
+Class *Class_3(const utf8 *name, Struct *layout, ClassConstructFn construct) {
+    Class *self = (Class*) Memory_alloc(TYPE_REFLECT_CLASS, Vexspoke_arena(), sizeof(Class));
     if (self == nullptr)
         return nullptr;
     if (!Class_init(self, name, layout, construct)) {
@@ -140,7 +171,7 @@ fn Class_free(Class *self) {
     Memory_free(self);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 u64 Class_kind(const Class *self) {
     if (self == nullptr)
@@ -191,12 +222,12 @@ fn Class_forEachMethod(Class *self, ClassMethodVisitFn fn, any userdata) {
     }
 }
 
-// SETTERS
+/** SETTERS */
 
-bool Class_setName(Class *self, const char *name) {
+bool Class_setName(Class *self, const utf8 *name) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_CLASS_NAME_BYTES];
+    utf8 folded[REFLECT_CLASS_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(Class_nameMut(self), 0, sizeof ((Class){0}).name);
@@ -216,7 +247,7 @@ fn Class_setConstruct(Class *self, ClassConstructFn construct) {
     Class_setConstructRaw(self, construct);
 }
 
-// GETTERS
+/** GETTERS */
 
 Struct *Class_getLayout(const Class *self) {
     if (self == nullptr)
@@ -230,7 +261,7 @@ ClassConstructFn Class_getConstruct(const Class *self) {
     return Class_constructRaw(self);
 }
 
-const char *Class_getName(const Class *self) {
+const utf8 *Class_getName(const Class *self) {
     return self ? Class_name(self) : nullptr;
 }
 
@@ -238,9 +269,9 @@ u32 Class_methodCount(const Class *self) {
     return self ? Class_methodCountRaw(self) : 0u;
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
-fn Class_toString(const Class *self, char *dest, bytes cap, bool *outTruncated) {
+fn Class_toString(const Class *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
@@ -257,7 +288,7 @@ fn Class_toString(const Class *self, char *dest, bytes cap, bool *outTruncated) 
     }
 }
 
-fn Class_toStringStruct(const Class *self, char *dest, bytes cap, bool *outTruncated) {
+fn Class_toStringStruct(const Class *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)

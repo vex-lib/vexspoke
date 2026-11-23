@@ -5,16 +5,18 @@
 #include "reactive/generic.h"
 #include "reactive/reactive.h"
 
-// reactive/reactive_primitive.h — the WHOLE scalar reactive family in one file.
-//
-// ;;INTENTION("the scalar reactives are ten instantiations of one template that
-// differ only in VEX_T — mechanical stamps, not hand-authored classes. The
-// Single Class Per File Law is waived BY INTENT here: one file pair is clearer
-// than ten identical ones. Per the Conflict Triage Law.")
-//
-// Reactive(i32)/Reactive(f32)/... resolve here (via the lowercase bridge in
-// generic.h). Each class is identical but for its value type and packing:
-// integer cast, f32/d64 bit-cast, the if64 pair, or a pointer word.
+/**
+ * reactive/reactive_primitive.h, the WHOLE scalar reactive family in one file.
+ *
+ * ;;INTENTION("the scalar reactives are ten instantiations of one template that
+ * differ only in VEX_T, mechanical stamps, not hand-authored classes. The
+ * Single Class Per File Law is waived BY INTENT here: one file pair is clearer
+ * than ten identical ones. Per the Conflict Triage Law.")
+ *
+ * Reactive(i32)/Reactive(f32)/... resolve here (via the lowercase bridge in
+ * generic.h). Each class is identical but for its value type and packing:
+ * integer cast, f32/d64 bit-cast, the if64 pair, or a pointer word.
+ */
 
 #define VEX_NAME ReactiveBool
 #define VEX_T    bool

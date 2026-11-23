@@ -2,6 +2,7 @@
 #include "re.h"
 #include "objects/passive.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -52,7 +53,7 @@
  */
 
 
-// passive.c — Lazy-evaluated / computed Passive object wrapper implementation.
+/** passive.c, Lazy-evaluated / computed Passive object wrapper implementation. */
 
 struct Passive {
     u64      cachedValue;
@@ -62,26 +63,50 @@ struct Passive {
 };
 
 ;;GETTER
-static inline u64 Passive_cachedValue(const Passive *s) { return (*s).cachedValue; }
+static inline u64 Passive_cachedValue(const Passive *s)
+{
+    return (*s).cachedValue;
+}
 ;;SETTER
-static inline fn Passive_setCachedValue(Passive *s, u64 v) { (*s).cachedValue = v; }
+static inline fn Passive_setCachedValue(Passive *s, u64 v)
+{
+    (*s).cachedValue = v;
+}
 ;;GETTER
-static inline PassiveGetter Passive_getter(const Passive *s) { return (*s).getter; }
+static inline PassiveGetter Passive_getter(const Passive *s)
+{
+    return (*s).getter;
+}
 ;;SETTER
-static inline fn Passive_setGetter(Passive *s, PassiveGetter v) { (*s).getter = v; }
+static inline fn Passive_setGetter(Passive *s, PassiveGetter v)
+{
+    (*s).getter = v;
+}
 ;;GETTER
-static inline PassiveSetter Passive_setter(const Passive *s) { return (*s).setter; }
+static inline PassiveSetter Passive_setter(const Passive *s)
+{
+    return (*s).setter;
+}
 ;;SETTER
-static inline fn Passive_setSetter(Passive *s, PassiveSetter v) { (*s).setter = v; }
+static inline fn Passive_setSetter(Passive *s, PassiveSetter v)
+{
+    (*s).setter = v;
+}
 ;;GETTER
-static inline any Passive_userdata(const Passive *s) { return (*s).userdata; }
+static inline any Passive_userdata(const Passive *s)
+{
+    return (*s).userdata;
+}
 ;;SETTER
-static inline fn Passive_setUserdata(Passive *s, any v) { (*s).userdata = v; }
+static inline fn Passive_setUserdata(Passive *s, any v)
+{
+    (*s).userdata = v;
+}
 
 
 Passive *Passive_3(PassiveGetter getter, PassiveSetter setter, any userdata) {
     u64 type = Type_make(PROJ_VEXSPOKE, FORM_SINGLETON, ID_PASSIVE) | WRAP_PROACTIVE;
-    Passive *passive = (Passive*) Memory_alloc(type, sizeof(Passive));
+    Passive *passive = (Passive*) Memory_alloc(type, Vexspoke_arena(), sizeof(Passive));
     if (!passive)
         return nullptr;
     Passive_setCachedValue(passive, 0);
@@ -93,9 +118,11 @@ Passive *Passive_3(PassiveGetter getter, PassiveSetter setter, any userdata) {
 
 
 Passive *Passive_2(const Passive *init, bytes count) {
-    if (count == 0) return nullptr;
-    Passive *p = (Passive*) Memory_alloc(TYPE_PASSIVE_ARRAY, sizeof(Passive) * count);
-    if (!p) return nullptr;
+    if (count == 0)
+        return nullptr;
+    Passive *p = (Passive*) Memory_alloc(TYPE_PASSIVE_ARRAY, Vexspoke_arena(), sizeof(Passive) * count);
+    if (!p)
+        return nullptr;
     if (init) {
         for (bytes i = 0; i < count; i++) p[i] = *init;
     } else {
@@ -104,12 +131,14 @@ Passive *Passive_2(const Passive *init, bytes count) {
     return p;
 }
 fn Passive_free(Passive *passive) {
-    if (!passive) return;
+    if (!passive)
+        return;
     Memory_free(passive);
 }
 
 u64 Passive_get(Passive *passive) {
-    if (!passive) return 0;
+    if (!passive)
+        return 0;
     if (Passive_getter(passive)) {
         return Passive_getter(passive)(Passive_userdata(passive));
     }
@@ -117,7 +146,8 @@ u64 Passive_get(Passive *passive) {
 }
 
 fn Passive_set(Passive *passive, u64 value) {
-    if (!passive) return;
+    if (!passive)
+        return;
     Passive_setCachedValue(passive, value);
     if (Passive_setter(passive)) {
         Passive_setter(passive)(value, Passive_userdata(passive));

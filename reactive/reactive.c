@@ -1,18 +1,23 @@
-// reactive/reactive.c — the one reactive engine.
+/** reactive/reactive.c, the one reactive engine. */
 
 #include "vex.h"
 #include "reactive/reactive.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
+#include "reactive/reactive_internal.h"
+
+;;FINAL
+;;DECONSTRUCT
 ;;DEFINITION
 /**
  * ============================================================================
  * DEFINITION: Reactive
  * ============================================================================
  * The reactive engine: one atomic word + a shadow + a dirty flag + three
- * observer lists (onSet / onChanged / onGet / onNullptr). Type-agnostic — every typed
+ * observer lists (onSet / onChanged / onGet / onNullptr). Type-agnostic, every typed
  * reactive embeds it. Reactive_store (any thread) moves the word and marks dirty
  * and never fires; Reactive_drain (owner thread) coalesces the pending writes
  * into one batch and fires onSet then onChanged, with old = shadow and new =
@@ -70,63 +75,128 @@
 
 
 ;;GETTER
-static inline bool Reactive_active(const Reactive *s) { return (*s).active; }
+static inline bool Reactive_active(const Reactive *s)
+{
+    return (*s).active;
+}
 ;;SETTER
-static inline fn Reactive_setActive(Reactive *s, bool v) { (*s).active = v; }
+static inline fn Reactive_setActive(Reactive *s, bool v)
+{
+    (*s).active = v;
+}
 ;;GETTER
-static inline ReactiveDeliverFn Reactive_deliver(const Reactive *s) { return (*s).deliver; }
+static inline ReactiveDeliverFn Reactive_deliver(const Reactive *s)
+{
+    return (*s).deliver;
+}
 ;;SETTER
-static inline fn Reactive_setDeliver(Reactive *s, ReactiveDeliverFn v) { (*s).deliver = v; }
+static inline fn Reactive_setDeliver(Reactive *s, ReactiveDeliverFn v)
+{
+    (*s).deliver = v;
+}
 ;;GETTER
-static inline bool Reactive_deliverBound(const Reactive *s) { return (*s).deliverBound; }
+static inline bool Reactive_deliverBound(const Reactive *s)
+{
+    return (*s).deliverBound;
+}
 ;;SETTER
-static inline fn Reactive_setDeliverBound(Reactive *s, bool v) { (*s).deliverBound = v; }
+static inline fn Reactive_setDeliverBound(Reactive *s, bool v)
+{
+    (*s).deliverBound = v;
+}
 ;;GETTER
 static inline const _Atomic bool *Reactive_dirtyPtr(const Reactive *s) { return &(*s).dirty; }
 ;;GETTER
 static inline _Atomic bool *Reactive_dirtyMut(Reactive *s) { return &(*s).dirty; }
 ;;GETTER
-static inline ReactiveObserverList * Reactive_onChanged(const Reactive *s) { return (*s).onChanged; }
+static inline ReactiveObserverList * Reactive_onChanged(const Reactive *s)
+{
+    return (*s).onChanged;
+}
 ;;GETTER
-static inline ReactiveObserverList * *Reactive_onChangedMut(Reactive *s) { return &(*s).onChanged; }
+static inline ReactiveObserverList * *Reactive_onChangedMut(Reactive *s)
+{
+    return &(*s).onChanged;
+}
 ;;SETTER
-static inline fn Reactive_setOnChanged(Reactive *s, ReactiveObserverList * v) { (*s).onChanged = v; }
+static inline fn Reactive_setOnChanged(Reactive *s, ReactiveObserverList * v)
+{
+    (*s).onChanged = v;
+}
 ;;GETTER
-static inline ReactiveObserverList * Reactive_onGet(const Reactive *s) { return (*s).onGet; }
+static inline ReactiveObserverList * Reactive_onGet(const Reactive *s)
+{
+    return (*s).onGet;
+}
 ;;GETTER
-static inline ReactiveObserverList * *Reactive_onGetMut(Reactive *s) { return &(*s).onGet; }
+static inline ReactiveObserverList * *Reactive_onGetMut(Reactive *s)
+{
+    return &(*s).onGet;
+}
 ;;SETTER
-static inline fn Reactive_setOnGet(Reactive *s, ReactiveObserverList * v) { (*s).onGet = v; }
+static inline fn Reactive_setOnGet(Reactive *s, ReactiveObserverList * v)
+{
+    (*s).onGet = v;
+}
 ;;GETTER
-static inline ReactiveObserverList * Reactive_onNullptr(const Reactive *s) { return (*s).onNullptr; }
+static inline ReactiveObserverList * Reactive_onNullptr(const Reactive *s)
+{
+    return (*s).onNullptr;
+}
 ;;GETTER
-static inline ReactiveObserverList * *Reactive_onNullptrMut(Reactive *s) { return &(*s).onNullptr; }
+static inline ReactiveObserverList * *Reactive_onNullptrMut(Reactive *s)
+{
+    return &(*s).onNullptr;
+}
 ;;SETTER
-static inline fn Reactive_setOnNullptr(Reactive *s, ReactiveObserverList * v) { (*s).onNullptr = v; }
+static inline fn Reactive_setOnNullptr(Reactive *s, ReactiveObserverList * v)
+{
+    (*s).onNullptr = v;
+}
 ;;GETTER
-static inline ReactiveObserverList * Reactive_onSet(const Reactive *s) { return (*s).onSet; }
+static inline ReactiveObserverList * Reactive_onSet(const Reactive *s)
+{
+    return (*s).onSet;
+}
 ;;GETTER
-static inline ReactiveObserverList * *Reactive_onSetMut(Reactive *s) { return &(*s).onSet; }
+static inline ReactiveObserverList * *Reactive_onSetMut(Reactive *s)
+{
+    return &(*s).onSet;
+}
 ;;SETTER
-static inline fn Reactive_setOnSet(Reactive *s, ReactiveObserverList * v) { (*s).onSet = v; }
+static inline fn Reactive_setOnSet(Reactive *s, ReactiveObserverList * v)
+{
+    (*s).onSet = v;
+}
 ;;GETTER
-static inline pointer Reactive_shadow(const Reactive *s) { return (*s).shadow; }
+static inline pointer Reactive_shadow(const Reactive *s)
+{
+    return (*s).shadow;
+}
 ;;SETTER
-static inline fn Reactive_setShadow(Reactive *s, pointer v) { (*s).shadow = v; }
+static inline fn Reactive_setShadow(Reactive *s, pointer v)
+{
+    (*s).shadow = v;
+}
 ;;GETTER
-static inline _Atomic(pointer) *Reactive_valueMut(Reactive *s) { return &(*s).value; }
+static inline _Atomic(pointer) *Reactive_valueMut(Reactive *s)
+{
+    return &(*s).value;
+}
 ;;GETTER
-static inline ReactiveValueFn Reactive_valueOfRaw(const Reactive *s) { return (*s).valueOf; }
+static inline ReactiveValueFn Reactive_valueOfRaw(const Reactive *s)
+{
+    return (*s).valueOf;
+}
 ;;SETTER
-static inline fn Reactive_setValueOfRaw(Reactive *s, ReactiveValueFn v) { (*s).valueOf = v; }
+static inline fn Reactive_setValueOfRaw(Reactive *s, ReactiveValueFn v)
+{
+    (*s).valueOf = v;
+}
 
-// SLOT RECORD: one observer entry (a callback + its context).
-typedef struct ReactiveObserver {
-    any cb;       // the typed callback (cast per list)
-    any userdata; // per-observer context
-} ReactiveObserver;
 
-// SLOT RECORD: one event's observer list (arena-backed, doubling).
+
+/** SLOT RECORD: one event's observer list (arena-backed, doubling). */
 struct ReactiveObserverList {
     ReactiveObserver *items;
     bytes count;
@@ -134,26 +204,44 @@ struct ReactiveObserverList {
 };
 
 ;;GETTER
-static inline bytes ReactiveObserverList_cap(const ReactiveObserverList *s) { return (*s).cap; }
+static inline bytes ReactiveObserverList_cap(const ReactiveObserverList *s)
+{
+    return (*s).cap;
+}
 ;;SETTER
-static inline fn ReactiveObserverList_setCap(ReactiveObserverList *s, bytes v) { (*s).cap = v; }
+static inline fn ReactiveObserverList_setCap(ReactiveObserverList *s, bytes v)
+{
+    (*s).cap = v;
+}
 ;;GETTER
-static inline bytes ReactiveObserverList_count(const ReactiveObserverList *s) { return (*s).count; }
+static inline bytes ReactiveObserverList_count(const ReactiveObserverList *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn ReactiveObserverList_setCount(ReactiveObserverList *s, bytes v) { (*s).count = v; }
+static inline fn ReactiveObserverList_setCount(ReactiveObserverList *s, bytes v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline ReactiveObserver * ReactiveObserverList_items(const ReactiveObserverList *s) { return (*s).items; }
+static inline ReactiveObserver * ReactiveObserverList_items(const ReactiveObserverList *s)
+{
+    return (*s).items;
+}
 ;;SETTER
-static inline fn ReactiveObserverList_setItems(ReactiveObserverList *s, ReactiveObserver * v) { (*s).items = v; }
+static inline fn ReactiveObserverList_setItems(ReactiveObserverList *s, ReactiveObserver * v)
+{
+    (*s).items = v;
+}
 
 
 #define REACTIVE_ARRAY_TYPE (SUGAR_VEX | PROJ_VEXSPOKE | FORM_SINGLETON | WRAP_REACTIVE | ID_REACTIVE)
 
-// Mint a list on first bind (an unwatched reactive costs no list).
+/** Mint a list on first bind (an unwatched reactive costs no list). */
 static ReactiveObserverList *listEnsure(ReactiveObserverList **slot) {
     if (*slot != nullptr)
         return *slot;
-    ReactiveObserverList *list = (ReactiveObserverList*) Memory_alloc(REACTIVE_ARRAY_TYPE, sizeof(ReactiveObserverList));
+    ReactiveObserverList *list = (ReactiveObserverList*) Memory_alloc(REACTIVE_ARRAY_TYPE, Vexspoke_arena(), sizeof(ReactiveObserverList));
     if (list == nullptr)
         return nullptr;
     ReactiveObserverList_setItems(list, nullptr);
@@ -163,7 +251,7 @@ static ReactiveObserverList *listEnsure(ReactiveObserverList **slot) {
     return list;
 }
 
-// Add (or reuse a tombstone slot for) an observer. Returns false on null cb/OOM.
+/** Add (or reuse a tombstone slot for) an observer. Returns false on null cb/OOM. */
 static bool listAdd(ReactiveObserverList **slot, any cb, any userdata) {
     if (cb == nullptr)
         return false;
@@ -171,7 +259,7 @@ static bool listAdd(ReactiveObserverList **slot, any cb, any userdata) {
     if (list == nullptr)
         return false;
     for (bytes i = 0; i < ReactiveObserverList_count(list); i++) {
-        if (ReactiveObserverList_items(list)[i].cb == nullptr) { // reuse a tombstone
+        if (ReactiveObserverList_items(list)[i].cb == nullptr) {
             ReactiveObserverList_items(list)[i].cb = cb;
             ReactiveObserverList_items(list)[i].userdata = userdata;
             return true;
@@ -179,7 +267,10 @@ static bool listAdd(ReactiveObserverList **slot, any cb, any userdata) {
     }
     if (ReactiveObserverList_count(list) >= ReactiveObserverList_cap(list)) {
         bytes newCap = (ReactiveObserverList_cap(list) == 0) ? 4 : ReactiveObserverList_cap(list) * 2;
-        ReactiveObserver *nb = (ReactiveObserver*) Memory_realloc(ReactiveObserverList_items(list), newCap * sizeof(ReactiveObserver));
+        ReactiveObserver *old = ReactiveObserverList_items(list);
+        ReactiveObserver *nb = old
+            ? (ReactiveObserver*) Memory_realloc(old, newCap * sizeof(ReactiveObserver))
+            : (ReactiveObserver*) Memory_alloc(REACTIVE_ARRAY_TYPE, Vexspoke_arena(), newCap * sizeof(ReactiveObserver));
         if (nb == nullptr)
             return false;
         ReactiveObserverList_setItems(list, nb);
@@ -191,7 +282,7 @@ static bool listAdd(ReactiveObserverList **slot, any cb, any userdata) {
     return true;
 }
 
-// Remove an observer (leaves a reusable tombstone). Returns false if absent.
+/** Remove an observer (leaves a reusable tombstone). Returns false if absent. */
 static bool listRemove(ReactiveObserverList **slot, any cb, any userdata) {
     if (cb == nullptr || *slot == nullptr)
         return false;
@@ -215,23 +306,25 @@ static fn listFree(ReactiveObserverList **slot) {
     *slot = nullptr;
 }
 
-// The process-wide default delivery hook. Unset (nullptr) means the engine keeps
-// its original contract: store marks dirty, the caller/owner drains by hand.
-// thread/reactive.c sets this to its wake so a plain set self-delivers.
+/**
+ * The process-wide default delivery hook. Unset (nullptr) means the engine keeps
+ * its original contract: store marks dirty, the caller/owner drains by hand.
+ * thread/reactive.c sets this to its wake so a plain set self-delivers.
+ */
 static ReactiveDeliverFn s_defaultDelivery = nullptr;
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
 bool Reactive_init(Reactive *self, pointer initialWord) {
     if (self == nullptr)
         return false;
     atomic_init(Reactive_valueMut(self), initialWord);
-    Reactive_setShadow(self, initialWord); // shadow starts equal: the first drain is silent
+    Reactive_setShadow(self, initialWord);
     atomic_init(Reactive_dirtyMut(self), false);
     Reactive_setActive(self, true);
-    Reactive_setDeliverBound(self, false); // inherit the process default until bound
+    Reactive_setDeliverBound(self, false);
     Reactive_setDeliver(self, nullptr);
-    Reactive_setValueOf(self, nullptr);    // hex fallback until a typed stample binds one
+    Reactive_setValueOf(self, nullptr);
     Reactive_setOnSet(self, nullptr);
     Reactive_setOnChanged(self, nullptr);
     Reactive_setOnGet(self, nullptr);
@@ -240,7 +333,7 @@ bool Reactive_init(Reactive *self, pointer initialWord) {
 }
 
 Reactive *Reactive_1(pointer initialWord) {
-    Reactive *reactive = (Reactive*) Memory_alloc(REACTIVE_ARRAY_TYPE, sizeof(Reactive));
+    Reactive *reactive = (Reactive*) Memory_alloc(REACTIVE_ARRAY_TYPE, Vexspoke_arena(), sizeof(Reactive));
     if (reactive == nullptr)
         return nullptr;
     Reactive_init(reactive, initialWord);
@@ -250,7 +343,7 @@ Reactive *Reactive_1(pointer initialWord) {
 Reactive *Reactive_2(const Reactive *init, bytes count) {
     if (count == 0)
         return nullptr;
-    Reactive *p = (Reactive*) Memory_alloc(TYPE_REACTIVE_ARRAY, sizeof(Reactive) * count);
+    Reactive *p = (Reactive*) Memory_alloc(TYPE_REACTIVE_ARRAY, Vexspoke_arena(), sizeof(Reactive) * count);
     if (p == nullptr)
         return nullptr;
     pointer seed = (init != nullptr) ? Reactive_load((Reactive*) init) : 0u;
@@ -276,15 +369,12 @@ fn Reactive_free(Reactive *self) {
     Memory_free(self);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 pointer Reactive_load(Reactive *self) {
     if (self == nullptr)
         return 0u;
     pointer value = atomic_load_explicit(Reactive_valueMut(self), memory_order_acquire);
-    // onGet is the ONE-FIRE READ: it fires immediately, on the reader's thread,
-    // every time the value is read. No observers bound -> a bare atomic load, so
-    // the hot path stays cheap.
     ReactiveObserverList *list = Reactive_onGet(self);
     if (list != nullptr) {
         for (bytes i = 0; i < ReactiveObserverList_count(list); i++) {
@@ -299,11 +389,8 @@ pointer Reactive_load(Reactive *self) {
 fn Reactive_store(Reactive *self, pointer word) {
     if (self == nullptr)
         return;
-    // Any thread: move the word, mark dirty, fire nothing.
     atomic_store_explicit(Reactive_valueMut(self), word, memory_order_release);
     atomic_store_explicit(Reactive_dirtyMut(self), true, memory_order_release);
-    // The delivery hook only SCHEDULES an owner drain (thread/reactive.c); the
-    // observers still run on the owner's thread, never here.
     ReactiveDeliverFn fn = Reactive_deliverBound(self) ? Reactive_deliver(self) : s_defaultDelivery;
     if (fn != nullptr)
         fn(self);
@@ -313,14 +400,14 @@ fn Reactive_setDelivery(Reactive *self, ReactiveDeliverFn deliver) {
     if (self == nullptr)
         return;
     Reactive_setDeliver(self, deliver);
-    Reactive_setDeliverBound(self, true); // explicit (nullptr means "none", not "inherit")
+    Reactive_setDeliverBound(self, true);
 }
 
 fn Reactive_clearDelivery(Reactive *self) {
     if (self == nullptr)
         return;
     Reactive_setDeliver(self, nullptr);
-    Reactive_setDeliverBound(self, false); // fall back to the process default
+    Reactive_setDeliverBound(self, false);
 }
 
 ReactiveDeliverFn Reactive_getDelivery(const Reactive *self) {
@@ -341,7 +428,7 @@ fn Reactive_setValueOf(Reactive *self, ReactiveValueFn valueOf) {
     Reactive_setValueOfRaw(self, valueOf);
 }
 
-const char *Reactive_valueOf(Reactive *self, char *out, bytes cap) {
+const utf8 *Reactive_valueOf(Reactive *self, utf8 *out, bytes cap) {
     if (out == nullptr || cap == 0u)
         return out;
     if (self == nullptr) {
@@ -359,13 +446,10 @@ const char *Reactive_valueOf(Reactive *self, char *out, bytes cap) {
 bool Reactive_drain(Reactive *self) {
     if (self == nullptr)
         return false;
-    // Consume the dirty flag first: the acq_rel exchange pairs with the writer's
-    // release store, so the load below observes the written word.
     if (!atomic_exchange_explicit(Reactive_dirtyMut(self), false, memory_order_acq_rel))
-        return false; // nothing written since the last drain
+        return false;
     pointer value = atomic_load_explicit(Reactive_valueMut(self), memory_order_acquire);
     pointer old = Reactive_shadow(self);
-    // onSet fires once for the whole batch (coalesced: last value wins).
     if (Reactive_onSet(self) != nullptr) {
         ReactiveObserverList *list = Reactive_onSet(self);
         for (bytes i = 0; i < ReactiveObserverList_count(list); i++) {
@@ -374,8 +458,6 @@ bool Reactive_drain(Reactive *self) {
                 ((ReactiveSetFn) o.cb)(self, value, o.userdata);
         }
     }
-    // onChanged fires only on a real move; latch the shadow before firing so a
-    // re-entrant drain from a callback is a no-op.
     if (value != old) {
         Reactive_setShadow(self, value);
         if (Reactive_onChanged(self) != nullptr) {
@@ -387,7 +469,6 @@ bool Reactive_drain(Reactive *self) {
             }
         }
     }
-    // onNullptr fires when the drained word is empty (0 = no value bound).
     if (value == 0u && Reactive_onNullptr(self) != nullptr) {
         ReactiveObserverList *list = Reactive_onNullptr(self);
         for (bytes i = 0; i < ReactiveObserverList_count(list); i++) {
@@ -399,7 +480,7 @@ bool Reactive_drain(Reactive *self) {
     return true;
 }
 
-// OBSERVERS
+/** OBSERVERS */
 
 bool Reactive_watchSet(Reactive *self, ReactiveSetFn cb, any userdata) {
     return self ? listAdd(Reactive_onSetMut(self), (any) cb, userdata) : false;
@@ -433,7 +514,7 @@ bool Reactive_unwatchNullptr(Reactive *self, ReactiveNullptrFn cb, any userdata)
     return self ? listRemove(Reactive_onNullptrMut(self), (any) cb, userdata) : false;
 }
 
-// GETTERS
+/** GETTERS */
 
 bytes Reactive_observerCount(const Reactive *self) {
     if (self == nullptr)
@@ -442,22 +523,26 @@ bytes Reactive_observerCount(const Reactive *self) {
     const ReactiveObserverList *list = Reactive_onSet(self);
     if (list != nullptr) {
         for (bytes i = 0; i < ReactiveObserverList_count(list); i++)
-            if (ReactiveObserverList_items(list)[i].cb != nullptr) n++;
+            if (ReactiveObserverList_items(list)[i].cb != nullptr)
+                n++;
     }
     list = Reactive_onChanged(self);
     if (list != nullptr) {
         for (bytes i = 0; i < ReactiveObserverList_count(list); i++)
-            if (ReactiveObserverList_items(list)[i].cb != nullptr) n++;
+            if (ReactiveObserverList_items(list)[i].cb != nullptr)
+                n++;
     }
     list = Reactive_onGet(self);
     if (list != nullptr) {
         for (bytes i = 0; i < ReactiveObserverList_count(list); i++)
-            if (ReactiveObserverList_items(list)[i].cb != nullptr) n++;
+            if (ReactiveObserverList_items(list)[i].cb != nullptr)
+                n++;
     }
     list = Reactive_onNullptr(self);
     if (list != nullptr) {
         for (bytes i = 0; i < ReactiveObserverList_count(list); i++)
-            if (ReactiveObserverList_items(list)[i].cb != nullptr) n++;
+            if (ReactiveObserverList_items(list)[i].cb != nullptr)
+                n++;
     }
     return n;
 }

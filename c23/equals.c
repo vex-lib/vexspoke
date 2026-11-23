@@ -24,7 +24,7 @@
  * ============================================================================
  * relational equality: identity, then block header, then payload Bytes.
  *
- * STRUCT FIELDS: none — procedural (operates on generic memory blocks)
+ * STRUCT FIELDS: none, procedural (operates on generic memory blocks)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -34,7 +34,7 @@
  * ============================================================================
  */
 
-// Compares identity first, then matching block type, length, and payload bytes.
+/** Compares identity first, then matching block type, length, and payload bytes. */
 bool isEqual(const_any a, const_any b) {
     if (a == b)
         return true;
@@ -60,8 +60,8 @@ bool isEqual(const_any a, const_any b) {
     return memcmp(pa, pb, la) == 0;
 }
 
-// Resolves both names in the table and compares their referenced values.
-bool isEquallyNamed(SymbolTable *v, const char *nameA, const char *nameB) {
+/** Resolves both names in the table and compares their referenced values. */
+bool isEquallyNamed(SymbolTable *v, const utf8 *nameA, const utf8 *nameB) {
     if (!v || !nameA || !nameB)
         return false;
     i32 idA = SymbolTable_getId(v, nameA);

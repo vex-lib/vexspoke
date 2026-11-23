@@ -3,6 +3,7 @@
 #include "objects/probable_objects.h"
 #include "oop/vexspoke_type.h"
 #include "util/random.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -61,39 +62,65 @@
 
 
 ;;GETTER
-static inline u32 ProbableObjects_capacityRaw(const ProbableObjects *s) { return (*s).capacity; }
+static inline u32 ProbableObjects_capacityRaw(const ProbableObjects *s)
+{
+    return (*s).capacity;
+}
 ;;SETTER
-static inline fn ProbableObjects_setCapacity(ProbableObjects *s, u32 v) { (*s).capacity = v; }
+static inline fn ProbableObjects_setCapacity(ProbableObjects *s, u32 v)
+{
+    (*s).capacity = v;
+}
 ;;GETTER
-static inline u32 ProbableObjects_count(const ProbableObjects *s) { return (*s).count; }
+static inline u32 ProbableObjects_count(const ProbableObjects *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn ProbableObjects_setCount(ProbableObjects *s, u32 v) { (*s).count = v; }
+static inline fn ProbableObjects_setCount(ProbableObjects *s, u32 v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline u8 *ProbableObjects_slotsMut(ProbableObjects *s) { return (*s).slots; }
+static inline u8 *ProbableObjects_slotsMut(ProbableObjects *s)
+{
+    return (*s).slots;
+}
 ;;GETTER
-static inline u32 ProbableObjects_totalWeightRaw(const ProbableObjects *s) { return (*s).totalWeight; }
+static inline u32 ProbableObjects_totalWeightRaw(const ProbableObjects *s)
+{
+    return (*s).totalWeight;
+}
 ;;SETTER
-static inline fn ProbableObjects_setTotalWeight(ProbableObjects *s, u32 v) { (*s).totalWeight = v; }
+static inline fn ProbableObjects_setTotalWeight(ProbableObjects *s, u32 v)
+{
+    (*s).totalWeight = v;
+}
 
 ;;GETTER
-static inline pointer Probable_objectRaw(const Probable *s) { return (*s).object; }
+static inline pointer Probable_objectRaw(const Probable *s)
+{
+    return (*s).object;
+}
 ;;GETTER
-static inline u32 Probable_weightRaw(const Probable *s) { return (*s).weight; }
+static inline u32 Probable_weightRaw(const Probable *s)
+{
+    return (*s).weight;
+}
 
-// probable_objects.c — ProbableObjects port (Legacy: objects/ProbableObjects.java).
+/** probable_objects.c, ProbableObjects port (Legacy: objects/ProbableObjects.java). */
 
 static const bytes SLOT_SIZE = 16;
 
 ProbableObjects *ProbableObjects_1(bytes capacity) {
-    // The allocator records payload lengths in 32 bits, as does this pool's
-    // capacity. Reject before computing Bytes or narrowing the capacity.
     if (capacity > (UINT32_MAX - sizeof(ProbableObjects)) / SLOT_SIZE) {
         THROW("probable objects capacity is not representable");
         return nullptr;
     }
     bytes Bytes = sizeof(ProbableObjects) + capacity * SLOT_SIZE;
-    ProbableObjects *po = (ProbableObjects*) Memory_alloc(TYPE_PROBABLE_OBJECTS, Bytes);
-    if (!po) return nullptr;
+    ProbableObjects *po = (ProbableObjects*) Memory_alloc(TYPE_PROBABLE_OBJECTS, Vexspoke_arena(), Bytes);
+    if (!po)
+        return nullptr;
     memset(po, 0, Bytes);
     ProbableObjects_setCapacity(po, (u32)capacity);
     return po;
@@ -101,9 +128,8 @@ ProbableObjects *ProbableObjects_1(bytes capacity) {
 
 
 ProbableObjects *ProbableObjects_2(const ProbableObjects *init, bytes count) {
-    if (count == 0) return nullptr;
-    // C arrays stride by sizeof(ProbableObjects), not by a flexible slot
-    // payload. Only a single element can own populated flexible storage.
+    if (count == 0)
+        return nullptr;
     if (init && ProbableObjects_capacityRaw(init) && count != 1) {
         THROW("probable objects array cannot copy flexible slots");
         return nullptr;
@@ -115,8 +141,9 @@ ProbableObjects *ProbableObjects_2(const ProbableObjects *init, bytes count) {
     bytes Bytes = sizeof(ProbableObjects) * count;
     if (init && ProbableObjects_capacityRaw(init))
         Bytes += (bytes) ProbableObjects_capacityRaw(init) * SLOT_SIZE;
-    ProbableObjects *p = (ProbableObjects*) Memory_alloc(TYPE_PROBABLE_OBJECTS_ARRAY, Bytes);
-    if (!p) return nullptr;
+    ProbableObjects *p = (ProbableObjects*) Memory_alloc(TYPE_PROBABLE_OBJECTS_ARRAY, Vexspoke_arena(), Bytes);
+    if (!p)
+        return nullptr;
     if (init && ProbableObjects_capacityRaw(init))
         memcpy(p, init, Bytes);
     else
@@ -128,17 +155,20 @@ fn ProbableObjects_free(ProbableObjects *po) {
 }
 
 bytes ProbableObjects_size(ProbableObjects *po) {
-    if (!po) return 0;
+    if (!po)
+        return 0;
     return ProbableObjects_count(po);
 }
 
 bytes ProbableObjects_capacity(ProbableObjects *po) {
-    if (!po) return 0;
+    if (!po)
+        return 0;
     return ProbableObjects_capacityRaw(po);
 }
 
 u32 ProbableObjects_totalWeight(ProbableObjects *po) {
-    if (!po) return 0;
+    if (!po)
+        return 0;
     return ProbableObjects_totalWeightRaw(po);
 }
 
@@ -147,7 +177,8 @@ static u8 *slotAt(ProbableObjects *po, bytes index) {
 }
 
 i32 ProbableObjects_add(ProbableObjects *po, pointer object, u32 weight) {
-    if (!po) return 0;
+    if (!po)
+        return 0;
     if (ProbableObjects_count(po) >= ProbableObjects_capacityRaw(po)) {
         THROW("probable objects pool is full");
         return 0;
@@ -170,22 +201,26 @@ i32 ProbableObjects_add(ProbableObjects *po, pointer object, u32 weight) {
 }
 
 i32 ProbableObjects_addProbable(ProbableObjects *po, const Probable *probable) {
-    if (!probable) return 0;
+    if (!probable)
+        return 0;
     return ProbableObjects_add(po, Probable_objectRaw(probable), Probable_weightRaw(probable));
 }
 
 pointer ProbableObjects_objectAt(ProbableObjects *po, bytes index) {
-    if (!po || index >= ProbableObjects_count(po)) return 0;
+    if (!po || index >= ProbableObjects_count(po))
+        return 0;
     return *(pointer*) slotAt(po, index);
 }
 
 u32 ProbableObjects_cumulativeAt(ProbableObjects *po, bytes index) {
-    if (!po || index >= ProbableObjects_count(po)) return 0;
+    if (!po || index >= ProbableObjects_count(po))
+        return 0;
     return *(u32*) (slotAt(po, index) + 8);
 }
 
 u32 ProbableObjects_weightAt(ProbableObjects *po, bytes index) {
-    if (!po || index >= ProbableObjects_count(po)) return 0;
+    if (!po || index >= ProbableObjects_count(po))
+        return 0;
     return *(u32*) (slotAt(po, index) + 12);
 }
 

@@ -6,14 +6,16 @@
 #include "reflection/struct.h"
 #include "struct/chunked_list.h"
 
-// reflection/class.h — the Class metadata record (a Struct layout + Methods).
-//
-// A Class is the top of the reflection hierarchy: a folded name, a constructor,
-// a Struct LAYOUT (its fields), and a list of Methods — "class { struct of the
-// class; methods }". Methods live in a never-moved ChunkedList; the layout is
-// borrowed (owned by its creator). The kind is the header typeId
-// (TYPE_REFLECT_CLASS). Block layout:
-// [MemoryHeader 16][name 24][construct 8][layout 8][methods 8][methodCount 4][pad 4].
+/**
+ * reflection/class.h, the Class metadata record (a Struct layout + Methods).
+ *
+ * A Class is the top of the reflection hierarchy: a folded name, a constructor,
+ * a Struct LAYOUT (its fields), and a list of Methods, "class { struct of the
+ * class; methods }". Methods live in a never-moved ChunkedList; the layout is
+ * borrowed (owned by its creator). The kind is the header typeId
+ * (TYPE_REFLECT_CLASS). Block layout:
+ * [MemoryHeader 16][name 24][construct 8][layout 8][methods 8][methodCount 4][pad 4].
+ */
 
 #define REFLECT_CLASS_NAME_BYTES VARIABLE_SLOT_NAME_BYTES
 #define REFLECT_CLASS_NAME_MAX VARIABLE_SLOT_NAME_MAX
@@ -22,21 +24,21 @@
 typedef any (*ClassConstructFn)(any);
 
 typedef struct Class {
-    char name[REFLECT_CLASS_NAME_BYTES]; // folded name (atom grammar)
-    ClassConstructFn construct;          // the constructor
-    Struct *layout;                      // the class's field layout (borrowed)
-    ChunkedList *methods;                // never-moved Method rows
-    u32 methodCount;                // live methods (== row count)
-    u32 pad;                        // explicit padding
+    utf8 name[REFLECT_CLASS_NAME_BYTES];
+    ClassConstructFn construct;
+    Struct *layout;
+    ChunkedList *methods;
+    u32 methodCount;
+    u32 pad;
 } Class;
 
 _Static_assert(sizeof(Class) == 56u, "Class must stay 56 Bytes");
 
-bool Class_init(Class *self, const char *name, Struct *layout, ClassConstructFn construct);
+bool Class_init(Class *self, const utf8 *name, Struct *layout, ClassConstructFn construct);
 Class *Class_0();
-Class *Class_1(const char *name);
-Class *Class_2(const char *name, Struct *layout);
-Class *Class_3(const char *name, Struct *layout, ClassConstructFn construct);
+Class *Class_1(const utf8 *name);
+Class *Class_2(const utf8 *name, Struct *layout);
+Class *Class_3(const utf8 *name, Struct *layout, ClassConstructFn construct);
 #define Class(...) CONSTRUCTOR_DISPATCH(Class, __VA_ARGS__)
 fn Class_free(Class *self);
 
@@ -44,23 +46,23 @@ u64 Class_kind(const Class *self);
 bool Class_check(const Class *self, u64 typeId);
 any Class_construct(Class *self, any arg);
 
-// The class's field layout (borrowed; may be null).
+/** The class's field layout (borrowed; may be null). */
 Struct *Class_getLayout(const Class *self);
 fn Class_setLayout(Class *self, Struct *layout);
 ClassConstructFn Class_getConstruct(const Class *self);
 fn Class_setConstruct(Class *self, ClassConstructFn construct);
 
-// Append a copy of a method. Returns its index, or REFLECT_CLASS_METHOD_NONE.
+/** Append a copy of a method. Returns its index, or REFLECT_CLASS_METHOD_NONE. */
 u32 Class_addMethod(Class *self, const Method *method);
 Method *Class_getMethod(const Class *self, u32 index);
 u32 Class_methodCount(const Class *self);
 typedef fn (*ClassMethodVisitFn)(Method *method, u32 index, any userdata);
 fn Class_forEachMethod(Class *self, ClassMethodVisitFn fn, any userdata);
 
-bool Class_setName(Class *self, const char *name);
-const char *Class_getName(const Class *self);
+bool Class_setName(Class *self, const utf8 *name);
+const utf8 *Class_getName(const Class *self);
 
-fn Class_toString(const Class *self, char *dest, bytes cap, bool *outTruncated);
-fn Class_toStringStruct(const Class *self, char *dest, bytes cap, bool *outTruncated);
+fn Class_toString(const Class *self, utf8 *dest, bytes cap, bool *outTruncated);
+fn Class_toStringStruct(const Class *self, utf8 *dest, bytes cap, bool *outTruncated);
 
 #endif

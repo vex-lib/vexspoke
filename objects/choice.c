@@ -2,6 +2,9 @@
 #include "re.h"
 #include "objects/choice.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
+
+#include "objects/objects_internal.h"
 
 ;;DEFINITION
 /**
@@ -53,42 +56,61 @@
  */
 
 
-// choice.c — Immutable deterministic choice / branch dispatcher implementation.
+/** choice.c, Immutable deterministic choice / branch dispatcher implementation. */
 
-typedef struct ChoiceSlot {
-    u64       objectPtr;
-    ChoiceCallback callback;
-} ChoiceSlot;
+
 
 ;;GETTER
-static inline u64 ChoiceSlot_objectPtr(const ChoiceSlot *s) { return (*s).objectPtr; }
+static inline u64 ChoiceSlot_objectPtr(const ChoiceSlot *s)
+{
+    return (*s).objectPtr;
+}
 ;;SETTER
-static inline fn ChoiceSlot_setObjectPtr(ChoiceSlot *s, u64 v) { (*s).objectPtr = v; }
+static inline fn ChoiceSlot_setObjectPtr(ChoiceSlot *s, u64 v)
+{
+    (*s).objectPtr = v;
+}
 ;;GETTER
-static inline ChoiceCallback ChoiceSlot_callback(const ChoiceSlot *s) { return (*s).callback; }
+static inline ChoiceCallback ChoiceSlot_callback(const ChoiceSlot *s)
+{
+    return (*s).callback;
+}
 ;;SETTER
-static inline fn ChoiceSlot_setCallback(ChoiceSlot *s, ChoiceCallback v) { (*s).callback = v; }
+static inline fn ChoiceSlot_setCallback(ChoiceSlot *s, ChoiceCallback v)
+{
+    (*s).callback = v;
+}
 
-typedef struct Choice {
-    bytes     count;
-    ChoiceSlot slots[];
-} Choice;
+
 
 ;;GETTER
-static inline bytes Choice_countRaw(const Choice *s) { return (*s).count; }
+static inline bytes Choice_countRaw(const Choice *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn Choice_setCount(Choice *s, bytes v) { (*s).count = v; }
+static inline fn Choice_setCount(Choice *s, bytes v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline ChoiceSlot *Choice_slotAt(Choice *s, bytes i) { return &(*s).slots[i]; }
+static inline ChoiceSlot *Choice_slotAt(Choice *s, bytes i)
+{
+    return &(*s).slots[i];
+}
 ;;GETTER
-static inline const ChoiceSlot *Choice_slotAtConst(const Choice *s, bytes i) { return &(*s).slots[i]; }
+static inline const ChoiceSlot *Choice_slotAtConst(const Choice *s, bytes i)
+{
+    return &(*s).slots[i];
+}
 
-// Allocates one choice from parallel object and callback arrays.
+/** Allocates one choice from parallel object and callback arrays. */
 Choice *Choice_3(const u64 *objectPtrs, const ChoiceCallback *callbacks, bytes count) {
-    if (count == 0) return nullptr;
+    if (count == 0)
+        return nullptr;
     u64 type = Type_make(PROJ_VEXSPOKE, FORM_SINGLETON, ID_CHOICE) | WRAP2_CHOICE;
     bytes Bytes = sizeof(Choice) + count * sizeof(ChoiceSlot);
-    Choice *choice = (Choice*) Memory_alloc(type, Bytes);
+    Choice *choice = (Choice*) Memory_alloc(type, Vexspoke_arena(), Bytes);
     if (!choice)
         return nullptr;
     Choice_setCount(choice, count);
@@ -100,11 +122,13 @@ Choice *Choice_3(const u64 *objectPtrs, const ChoiceCallback *callbacks, bytes c
 }
 
 
-// Allocates count choices, copying init when supplied or zeroing otherwise.
+/** Allocates count choices, copying init when supplied or zeroing otherwise. */
 Choice *Choice_2(const Choice *init, bytes count) {
-    if (count == 0) return nullptr;
-    Choice *p = (Choice*) Memory_alloc(TYPE_CHOICE_ARRAY, sizeof(Choice) * count);
-    if (!p) return nullptr;
+    if (count == 0)
+        return nullptr;
+    Choice *p = (Choice*) Memory_alloc(TYPE_CHOICE_ARRAY, Vexspoke_arena(), sizeof(Choice) * count);
+    if (!p)
+        return nullptr;
     if (init) {
         for (bytes i = 0; i < count; i++) p[i] = *init;
     } else {
@@ -112,25 +136,26 @@ Choice *Choice_2(const Choice *init, bytes count) {
     }
     return p;
 }
-// Releases the choice allocation through the engine-owned Memory ABI.
+/** Releases the choice allocation through the engine-owned Memory ABI. */
 fn Choice_free(Choice *choice) {
-    if (!choice) return;
+    if (!choice)
+        return;
     Memory_free(choice);
 }
 
-// Returns the number of options, or zero for a null choice.
+/** Returns the number of options, or zero for a null choice. */
 bytes Choice_length(const Choice *choice) {
     return choice ? Choice_countRaw(choice) : 0;
 }
 
-// Returns the indexed object payload, or zero when choice or index is invalid.
+/** Returns the indexed object payload, or zero when choice or index is invalid. */
 u64 Choice_getObject(const Choice *choice, bytes index) {
     if (!choice || index >= Choice_countRaw(choice))
         return 0;
     return ChoiceSlot_objectPtr(Choice_slotAtConst(choice, index));
 }
 
-// Invokes the selected option callback with its object payload and userdata.
+/** Invokes the selected option callback with its object payload and userdata. */
 fn Choice_trigger(const Choice *choice, bytes index, any userdata) {
     if (!choice || index >= Choice_countRaw(choice))
         return;

@@ -3,6 +3,7 @@
 #include "objects/probable.h"
 #include "oop/vexspoke_type.h"
 #include "util/random.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -58,21 +59,40 @@
 
 
 ;;GETTER
-static inline pointer Probable_objectRaw(const Probable *s) { return (*s).object; }
+static inline pointer Probable_objectRaw(const Probable *s)
+{
+    return (*s).object;
+}
 ;;SETTER
-static inline fn Probable_setObjectRaw(Probable *s, pointer v) { (*s).object = v; }
+static inline fn Probable_setObjectRaw(Probable *s, pointer v)
+{
+    (*s).object = v;
+}
 ;;GETTER
-static inline u32 Probable_totalRaw(const Probable *s) { return (*s).total; }
+static inline u32 Probable_totalRaw(const Probable *s)
+{
+    return (*s).total;
+}
 ;;SETTER
-static inline fn Probable_setTotalRaw(Probable *s, u32 v) { (*s).total = v; }
+static inline fn Probable_setTotalRaw(Probable *s, u32 v)
+{
+    (*s).total = v;
+}
 ;;GETTER
-static inline u32 Probable_weightRaw(const Probable *s) { return (*s).weight; }
+static inline u32 Probable_weightRaw(const Probable *s)
+{
+    return (*s).weight;
+}
 ;;SETTER
-static inline fn Probable_setWeightRaw(Probable *s, u32 v) { (*s).weight = v; }
+static inline fn Probable_setWeightRaw(Probable *s, u32 v)
+{
+    (*s).weight = v;
+}
 
 Probable *Probable_3(pointer object, u32 weight, u32 total) {
-    Probable *p = (Probable*) Memory_alloc(TYPE_PROBABLE, sizeof(Probable));
-    if (!p) return nullptr;
+    Probable *p = (Probable*) Memory_alloc(TYPE_PROBABLE, Vexspoke_arena(), sizeof(Probable));
+    if (!p)
+        return nullptr;
     Probable_setObjectRaw(p, object);
     Probable_setWeightRaw(p, weight);
     Probable_setTotalRaw(p, total);
@@ -80,9 +100,11 @@ Probable *Probable_3(pointer object, u32 weight, u32 total) {
 }
 
 Probable *Probable_2(const Probable *init, bytes count) {
-    if (count == 0) return nullptr;
-    Probable *p = (Probable*) Memory_alloc(TYPE_PROBABLE_ARRAY, sizeof(Probable) * count);
-    if (!p) return nullptr;
+    if (count == 0)
+        return nullptr;
+    Probable *p = (Probable*) Memory_alloc(TYPE_PROBABLE_ARRAY, Vexspoke_arena(), sizeof(Probable) * count);
+    if (!p)
+        return nullptr;
     
     if (init) {
         for (bytes i = 0; i < count; i++) {
@@ -99,32 +121,38 @@ fn Probable_free(Probable *p) {
 }
 
 pointer Probable_object(Probable *p) {
-    if (!p) return 0;
+    if (!p)
+        return 0;
     return Probable_objectRaw(p);
 }
 
 u32 Probable_weight(Probable *p) {
-    if (!p) return 0;
+    if (!p)
+        return 0;
     return Probable_weightRaw(p);
 }
 
 u32 Probable_total(Probable *p) {
-    if (!p) return 0;
+    if (!p)
+        return 0;
     return Probable_totalRaw(p);
 }
 
 fn Probable_setObject(Probable *p, pointer object) {
-    if (!p) return;
+    if (!p)
+        return;
     Probable_setObjectRaw(p, object);
 }
 
 fn Probable_setWeight(Probable *p, u32 weight) {
-    if (!p) return;
+    if (!p)
+        return;
     Probable_setWeightRaw(p, weight);
 }
 
 fn Probable_setTotal(Probable *p, u32 total) {
-    if (!p) return;
+    if (!p)
+        return;
     Probable_setTotalRaw(p, total);
 }
 

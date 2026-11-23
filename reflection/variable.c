@@ -1,10 +1,11 @@
-// reflection/variable.c — the Variable metadata record (base of the hierarchy).
+/** reflection/variable.c, the Variable metadata record (base of the hierarchy). */
 
 #include "vex.h"
 #include "reflection/variable.h"
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
+#include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
 /**
@@ -32,7 +33,7 @@
  * STRUCT FIELDS (Mirroring reflection/variable.h):
  * ----------------------------------------------------------------------------
  *   Variable {
- *     char name[24];      // folded name (atom grammar)
+ *     utf8 name[24];      // folded name (atom grammar)
  *     VariableReadFn read; // the reader
  *     any target;       // the value / owner
  *   }
@@ -51,24 +52,42 @@
 
 
 ;;GETTER
-static inline char *Variable_nameMut(Variable *s) { return (*s).name; }
+static inline utf8 *Variable_nameMut(Variable *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline const char *Variable_name(const Variable *s) { return (*s).name; }
+static inline const utf8 *Variable_name(const Variable *s)
+{
+    return (*s).name;
+}
 ;;GETTER
-static inline VariableReadFn Variable_readRaw(const Variable *s) { return (*s).read; }
+static inline VariableReadFn Variable_readRaw(const Variable *s)
+{
+    return (*s).read;
+}
 ;;SETTER
-static inline fn Variable_setReadRaw(Variable *s, VariableReadFn v) { (*s).read = v; }
+static inline fn Variable_setReadRaw(Variable *s, VariableReadFn v)
+{
+    (*s).read = v;
+}
 ;;GETTER
-static inline any Variable_target(const Variable *s) { return (*s).target; }
+static inline any Variable_target(const Variable *s)
+{
+    return (*s).target;
+}
 ;;SETTER
-static inline fn Variable_setTargetRaw(Variable *s, any v) { (*s).target = v; }
+static inline fn Variable_setTargetRaw(Variable *s, any v)
+{
+    (*s).target = v;
+}
 
-// CONSTRUCTORS
+/** CONSTRUCTORS */
 
-bool Variable_init(Variable *self, const char *name, VariableReadFn read, any target) {
+bool Variable_init(Variable *self, const utf8 *name, VariableReadFn read, any target) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_VARIABLE_NAME_BYTES];
+    utf8 folded[REFLECT_VARIABLE_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(self, 0, sizeof(*self));
@@ -79,22 +98,22 @@ bool Variable_init(Variable *self, const char *name, VariableReadFn read, any ta
 }
 
 Variable *Variable_0() {
-    Variable *self = (Variable*) Memory_alloc(TYPE_REFLECT_VARIABLE, sizeof(Variable));
+    Variable *self = (Variable*) Memory_alloc(TYPE_REFLECT_VARIABLE, Vexspoke_arena(), sizeof(Variable));
     if (self == nullptr)
         return nullptr;
     memset(self, 0, sizeof(*self));
     return self;
 }
 
-Variable *Variable_1(const char *name) {
+Variable *Variable_1(const utf8 *name) {
     return Variable_3(name, nullptr, nullptr);
 }
 
-Variable *Variable_2(const char *name, VariableReadFn read) {
+Variable *Variable_2(const utf8 *name, VariableReadFn read) {
     return Variable_3(name, read, nullptr);
 }
 
-Variable *Variable_3(const char *name, VariableReadFn read, any target) {
+Variable *Variable_3(const utf8 *name, VariableReadFn read, any target) {
     Variable *self = Variable_0();
     if (self == nullptr)
         return nullptr;
@@ -110,7 +129,7 @@ fn Variable_free(Variable *self) {
         Memory_free(self);
 }
 
-// CORE FUNCTIONS
+/** CORE FUNCTIONS */
 
 u64 Variable_kind(const Variable *self) {
     if (self == nullptr)
@@ -130,12 +149,12 @@ any Variable_read(Variable *self, any arg) {
     return Variable_readRaw(self)(arg);
 }
 
-// SETTERS
+/** SETTERS */
 
-bool Variable_setName(Variable *self, const char *name) {
+bool Variable_setName(Variable *self, const utf8 *name) {
     if (self == nullptr)
         return false;
-    char folded[REFLECT_VARIABLE_NAME_BYTES];
+    utf8 folded[REFLECT_VARIABLE_NAME_BYTES];
     if (!VariableSlot_foldName(name, folded))
         return false;
     memset(Variable_nameMut(self), 0, sizeof ((Variable){0}).name);
@@ -155,9 +174,9 @@ fn Variable_setTarget(Variable *self, any target) {
     Variable_setTargetRaw(self, target);
 }
 
-// GETTERS
+/** GETTERS */
 
-const char *Variable_getName(const Variable *self) {
+const utf8 *Variable_getName(const Variable *self) {
     return self ? Variable_name(self) : nullptr;
 }
 
@@ -173,9 +192,9 @@ any Variable_getTarget(const Variable *self) {
     return Variable_target(self);
 }
 
-// STRING PROJECTIONS (the toString Law)
+/** STRING PROJECTIONS (the toString Law) */
 
-fn Variable_toString(const Variable *self, char *dest, bytes cap, bool *outTruncated) {
+fn Variable_toString(const Variable *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)
@@ -191,7 +210,7 @@ fn Variable_toString(const Variable *self, char *dest, bytes cap, bool *outTrunc
     }
 }
 
-fn Variable_toStringStruct(const Variable *self, char *dest, bytes cap, bool *outTruncated) {
+fn Variable_toStringStruct(const Variable *self, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (dest == nullptr || cap == 0u)

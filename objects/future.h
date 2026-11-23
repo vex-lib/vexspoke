@@ -3,15 +3,17 @@
 
 #include "vex.h"
 
-// objects/future.h — Asynchronous single-assignment Future object wrapper.
-// Ported from legacy objects/Future.java.
+/**
+ * objects/future.h, Asynchronous single-assignment Future object wrapper.
+ * Ported from legacy objects/Future.java.
+ */
 
 typedef struct Future Future;
 
-// Allocate a new unresolved Future instance
+/** Allocate a new unresolved Future instance */
 Future *Future_0();
 
-// Free future memory
+/** Free future memory */
 
 Future *Future_2(const Future *init, bytes count);
 
@@ -19,13 +21,13 @@ Future *Future_2(const Future *init, bytes count);
 
 fn Future_free(Future *future);
 
-// Query whether the future value has been fulfilled
+/** Query whether the future value has been fulfilled */
 bool Future_isGiven(const Future *future);
 
-// Get the resolved value (returns 0 if not yet given)
+/** Get the resolved value (returns 0 if not yet given) */
 u64 Future_get(const Future *future);
 
-// Atomically fulfill the future with a value. Returns true on success, false if already fulfilled.
+/** Atomically fulfill the future with a value. Returns true on success, false if already fulfilled. */
 bool Future_setDesiredValue(Future *future, u64 value);
 
 #endif

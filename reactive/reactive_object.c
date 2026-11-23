@@ -1,6 +1,8 @@
-// reactive/reactive_object.c — the standard object reactives in one file.
-// See reactive/reactive_object.h (the ;;INTENTION for the Single Class Per File
-// waiver).
+/**
+ * reactive/reactive_object.c, the standard object reactives in one file.
+ * See reactive/reactive_object.h (the ;;INTENTION for the Single Class Per File
+ * waiver).
+ */
 
 #include "vex.h"
 #include "reactive/reactive_object.h"
@@ -26,7 +28,7 @@
  * ============================================================================
  * the standard object-reactive family (five TYPEDEF_REACTIVE stamps).
  *
- * STRUCT FIELDS: none — the classes live in the header; this file holds the bodies.
+ * STRUCT FIELDS: none, the classes live in the header; this file holds the bodies.
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -35,24 +37,26 @@
  * ============================================================================
  */
 
-// The standard objects' valueOf(): render the FIELDS, not the pointer. A null
-// value (the word is the object pointer) prints "null".
-static fn vec2_str(const Vec2 *v, char *out, bytes cap) {
+/**
+ * The standard objects' valueOf(): render the FIELDS, not the pointer. A null
+ * value (the word is the object pointer) prints "null".
+ */
+static fn vec2_str(const Vec2 *v, utf8 *out, bytes cap) {
     if (v == nullptr) { snprintf(out, cap, "null"); return; }
     Vec2 val = *v; snprintf(out, cap, "(%.3g, %.3g)", (d64) val.x, (d64) val.y);
 }
 
-static fn vec3_str(const Vec3 *v, char *out, bytes cap) {
+static fn vec3_str(const Vec3 *v, utf8 *out, bytes cap) {
     if (v == nullptr) { snprintf(out, cap, "null"); return; }
     Vec3 val = *v; snprintf(out, cap, "(%.3g, %.3g, %.3g)", (d64) val.x, (d64) val.y, (d64) val.z);
 }
 
-static fn vec4_str(const Vec4 *v, char *out, bytes cap) {
+static fn vec4_str(const Vec4 *v, utf8 *out, bytes cap) {
     if (v == nullptr) { snprintf(out, cap, "null"); return; }
     Vec4 val = *v; snprintf(out, cap, "(%.3g, %.3g, %.3g, %.3g)", (d64) val.x, (d64) val.y, (d64) val.z, (d64) val.w);
 }
 
-static fn rectangle_str(const Rectangle *r, char *out, bytes cap) {
+static fn rectangle_str(const Rectangle *r, utf8 *out, bytes cap) {
     if (r == nullptr) { snprintf(out, cap, "null"); return; }
     Rectangle val = *r;
             snprintf(out, cap, "(%.3g, %.3g, %.3g, %.3g)", (d64) val.x, (d64) val.y, (d64) val.width, (d64) val.height);
@@ -62,7 +66,7 @@ IMPLEMENT_REACTIVE_STR(Vec2, vec2_str);
 IMPLEMENT_REACTIVE_STR(Vec3, vec3_str);
 IMPLEMENT_REACTIVE_STR(Vec4, vec4_str);
 IMPLEMENT_REACTIVE_STR(Rectangle, rectangle_str);
-static fn ld128_str(const Ld128 *v, char *out, bytes cap) {
+static fn ld128_str(const Ld128 *v, utf8 *out, bytes cap) {
     if (v == nullptr) { snprintf(out, cap, "null"); return; }
     snprintf(out, cap, "(%.3g)", ld128_toD64(*v));
 }
