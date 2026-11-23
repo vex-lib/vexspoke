@@ -1,7 +1,7 @@
 #include "vex.h"
 #include "exception.h"
-
-#include <stdlib.h>
+#include "nio/vexspoke_memory.h"
+#include "re/type/re_type.h"
 
 ;;DEFINITION
 /** Exception owns formatted diagnostic strings and source metadata for a cold
@@ -13,18 +13,18 @@
  * STRUCT FIELDS (Mirroring exception.h)
  * u64 type                 project-scoped Exception singleton identity
  * ExceptionCategory category    stable diagnostic category
- * const utf8 *site              borrowed operation/site label
- * const utf8 *file              borrowed source filename
+ * string site              borrowed operation/site label
+ * string file              borrowed source filename
  * i32 line                      source line number
  * utf8 *message                 owned formatted primary diagnostic
  * utf8 *details                 owned formatted context diagnostic
  * FUNCTION REGISTRY
- * Projections: const utf8 *Exception_categoryName(ExceptionCategory category)
+ * Projections: string Exception_categoryName(ExceptionCategory category)
  * Constructors: Exception_0(), Exception_5(..), Exception_6(..),
  *   Exception_7(..), Exception_8(..)
  * Lifecycle: fn Exception_free(Exception *self)
- * Setters: fn Exception_setDetails(Exception *self, const utf8 *fmt, ...)
- *   fn Exception_setDetailsV(Exception *self, const utf8 *fmt, va_list args)
+ * Setters: fn Exception_setDetails(Exception *self, string fmt, ...)
+ *   fn Exception_setDetailsV(Exception *self, string fmt, va_list args)
  * Operations: fn Exception_print(const Exception *self)
  * Private behavior: format sizing/copying is performed by exceptionInitializeV
  *   and setDetailsV;
@@ -58,12 +58,12 @@ static inline fn Exception_setDetailsRaw(Exception *s, utf8 * v)
     (*s).details = v;
 }
 ;;GETTER
-static inline const utf8 * Exception_file(const Exception *s)
+static inline string  Exception_file(const Exception *s)
 {
     return (*s).file;
 }
 ;;SETTER
-static inline fn Exception_setFile(Exception *s, const utf8 * v)
+static inline fn Exception_setFile(Exception *s, string  v)
 {
     (*s).file = v;
 }
@@ -88,12 +88,12 @@ static inline fn Exception_setMessage(Exception *s, utf8 * v)
     (*s).message = v;
 }
 ;;GETTER
-static inline const utf8 * Exception_site(const Exception *s)
+static inline string  Exception_site(const Exception *s)
 {
     return (*s).site;
 }
 ;;SETTER
-static inline fn Exception_setSite(Exception *s, const utf8 * v)
+static inline fn Exception_setSite(Exception *s, string  v)
 {
     (*s).site = v;
 }
@@ -104,7 +104,7 @@ static inline fn Exception_setType(Exception *s, u64 v)
 }
 
 /** Returns the stable display name for a category, or the unknown-category name. */
-const utf8 *Exception_categoryName(ExceptionCategory category) {
+string Exception_categoryName(ExceptionCategory category) {
     switch (category) {
         case EXCEPTION_RUNTIME:        return "RuntimeException";
         case EXCEPTION_WINDOW:         return "WindowException";
@@ -120,10 +120,10 @@ const utf8 *Exception_categoryName(ExceptionCategory category) {
 /** Initializes exception metadata and formats an optional message using args. */
 static fn exceptionInitializeV(Exception *self,
                                  ExceptionCategory category,
-                                 const utf8 *site,
-                                 const utf8 *file,
+                                 string site,
+                                 string file,
                                  i32 line,
-                                 const utf8 *fmt,
+                                 string fmt,
                                  va_list args) {
     Exception_setType(self, TYPE_EXCEPTION_SINGLETON);
     Exception_setCategory(self, category);
@@ -140,7 +140,7 @@ static fn exceptionInitializeV(Exception *self,
         va_end(copy);
 
         if (needed >= 0) {
-            utf8 *buf = (utf8*) malloc((bytes)needed + 1);
+            utf8 *buf = (utf8*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, (bytes) needed + 1u);
             if (buf != nullptr) {
                 vsnprintf(buf, (bytes)needed + 1, fmt, args);
                 Exception_setMessage(self, buf);
@@ -160,18 +160,18 @@ Exception Exception_0() {
 }
 
 static Exception exceptionFormatted(ExceptionCategory category,
-                                     const utf8 *site,
-                                     const utf8 *file,
+                                     string site,
+                                     string file,
                                      i32 line,
-                                     const utf8 *fmt,
+                                     string fmt,
                                      va_list args) {
     Exception self = Exception_0();
     exceptionInitializeV(&self, category, site, file, line, fmt, args);
     return self;
 }
 
-Exception Exception_5(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
+Exception Exception_5(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -179,8 +179,8 @@ Exception Exception_5(ExceptionCategory category, const utf8 *site,
     return self;
 }
 
-Exception Exception_6(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
+Exception Exception_6(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -188,8 +188,8 @@ Exception Exception_6(ExceptionCategory category, const utf8 *site,
     return self;
 }
 
-Exception Exception_7(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
+Exception Exception_7(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -197,8 +197,8 @@ Exception Exception_7(ExceptionCategory category, const utf8 *site,
     return self;
 }
 
-Exception Exception_8(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...) {
+Exception Exception_8(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception self = exceptionFormatted(category, site, file, line, fmt, args);
@@ -207,7 +207,7 @@ Exception Exception_8(ExceptionCategory category, const utf8 *site,
 }
 
 /** Replaces owned details with formatted args when formatting and allocation succeed. */
-fn Exception_setDetailsV(Exception *self, const utf8 *fmt, va_list args) {
+fn Exception_setDetailsV(Exception *self, string fmt, va_list args) {
     if (self == nullptr || fmt == nullptr)
         return;
 
@@ -219,18 +219,17 @@ fn Exception_setDetailsV(Exception *self, const utf8 *fmt, va_list args) {
     if (needed < 0)
         return;
 
-    utf8 *buf = (utf8*) malloc((bytes)needed + 1);
+    utf8 *buf = (utf8*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, (bytes) needed + 1u);
     if (buf != nullptr) {
         vsnprintf(buf, (bytes)needed + 1, fmt, args);
-        if (Exception_details(self) != nullptr) {
-            free(Exception_details(self));
-        }
+        if (Exception_details(self) != nullptr)
+            MemoryArena_free(Vexspoke_arena(), Exception_details(self));
         Exception_setDetailsRaw(self, buf);
     }
 }
 
 /** Replaces owned details with formatted variadic text. */
-fn Exception_setDetails(Exception *self, const utf8 *fmt, ...) {
+fn Exception_setDetails(Exception *self, string fmt, ...) {
     va_list args;
     va_start(args, fmt);
     Exception_setDetailsV(self, fmt, args);
@@ -243,11 +242,11 @@ fn Exception_free(Exception *self) {
         return;
 
     if (Exception_message(self) != nullptr) {
-        free(Exception_message(self));
+        MemoryArena_free(Vexspoke_arena(), Exception_message(self));
         Exception_setMessage(self, nullptr);
     }
     if (Exception_details(self) != nullptr) {
-        free(Exception_details(self));
+        MemoryArena_free(Vexspoke_arena(), Exception_details(self));
         Exception_setDetailsRaw(self, nullptr);
     }
 }
@@ -257,20 +256,14 @@ fn Exception_print(const Exception *self) {
     if (self == nullptr)
         return;
 
-    fprintf(stderr, "\n================================================================================\n");
-    fprintf(stderr, "RUNTIME EXCEPTION: [%s] at %s\n",
-            Exception_categoryName(Exception_category(self)),
-            Exception_site(self) ? Exception_site(self) : "unknown");
-    fprintf(stderr, "Location: %s:%d\n",
-            Exception_file(self) ? Exception_file(self) : "unknown",
-            Exception_line(self));
-    fprintf(stderr, "--------------------------------------------------------------------------------\n");
-    if (Exception_message(self) != nullptr && Exception_message(self)[0] != '\0') {
-        fprintf(stderr, "Reason / Probable Causes:\n  %s\n", Exception_message(self));
-    }
-    if (Exception_details(self) != nullptr && Exception_details(self)[0] != '\0') {
-        fprintf(stderr, "Variable Dump / Context Diagnostics:\n  %s\n", Exception_details(self));
-    }
-    fprintf(stderr, "================================================================================\n\n");
+    fprint(stderr, "\n================================================================================");
+    fprint(stderr, "RUNTIME EXCEPTION: [", Exception_categoryName(Exception_category(self)), "] at ", Exception_site(self) ? Exception_site(self) : "unknown");
+    fprint(stderr, "Location: ", Exception_file(self) ? Exception_file(self) : "unknown", ":", Exception_line(self));
+    fprint(stderr, "--------------------------------------------------------------------------------");
+    if (Exception_message(self) != nullptr && Exception_message(self)[0] != '\0')
+        fprint(stderr, "Reason / Probable Causes:\n  ", Exception_message(self));
+    if (Exception_details(self) != nullptr && Exception_details(self)[0] != '\0')
+        fprint(stderr, "Variable Dump / Context Diagnostics:\n  ", Exception_details(self));
+    fprint(stderr, "================================================================================\n");
     fflush(stderr);
 }

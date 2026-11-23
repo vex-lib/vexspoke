@@ -27,14 +27,22 @@ typedef enum ExceptionCategory {
     EXCEPTION_OUT_OF_MEMORY
 } ExceptionCategory;
 
+/**
+ * u64 type         - TYPE_EXCEPTION_SINGLETON
+ * string site - e.g. "GraphicsLoop::setGraphicsLoop"
+ * string file - __FILE__
+ * i32 line         - __LINE__
+ * utf8 *message    - Dynamically allocated diagnostic message (0..N, no hardcoded capacity)
+ * utf8 *details    - Dynamically allocated variable / context dump (0..N, no hardcoded capacity)
+ */
 typedef struct Exception {
-    u64 type; /** TYPE_EXCEPTION_SINGLETON */
+    u64 type;
     ExceptionCategory category;
-    const utf8 *site; /** e.g. "GraphicsLoop::setGraphicsLoop" */
-    const utf8 *file; /** __FILE__ */
-    i32 line; /** __LINE__ */
-    utf8 *message; /** Dynamically allocated diagnostic message (0..N, no hardcoded capacity) */
-    utf8 *details; /** Dynamically allocated variable / context dump (0..N, no hardcoded capacity) */
+    string site;
+    string file;
+    i32 line;
+    utf8 *message;
+    utf8 *details;
 } Exception;
 
 /**
@@ -42,25 +50,25 @@ typedef struct Exception {
  * formatted forms own their message until Exception_free.
  */
 Exception Exception_0();
-Exception Exception_5(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...);
-Exception Exception_6(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...);
-Exception Exception_7(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...);
-Exception Exception_8(ExceptionCategory category, const utf8 *site,
-                      const utf8 *file, i32 line, const utf8 *fmt, ...);
+Exception Exception_5(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...);
+Exception Exception_6(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...);
+Exception Exception_7(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...);
+Exception Exception_8(ExceptionCategory category, string site,
+                      string file, i32 line, string fmt, ...);
 #define Exception(...) CONSTRUCTOR_DISPATCH(Exception, __VA_ARGS__)
 
 /** Append or set context/variable details */
-fn Exception_setDetails(Exception *self, const utf8 *fmt, ...);
-fn Exception_setDetailsV(Exception *self, const utf8 *fmt, va_list args);
+fn Exception_setDetails(Exception *self, string fmt, ...);
+fn Exception_setDetailsV(Exception *self, string fmt, va_list args);
 
 /** Free dynamically allocated diagnostic strings */
 fn Exception_free(Exception *self);
 
 /** Human-readable category string */
-const utf8 *Exception_categoryName(ExceptionCategory category);
+string Exception_categoryName(ExceptionCategory category);
 
 /** Print Java-style runtime exception diagnostic banner to stderr */
 fn Exception_print(const Exception *self);
