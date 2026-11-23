@@ -18,18 +18,29 @@
  * stream for parameterless draws.
  */
 
+/**
+ * RANDOM_ENGINE_MURMUR   - counter + Murmur3 finalizer (splitmix-family)
+ * RANDOM_ENGINE_XORSHIFT - xorshift64* (13,7,17, then a multiply)
+ * RANDOM_ENGINE_PCG      - PCG64 (XSH-RR over a 128-bit LCG state)
+ */
 typedef enum RandomEngine {
-    RANDOM_ENGINE_MURMUR = 0, /** counter + Murmur3 finalizer (splitmix-family) */
-    RANDOM_ENGINE_XORSHIFT, /** xorshift64* (13,7,17, then a multiply) */
-    RANDOM_ENGINE_PCG, /** PCG64 (XSH-RR over a 128-bit LCG state) */
+    RANDOM_ENGINE_MURMUR = 0,
+    RANDOM_ENGINE_XORSHIFT,
+    RANDOM_ENGINE_PCG,
     RANDOM_ENGINE_COUNT
 } RandomEngine;
 
+/**
+ * u64 seed            - primary state (engine-dependent)
+ * u64 inc             - secondary state (PCG low word; 0 otherwise)
+ * u32 counter         - sequence index (murmur engine)
+ * RandomEngine engine - which algorithm this stream runs
+ */
 typedef struct Random {
-    u64 seed; /** primary state (engine-dependent) */
-    u64 inc; /** secondary state (PCG low word; 0 otherwise) */
-    u32 counter; /** sequence index (murmur engine) */
-    RandomEngine engine; /** which algorithm this stream runs */
+    u64 seed;
+    u64 inc;
+    u32 counter;
+    RandomEngine engine;
 } Random;
 
 /** New stream; the engine is chosen deterministically from the seed. */
