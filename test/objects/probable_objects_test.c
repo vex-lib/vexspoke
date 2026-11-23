@@ -1,7 +1,9 @@
-// vexspoke/test/objects/probable_objects_test.c — the ProbableObjects class _test.
-//
-// The weighted pool: append choices, cumulative weights, a draw lands in the
-// pool, capacity overflow is refused, and addProbable carries a Probable across.
+/**
+ * vexspoke/test/objects/probable_objects_test.c, the ProbableObjects class _test.
+ *
+ * The weighted pool: append choices, cumulative weights, a draw lands in the
+ * pool, capacity overflow is refused, and addProbable carries a Probable across.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -34,7 +36,7 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Checks weighted-pool admission, draws, overflow rejection, copying, and bounds.
+/** Checks weighted-pool admission, draws, overflow rejection, copying, and bounds. */
 i32 main() {
     ProbableObjects *po = ProbableObjects_1(4);
     CHECK(po != nullptr);
@@ -47,18 +49,15 @@ i32 main() {
     CHECK(ProbableObjects_size(po) == 2);
     CHECK(ProbableObjects_totalWeight(po) == 3);
 
-    // Cumulative column: 1, then 3.
     CHECK(ProbableObjects_objectAt(po, 0) == 100);
     CHECK(ProbableObjects_weightAt(po, 0) == 1);
     CHECK(ProbableObjects_cumulativeAt(po, 0) == 1);
     CHECK(ProbableObjects_objectAt(po, 1) == 200);
     CHECK(ProbableObjects_cumulativeAt(po, 1) == 3);
 
-    // A draw lands on one of the pool's objects.
     pointer drawn = ProbableObjects_get(po);
     CHECK(drawn == 100 || drawn == 200);
 
-    // A zero-weight first slot must never capture zero-based target 0.
     ProbableObjects *weighted = ProbableObjects_1(2);
     CHECK(weighted != nullptr);
     CHECK(ProbableObjects_add(weighted, 11, 0) == 1);
@@ -72,21 +71,17 @@ i32 main() {
     Random_free(stream);
     ProbableObjects_free(weighted);
 
-    // capacity overflow is refused, not corrupting.
     ProbableObjects *small = ProbableObjects_1(2);
     CHECK(ProbableObjects_add(small, 1, 1) == 1);
     CHECK(ProbableObjects_add(small, 2, 1) == 1);
-    CHECK(ProbableObjects_add(small, 3, 1) == 0); // full
+    CHECK(ProbableObjects_add(small, 3, 1) == 0);
     CHECK(ProbableObjects_size(small) == 2);
     ProbableObjects_free(small);
 
-    // The allocator and pool use u32 lengths. Neither constructor
-    // arithmetic nor cumulative weights may silently wrap.
     ProbableObjects *boundary = ProbableObjects_1(2);
     CHECK(boundary != nullptr);
     CHECK(ProbableObjects_add(boundary, 77, UINT32_MAX) == 1);
 
-    // Capture the cold diagnostic channel as well as the rejected results.
     FILE *capture = tmpfile();
     CHECK(capture != nullptr);
     if (capture) {
@@ -101,7 +96,7 @@ i32 main() {
             CHECK(TEST_DUP2(saved, TEST_FILENO(stderr)) >= 0);
             TEST_CLOSE(saved);
             rewind(capture);
-            char log[512] = { 0 };
+            utf8 log[512] = { 0 };
             bytes readCount = fread(log, 1, sizeof(log) - 1, capture);
             log[readCount] = '\0';
             CHECK(strstr(log, "[vex]") != nullptr);
@@ -117,7 +112,6 @@ i32 main() {
     CHECK(ProbableObjects_objectAt(boundary, 1) == 0);
     ProbableObjects_free(boundary);
 
-    // addProbable copies object + weight.
     Probable *pr = Probable_3((pointer) 500, 5, 5);
     CHECK(ProbableObjects_addProbable(po, pr) == 1);
     CHECK(ProbableObjects_size(po) == 3);
@@ -125,7 +119,6 @@ i32 main() {
     CHECK(ProbableObjects_objectAt(po, 2) == 500);
     Probable_free(pr);
 
-    // The single-element array constructor must preserve flexible slots.
     ProbableObjects *copy = ProbableObjects_2(po, 1);
     CHECK(copy != nullptr);
     if (copy) {
@@ -137,11 +130,9 @@ i32 main() {
         CHECK(ProbableObjects_size(po) == 3);
         ProbableObjects_free(copy);
     }
-    // Multiple populated flexible-array elements cannot be safely indexed.
     CHECK(ProbableObjects_2(po, 2) == nullptr);
     CHECK(ProbableObjects_2(nullptr, SIZE_MAX) == nullptr);
 
-    // Null-safety.
     CHECK(ProbableObjects_size(nullptr) == 0);
     CHECK(ProbableObjects_capacity(nullptr) == 0);
     CHECK(ProbableObjects_totalWeight(nullptr) == 0);

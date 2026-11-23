@@ -1,9 +1,11 @@
-// vexspoke/test/math/coord_frame_test.c — owner test for math/coord_frame.
-//
-// CoordFrame is a pure lookup table over the 12 primary spatial frames. This
-// test pins the axis permutation and sign for every frame against the
-// documented table, checks the default fallback for an out-of-range frame,
-// the per-axis out-of-range guards, validity, and human-readable names.
+/**
+ * vexspoke/test/math/coord_frame_test.c, owner test for math/coord_frame.
+ *
+ * CoordFrame is a pure lookup table over the 12 primary spatial frames. This
+ * test pins the axis permutation and sign for every frame against the
+ * documented table, checks the default fallback for an out-of-range frame,
+ * the per-axis out-of-range guards, validity, and human-readable names.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -21,8 +23,10 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// axis[3] then sign[3] for each of the 12 frames, straight from the source
-// table (the oracle that catches a silent permutation/sign drift).
+/**
+ * axis[3] then sign[3] for each of the 12 frames, straight from the source
+ * table (the oracle that catches a silent permutation/sign drift).
+ */
 static const i32 k_axis[12][3] = {
     {0,1,2},{0,1,2},{2,0,1},{0,2,1},{1,2,0},{1,0,2},
     {0,1,2},{0,1,2},{2,0,1},{0,2,1},{1,2,0},{1,0,2},
@@ -31,14 +35,16 @@ static const i32 k_sign[12][3] = {
     { 1, 1, 1},{ 1, 1,-1},{ 1, 1, 1},{ 1, 1, 1},{ 1, 1, 1},{ 1, 1, 1},
     { 1,-1, 1},{ 1,-1,-1},{ 1, 1,-1},{ 1, 1,-1},{-1, 1, 1},{-1, 1, 1},
 };
-static const char *k_names[12] = {
+static const utf8 *k_names[12] = {
     "Y_UP_LEFT","Y_UP_RIGHT","Z_UP_LEFT","Z_UP_RIGHT","X_UP_LEFT","X_UP_RIGHT",
     "Y_DOWN_LEFT","Y_DOWN_RIGHT","Z_DOWN_LEFT","Z_DOWN_RIGHT","X_DOWN_LEFT","X_DOWN_RIGHT",
 };
 
-// Checks each coordinate frame's axis permutation and sign against the oracle tables.
-// Checks basis-vector mappings for the supported coordinate-frame conventions.
-// Compares each supported frame's axis permutation and signs against the oracle table.
+/**
+ * Checks each coordinate frame's axis permutation and sign against the oracle tables.
+ * Checks basis-vector mappings for the supported coordinate-frame conventions.
+ * Compares each supported frame's axis permutation and signs against the oracle table.
+ */
 static fn test_basis() {
     for (i32 f = 0; f < 12; f++) {
         CoordBasis b = CoordFrame_getBasis((CoordFrame) f);
@@ -51,9 +57,11 @@ static fn test_basis() {
     }
 }
 
-// Verifies the canonical frame and its identity basis.
-// Verifies the default frame and its canonical basis mapping.
-// Checks the default frame constant and its identity basis.
+/**
+ * Verifies the canonical frame and its identity basis.
+ * Verifies the default frame and its canonical basis mapping.
+ * Checks the default frame constant and its identity basis.
+ */
 static fn test_default_frame() {
     CHECK(COORD_FRAME_DEFAULT == COORD_FRAME_Y_UP_LEFT);
     CoordBasis def = CoordFrame_getBasis(COORD_FRAME_DEFAULT);
@@ -61,17 +69,17 @@ static fn test_default_frame() {
     CHECK(def.sign[0] == 1 && def.sign[1] == 1 && def.sign[2] == 1);
 }
 
-// Confirms invalid frames and axes resolve to the documented safe defaults.
-// Confirms invalid frame or axis indices return the documented safe result.
-// Verifies invalid frames and axis indices return documented fallback values.
+/**
+ * Confirms invalid frames and axes resolve to the documented safe defaults.
+ * Confirms invalid frame or axis indices return the documented safe result.
+ * Verifies invalid frames and axis indices return documented fallback values.
+ */
 static fn test_out_of_range() {
-    // An invalid frame resolves to the default basis.
     CoordBasis b = CoordFrame_getBasis((CoordFrame) 12);
     CHECK(b.axis[0] == 0 && b.axis[1] == 1 && b.axis[2] == 2 && b.sign[2] == 1);
     b = CoordFrame_getBasis((CoordFrame) 999);
     CHECK(b.axis[0] == 0);
 
-    // Per-axis guards: bad frame or bad axis index.
     CHECK(CoordFrame_getAxisIndex((CoordFrame) 12, 1) == 0);
     CHECK(CoordFrame_getAxisSign((CoordFrame) 12, 1) == 1.0f);
     CHECK(CoordFrame_getAxisIndex(COORD_FRAME_Y_UP_LEFT, 3) == 0);
@@ -80,9 +88,11 @@ static fn test_out_of_range() {
     CHECK(CoordFrame_getAxisSign(COORD_FRAME_Y_UP_LEFT, -1) == 1.0f);
 }
 
-// Checks the accepted frame range and stable names, including unknown values.
-// Checks frame validity predicates and stable frame-name projections.
-// Checks frame validity classification and stable human-readable names.
+/**
+ * Checks the accepted frame range and stable names, including unknown values.
+ * Checks frame validity predicates and stable frame-name projections.
+ * Checks frame validity classification and stable human-readable names.
+ */
 static fn test_validity_and_names() {
     for (u32 f = 0; f < 12; f++)
         CHECK(CoordFrame_isValid(f));
@@ -96,9 +106,11 @@ static fn test_validity_and_names() {
     CHECK(strcmp(CoordFrame_name((CoordFrame) -1), "UNKNOWN") == 0);
 }
 
-// Runs all coordinate-frame lookup, boundary, validity, and naming checks.
-// Runs coordinate-frame basis, default, invalid-index, validity, and naming checks.
-// Runs coordinate basis, fallback, validity, and name assertions.
+/**
+ * Runs all coordinate-frame lookup, boundary, validity, and naming checks.
+ * Runs coordinate-frame basis, default, invalid-index, validity, and naming checks.
+ * Runs coordinate basis, fallback, validity, and name assertions.
+ */
 i32 main() {
     test_basis();
     test_default_frame();

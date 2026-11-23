@@ -1,15 +1,17 @@
-// vexspoke/test/algo/radix_sort_test.c — owner tests for Sort radix methods.
-//
-// LSD radix sort is verified against a qsort ORACLE over deterministic
-// pseudo-random arrays, plus the boundary rows:
-//   - count 0 / count 1 are successful no-ops; nullptr with count > 1 is
-//     rejected without touching input;
-//   - value boundaries: 0, 1, UINT32_MAX/UINT64_MAX, and values that differ
-//     only in the top byte (all 4/8 passes must run);
-//   - duplicates are preserved as a multiset, and the result is fully ordered;
-//   - keys and values in pairsU64 stay paired through the sort, with stable
-//     ordering for equal keys (LSD radix is stable);
-//   - nullptr keys or values in pairsU64 is rejected without touching keys.
+/**
+ * vexspoke/test/algo/radix_sort_test.c, owner tests for Sort radix methods.
+ *
+ * LSD radix sort is verified against a qsort ORACLE over deterministic
+ * pseudo-random arrays, plus the boundary rows:
+ * - count 0 / count 1 are successful no-ops; nullptr with count > 1 is
+ * rejected without touching input;
+ * - value boundaries: 0, 1, UINT32_MAX/UINT64_MAX, and values that differ
+ * only in the top byte (all 4/8 passes must run);
+ * - duplicates are preserved as a multiset, and the result is fully ordered;
+ * - keys and values in pairsU64 stay paired through the sort, with stable
+ * ordering for equal keys (LSD radix is stable);
+ * - nullptr keys or values in pairsU64 is rejected without touching keys.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -78,7 +80,6 @@ static fn test_trivial() {
     CHECK(Sort_radixSortPairsUint64(keys, vals, 1u));
     CHECK(keys[0] == 5 && (pointer) vals[0] == 9);
 
-    // pairsU64 with a null side is a no-op, not a crash.
     u64 k2[2] = { 2, 1 };
     CHECK(!Sort_radixSortPairsUint64(k2, nullptr, 2u));
     CHECK(k2[0] == 2 && k2[1] == 1);
@@ -137,8 +138,6 @@ static fn test_oracle_random_u64() {
 
 /** Verifies key/value pairs remain associated and ordered by key after sorting. */
 static fn test_pairs() {
-    // Keys with duplicates; the values are distinct tags. Stability means the
-    // tags of equal keys keep their original relative order.
     u64 keys[]      = { 5, 1, 5, 3, 1, 5, 0, 3 };
     pointer tags[]     = { 50, 11, 51, 31, 12, 52, 70, 32 };
     any vals[8];
@@ -148,7 +147,6 @@ static fn test_pairs() {
     CHECK(Sort_radixSortPairsUint64(keys, vals, 8u));
     CHECK(sorted_u64(keys, 8));
 
-    // Reconstruct the (key, tag) multiset and check stability per key.
     u64 expectKeys[] = { 0, 1, 1, 3, 3, 5, 5, 5 };
     pointer expectTags[] = { 70, 11, 12, 31, 32, 50, 51, 52 };
     for (i32 i = 0; i < 8; i++) {

@@ -1,15 +1,17 @@
-// vexspoke/test/thread/compute_test.c — owner test for thread/compute.
-//
-// Proves the heavy-work job pool:
-//   - ComputeJob_isJob recognizes the tag on a real job and rejects nullptr and
-//     a foreign packet; ComputeJob_run executes run then onDone (onDone
-//     optional) and refuses non-jobs;
-//   - the pool is lazily started, count-clamped (0 -> 1, >8 -> 8), and
-//     idempotent on restart;
-//   - round-robin submit runs every submitted job exactly once (bounded wait);
-//   - submitTo a specific established worker runs the job;
-//   - null submits are refused; after stop/free the pool reports zero and
-//     refuses submissions.
+/**
+ * vexspoke/test/thread/compute_test.c, owner test for thread/compute.
+ *
+ * Proves the heavy-work job pool:
+ * - ComputeJob_isJob recognizes the tag on a real job and rejects nullptr and
+ * a foreign packet; ComputeJob_run executes run then onDone (onDone
+ * optional) and refuses non-jobs;
+ * - the pool is lazily started, count-clamped (0 -> 1, >8 -> 8), and
+ * idempotent on restart;
+ * - round-robin submit runs every submitted job exactly once (bounded wait);
+ * - submitTo a specific established worker runs the job;
+ * - null submits are refused; after stop/free the pool reports zero and
+ * refuses submissions.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -29,9 +31,11 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Sleeps for the requested millisecond interval during bounded polling loops.
-// Waits briefly for asynchronous compute-pool progress in lifecycle scenarios.
-// Delays briefly between bounded polling attempts in asynchronous job assertions.
+/**
+ * Sleeps for the requested millisecond interval during bounded polling loops.
+ * Waits briefly for asynchronous compute-pool progress in lifecycle scenarios.
+ * Delays briefly between bounded polling attempts in asynchronous job assertions.
+ */
 static fn wait_ms(i64 ms) {
     struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L };
     nanosleep(&ts, nullptr);
@@ -40,32 +44,40 @@ static fn wait_ms(i64 ms) {
 static atomic_int g_run_count;
 static atomic_int g_done_count;
 
-// Increments the atomic count used to observe job execution.
-// Records that a submitted compute job began running.
-// Increments the atomic counter used to observe job execution.
+/**
+ * Increments the atomic count used to observe job execution.
+ * Records that a submitted compute job began running.
+ * Increments the atomic counter used to observe job execution.
+ */
 static fn on_run(any ctx) {
     (discard) ctx;
     atomic_fetch_add(&g_run_count, 1);
 }
 
-// Increments the atomic count used to observe completion callbacks.
-// Records completion of a compute job for the bounded progress check.
-// Increments the atomic counter used to observe job completion callbacks.
+/**
+ * Increments the atomic count used to observe completion callbacks.
+ * Records completion of a compute job for the bounded progress check.
+ * Increments the atomic counter used to observe job completion callbacks.
+ */
 static fn on_done(any ctx) {
     (discard) ctx;
     atomic_fetch_add(&g_done_count, 1);
 }
 
-// Builds a tagged job wired to the test's run and completion counters.
-// Builds a callback/context pair used to exercise job recognition and submission.
-// Builds a tagged job wired to the test's run and completion counters.
+/**
+ * Builds a tagged job wired to the test's run and completion counters.
+ * Builds a callback/context pair used to exercise job recognition and submission.
+ * Builds a tagged job wired to the test's run and completion counters.
+ */
 static ComputeJob make_job() {
     return ComputeJob(on_run, nullptr, on_done);
 }
 
-// Checks job-tag recognition, callback order/counts, and invalid packet rejection.
-// Checks whether job descriptors are recognized as eligible compute work.
-// Checks job tag validation and run/onDone dispatch, including optional completion.
+/**
+ * Checks job-tag recognition, callback order/counts, and invalid packet rejection.
+ * Checks whether job descriptors are recognized as eligible compute work.
+ * Checks job tag validation and run/onDone dispatch, including optional completion.
+ */
 static fn test_recognize() {
     ComputeJob job = make_job();
     CHECK(ComputeJob_isJob(&job));
@@ -83,7 +95,6 @@ static fn test_recognize() {
     CHECK(atomic_load(&g_run_count) == 1);
     CHECK(atomic_load(&g_done_count) == 1);
 
-    // onDone is optional.
     ComputeJob only = make_job();
     only.onDone = nullptr;
     CHECK(ComputeJob_run(&only));
@@ -91,11 +102,13 @@ static fn test_recognize() {
     CHECK(atomic_load(&g_done_count) == 1);
 }
 
-// Polls an atomic completion count with a finite retry budget.
-// Waits up to the test deadline for an atomic completion count to reach target.
-// Polls an atomic counter until its target or a fixed iteration deadline.
+/**
+ * Polls an atomic completion count with a finite retry budget.
+ * Waits up to the test deadline for an atomic completion count to reach target.
+ * Polls an atomic counter until its target or a fixed iteration deadline.
+ */
 static bool wait_for(atomic_int *count, i32 target) {
-    for (i32 i = 0; i < 3000; i++) {          // bounded <= ~3s
+    for (i32 i = 0; i < 3000; i++) {
         if (atomic_load(count) >= target)
             return true;
         wait_ms(1);
@@ -103,21 +116,23 @@ static bool wait_for(atomic_int *count, i32 target) {
     return false;
 }
 
-// Exercises compute-pool sizing, submission, targeted dispatch, and teardown.
-// Exercises compute-pool submission, callbacks, completion, and shutdown.
-// Tests worker-pool sizing, submission, targeted dispatch, and shutdown behavior.
+/**
+ * Exercises compute-pool sizing, submission, targeted dispatch, and teardown.
+ * Exercises compute-pool submission, callbacks, completion, and shutdown.
+ * Tests worker-pool sizing, submission, targeted dispatch, and shutdown behavior.
+ */
 static fn test_pool() {
-    ComputeThread_free();                       // reset any prior pool state
+    ComputeThread_free();
     CHECK(ComputeThread_count() == 0);
-    CHECK(!ComputeThread_submit(nullptr));      // no pool -> refused
+    CHECK(!ComputeThread_submit(nullptr));
 
-    CHECK(ComputeThread_start(0));              // clamped to 1
+    CHECK(ComputeThread_start(0));
     CHECK(ComputeThread_count() == 1);
-    CHECK(ComputeThread_start(3));              // grow to 3
+    CHECK(ComputeThread_start(3));
     CHECK(ComputeThread_count() == 3);
-    CHECK(ComputeThread_start(3));              // idempotent
+    CHECK(ComputeThread_start(3));
     CHECK(ComputeThread_count() == 3);
-    CHECK(ComputeThread_start(100));            // clamped to 8
+    CHECK(ComputeThread_start(100));
     CHECK(ComputeThread_count() == 8);
 
     enum { N = 16 };
@@ -139,15 +154,14 @@ static fn test_pool() {
     }
     CHECK(submitted == N);
     CHECK(wait_for(&g_done_count, N));
-    CHECK(atomic_load(&g_run_count) == N);      // each job ran exactly once
+    CHECK(atomic_load(&g_run_count) == N);
 
     CHECK(!ComputeThread_submit(nullptr));
     CHECK(ComputeThread_submitTo(nullptr, &jobs[0]) == false);
 
-    // Submit to a specific private worker.
     Thread *worker = ComputeThread_invoke();
     CHECK(worker != nullptr);
-    CHECK(ComputeThread_submitTo(worker, nullptr) == false);   // null job refused
+    CHECK(ComputeThread_submitTo(worker, nullptr) == false);
     g_run_count = 0;
     g_done_count = 0;
     CHECK(ComputeThread_submitTo(worker, &jobs[0]));
@@ -159,12 +173,14 @@ static fn test_pool() {
     ComputeThread_stop();
     ComputeThread_free();
     CHECK(ComputeThread_count() == 0);
-    CHECK(!ComputeThread_submit(&jobs[1]));     // pool gone
+    CHECK(!ComputeThread_submit(&jobs[1]));
 }
 
-// Runs job validation and compute-pool lifecycle tests.
-// Runs compute-job recognition and pool lifecycle/progress scenarios.
-// Runs ComputeJob validation and ComputeThread pool lifecycle scenarios.
+/**
+ * Runs job validation and compute-pool lifecycle tests.
+ * Runs compute-job recognition and pool lifecycle/progress scenarios.
+ * Runs ComputeJob validation and ComputeThread pool lifecycle scenarios.
+ */
 i32 main() {
     test_recognize();
     test_pool();

@@ -4,8 +4,8 @@
 #import <Foundation/Foundation.h>
 #import <LocalAuthentication/LocalAuthentication.h>
 
-// Runs a native LocalAuthentication request and reports its completion.
-int main(int argc, const char * argv[]) {
+/** Runs a native LocalAuthentication request and reports its completion. */
+int main(int argc, const utf8 * argv[]) {
     ()argc;
     ()argv;
     @autoreleasepool {

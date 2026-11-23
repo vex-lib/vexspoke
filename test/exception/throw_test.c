@@ -1,6 +1,8 @@
-// Recoverable THROW reports a detected cold failure and returns to the caller.
-// Ordinary paths must produce no diagnostic. This POSIX test is wired in both
-// Debug and Release; CHECK never disappears under NDEBUG.
+/**
+ * Recoverable THROW reports a detected cold failure and returns to the caller.
+ * Ordinary paths must produce no diagnostic. This POSIX test is wired in both
+ * Debug and Release; CHECK never disappears under NDEBUG.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -45,7 +47,7 @@ i32 main() {
     CHECK(dup2(original, fileno(stderr)) >= 0);
     close(original);
     rewind(capture);
-    char line[512] = {0};
+    utf8 line[512] = {0};
     CHECK(fgets(line, sizeof(line), capture) != nullptr);
     CHECK(strstr(line, "[vex] throw_test.c:") != nullptr);
     CHECK(strstr(line, "throw_test: rejected input") != nullptr);

@@ -15,11 +15,10 @@ static i32 g_failures = 0;
     else { printf("[search_calc_test] FAIL %s\n", name); g_failures++; } \
 } while (0)
 
-// Checks calculator parsing, search modes/ranking, and expression detection.
+/** Checks calculator parsing, search modes/ranking, and expression detection. */
 i32 main() {
     printf("=== Running String Calc & Search Subsystem Test Suite ===\n");
 
-    // 1. String Math Expression Calculator (Exact user expression!)
     d64 userVal = 0.0;
     bool okUser = Calc_eval("sin(rad(90)) * atan(34) * pi", &userVal);
     CHECK("evaluate 'sin(rad(90)) * atan(34) * pi'", okUser);
@@ -34,23 +33,20 @@ i32 main() {
     CHECK("functions 'sqrt(16) * abs(-5)' = 20", Calc_eval("sqrt(16) * abs(-5)", &val) && val == 20.0);
     CHECK("constants 'pi * 2' = tau", Calc_eval("pi * 2", &val) && fabs(val - STRICT_MATH_TWO_PI) < 1e-6);
 
-    // Negative tests for calculator
     d64 dummy = 0.0;
     CHECK("invalid syntax fails closed", !Calc_eval("2 + * 4", &dummy));
     CHECK("empty string fails closed", !Calc_eval("", &dummy));
     CHECK("unclosed paren fails closed", !Calc_eval("(2 + 3", &dummy));
 
-    // 2. IDE Find Flags & SQL LIKE Wildcards
     CHECK("SQL LIKE prefix 'Hello%' matches 'Hello World'", Search_like("Hello World", "Hello%", false));
     CHECK("SQL LIKE suffix '%World' matches 'Hello World'", Search_like("Hello World", "%World", false));
     CHECK("SQL LIKE middle '%lo%or%' matches 'Hello World'", Search_like("Hello World", "%lo%or%", false));
-    CHECK("SQL LIKE single char 'a_c' matches 'abc'", Search_like("abc", "a_c", false));
-    CHECK("SQL LIKE single char 'a_d' rejects 'abc'", !Search_like("abc", "a_d", false));
+    CHECK("SQL LIKE single utf8 'a_c' matches 'abc'", Search_like("abc", "a_c", false));
+    CHECK("SQL LIKE single utf8 'a_d' rejects 'abc'", !Search_like("abc", "a_d", false));
     CHECK("SQL LIKE case-insensitive default", Search_like("VexSpoke", "vex%", false));
     CHECK("SQL LIKE case-sensitive match", Search_like("VexSpoke", "Vex%", true));
     CHECK("SQL LIKE case-sensitive mismatch", !Search_like("VexSpoke", "vex%", true));
 
-    // IDE Find Flags
     CHECK("FIND_EXACT_WORD matches isolated word",
           Search_match("player health is low", "health", FIND_EXACT_WORD));
     CHECK("FIND_EXACT_WORD rejects substring in word",
@@ -58,8 +54,7 @@ i32 main() {
     CHECK("FIND_EXACT_WORD matches word at boundary",
           Search_match("health", "health", FIND_EXACT_WORD));
 
-    // 3. Spotlight Ranking Engine
-    const char *candidates[] = {
+    const utf8 *candidates[] = {
         "health",
         "health_bar",
         "player_health",
@@ -72,7 +67,6 @@ i32 main() {
     CHECK("rank #1 is exact match 'health'", matches[0].id == 10 && matches[0].score == 1000);
     CHECK("rank #2 is prefix match 'health_bar'", matches[1].id == 20);
 
-    // Spotlight calculation detection
     d64 spotlightCalc = 0.0;
     CHECK("spotlight evaluates calculation query",
           Spotlight_tryCalculate("sin(rad(90)) * atan(34) * pi", &spotlightCalc) && fabs(spotlightCalc - expectedUser) < 1e-6);

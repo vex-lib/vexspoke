@@ -11,14 +11,14 @@
 /**
  * ============================================================================
  * MODULE: SegmentIndexTest (segment_index_test/test.c)
- * LEVEL: L3 — Module Code (headless verification harness)
+ * LEVEL: L3, Module Code (headless verification harness)
  * ============================================================================
  * Headless suite for the positional segment index: the '.' splitter, index
  * build, the ranked phrase search (exact > suffix > contains, then start /
  * length / lexicographic), truncation, the VariableHashMap bridge, and
  * null-safety.
  *
- * STRUCT FIELDS: none — procedural test harness.
+ * STRUCT FIELDS: none, procedural test harness.
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -31,13 +31,22 @@ static i32 g_fail = 0;
 static i32 g_checks = 0;
 
 ;;GETTER
-static inline const char *SegmentEntry_name(const SegmentEntry *s) { return (*s).name; }
+static inline const utf8 *SegmentEntry_name(const SegmentEntry *s)
+{
+    return (*s).name;
+}
 
 ;;GETTER
-static inline ChunkedList * SegmentIndex_entries(const SegmentIndex *s) { return (*s).entries; }
+static inline ChunkedList * SegmentIndex_entries(const SegmentIndex *s)
+{
+    return (*s).entries;
+}
 
 ;;GETTER
-static inline u32 SegmentMatch_entry(const SegmentMatch *s) { return (*s).entry; }
+static inline u32 SegmentMatch_entry(const SegmentMatch *s)
+{
+    return (*s).entry;
+}
 
 #define CHECK(cond)                                                       \
     do {                                                                  \
@@ -48,9 +57,9 @@ static inline u32 SegmentMatch_entry(const SegmentMatch *s) { return (*s).entry;
         }                                                                 \
     } while (0)
 
-// Fetch the name of the entry a match points at (via the index's entry row).
+/** Fetch the name of the entry a match points at (via the index's entry row). */
 /** Resolves a match's stored field index to its fixture name for readable assertions. */
-static const char *matchName(const SegmentIndex *index, const SegmentMatch *m) {
+static const utf8 *matchName(const SegmentIndex *index, const SegmentMatch *m) {
     const SegmentEntry *e = (const SegmentEntry*) ChunkedList_slot(SegmentIndex_entries(index), SegmentMatch_entry(m));
     return e ? SegmentEntry_name(e) : "";
 }
@@ -81,10 +90,10 @@ static fn testSplitter() {
     CHECK(SegmentIndex_segmentCount("a.") == 0u);
     CHECK(SegmentIndex_segmentCount(".a") == 0u);
     CHECK(SegmentIndex_segmentCount("a..b") == 0u);
-    CHECK(SegmentIndex_segmentCount("abcdefghijklmnopqrstuvwx") == 0u); // 24
-    CHECK(SegmentIndex_segmentCount("abcdefghijklmnopqrstuvw") == 1u);  // 23
+    CHECK(SegmentIndex_segmentCount("abcdefghijklmnopqrstuvwx") == 0u);
+    CHECK(SegmentIndex_segmentCount("abcdefghijklmnopqrstuvw") == 1u);
 
-    char out[SEGMENT_NAME_BYTES];
+    utf8 out[SEGMENT_NAME_BYTES];
     CHECK(SegmentIndex_segment("a.b.c", 0u, out, sizeof(out)) == 1 && strcmp(out, "a") == 0);
     CHECK(SegmentIndex_segment("a.b.c", 2u, out, sizeof(out)) == 1 && strcmp(out, "c") == 0);
     CHECK(SegmentIndex_segment("panel.fill", 1u, out, sizeof(out)) == 4 && strcmp(out, "fill") == 0);
@@ -108,8 +117,8 @@ static fn testBuild() {
     seed(index);
     CHECK(SegmentIndex_count(index) == 9u);
     CHECK(SegmentIndex_isEmpty(index) == false);
-    CHECK(SegmentIndex_add(index, "bad name", 0u) == SEGMENT_ENTRY_NONE); // space
-    CHECK(SegmentIndex_add(index, "x.y.z", 0u) == 9u);                    // next id
+    CHECK(SegmentIndex_add(index, "bad name", 0u) == SEGMENT_ENTRY_NONE);
+    CHECK(SegmentIndex_add(index, "x.y.z", 0u) == 9u);
     CHECK(SegmentIndex_count(index) == 10u);
 
     SegmentIndex_clear(index);
@@ -134,7 +143,6 @@ static fn testRanking() {
     SegmentMatch out[8];
     bool truncated = true;
 
-    // "b.c": exact "b.c"; suffix "a.b.c","x.b.c" (start 1, len 5, lex); contains "b.c.d".
     bytes n = SegmentIndex_query(index, "b.c", out, 8u, &truncated);
     CHECK(n == 4u && truncated == false);
     CHECK(strcmp(matchName(index, &out[0]), "b.c") == 0 && out[0].tier == SEGMENT_MATCH_EXACT);
@@ -142,7 +150,6 @@ static fn testRanking() {
     CHECK(strcmp(matchName(index, &out[2]), "x.b.c") == 0 && out[2].tier == SEGMENT_MATCH_SUFFIX);
     CHECK(strcmp(matchName(index, &out[3]), "b.c.d") == 0 && out[3].tier == SEGMENT_MATCH_CONTAINS);
 
-    // "c": suffix "b.c"(start1), then start2 tie broken by lex ("a.b.c" < "x.b.c"), then contains.
     n = SegmentIndex_query(index, "c", out, 8u, &truncated);
     CHECK(n == 4u);
     CHECK(strcmp(matchName(index, &out[0]), "b.c") == 0);
@@ -150,39 +157,32 @@ static fn testRanking() {
     CHECK(strcmp(matchName(index, &out[2]), "x.b.c") == 0);
     CHECK(strcmp(matchName(index, &out[3]), "b.c.d") == 0);
 
-    // "x" is broad: suffix hits first ("vector.x" before "position.x"), then "x.b.c".
     n = SegmentIndex_query(index, "x", out, 8u, &truncated);
     CHECK(n == 3u);
     CHECK(strcmp(matchName(index, &out[0]), "vector.x") == 0);
     CHECK(strcmp(matchName(index, &out[1]), "position.x") == 0);
     CHECK(strcmp(matchName(index, &out[2]), "x.b.c") == 0);
 
-    // Exact multi-segment.
     n = SegmentIndex_query(index, "position.x", out, 8u, &truncated);
     CHECK(n == 1u && strcmp(matchName(index, &out[0]), "position.x") == 0 && out[0].tier == SEGMENT_MATCH_EXACT);
 
-    // Contiguous middle.
     n = SegmentIndex_query(index, "b.c", out, 8u, &truncated);
     CHECK(n == 4u);
-    CHECK(out[3].start == 0u); // "b.c.d" begins at 0
+    CHECK(out[3].start == 0u);
 
-    // Folding: uppercase query resolves.
     n = SegmentIndex_query(index, "POSITION.X", out, 8u, &truncated);
     CHECK(n == 1u && strcmp(matchName(index, &out[0]), "position.x") == 0);
 
-    // Miss: an absent segment yields nothing.
     CHECK(SegmentIndex_query(index, "nope", out, 8u, &truncated) == 0u);
     CHECK(SegmentIndex_query(index, "position.nope", out, 8u, &truncated) == 0u);
     CHECK(SegmentIndex_query(index, "", out, 8u, &truncated) == 0u);
     CHECK(SegmentIndex_query(index, "a..b", out, 8u, &truncated) == 0u);
 
-    // Truncation: keep the best cap, report the true total.
     n = SegmentIndex_query(index, "b.c", out, 2u, &truncated);
     CHECK(n == 4u && truncated == true);
     CHECK(strcmp(matchName(index, &out[0]), "b.c") == 0);
     CHECK(strcmp(matchName(index, &out[1]), "a.b.c") == 0);
 
-    // Null-safety.
     CHECK(SegmentIndex_query(nullptr, "b.c", out, 8u, &truncated) == 0u);
     CHECK(SegmentIndex_query(index, nullptr, out, 8u, &truncated) == 0u);
     CHECK(SegmentIndex_query(index, "b.c", nullptr, 8u, &truncated) == 0u);
@@ -216,18 +216,15 @@ static fn testBridge() {
     bool truncated = true;
     bytes n = SegmentIndex_query(index, "position.x", out, 4u, &truncated);
     CHECK(n == 2u && truncated == false);
-    // Exact first (payload = its slot), then the suffix.
     VariableSlot *first = (VariableSlot*) out[0].payload;
     VariableSlot *second = (VariableSlot*) out[1].payload;
     CHECK(VariableSlot_getPointer(first) == 0x2u);
     CHECK(VariableSlot_getPointer(second) == 0x1u);
 
-    // Rebuild is repeatable.
     CHECK(SegmentIndex_buildFrom(index, map) == 3u);
     CHECK(SegmentIndex_query(index, "position.x", out, 4u, &truncated) == 2u);
 
-    // Strings.
-    char buf[128];
+    utf8 buf[128];
     SegmentIndex_toString(index, buf, sizeof(buf), &truncated);
     CHECK(truncated == false && strcmp(buf, "SegmentIndex(entries=3)") == 0);
     SegmentIndex_toStringStruct(index, buf, sizeof(buf), &truncated);

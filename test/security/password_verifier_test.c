@@ -1,4 +1,4 @@
-// Owner: security/password.c — versioned PBKDF2/Argon2id verifier records.
+/** Owner: security/password.c, versioned PBKDF2/Argon2id verifier records. */
 
 #include "vex.h"
 #include <assert.h>

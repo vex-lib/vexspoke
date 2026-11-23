@@ -1,12 +1,14 @@
-// vexspoke/test/system/process_probe_test.c — owner test for
-// system/process_probe.
-//
-// Proves the process/driver liveness probe:
-//   - the shared handle is a stable singleton;
-//   - isRunning matches our own executable by basename, case-insensitively,
-//     and rejects an absent name, empty, and nullptr;
-//   - isDriverLoaded scans a directory for a case-insensitive prefix match,
-//     and rejects a missing directory, an absent prefix, empty, and nullptr.
+/**
+ * vexspoke/test/system/process_probe_test.c, owner test for
+ * system/process_probe.
+ *
+ * Proves the process/driver liveness probe:
+ * - the shared handle is a stable singleton;
+ * - isRunning matches our own executable by basename, case-insensitively,
+ * and rejects an absent name, empty, and nullptr;
+ * - isDriverLoaded scans a directory for a case-insensitive prefix match,
+ * and rejects a missing directory, an absent prefix, empty, and nullptr.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -26,40 +28,40 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Tests singleton process/driver probes against the current process and a scratch directory.
-// Exercises process-probe matching and verifies the reported detection result.
-// Tests process-name lookup and case-insensitive driver-directory prefix scanning.
+/**
+ * Tests singleton process/driver probes against the current process and a scratch directory.
+ * Exercises process-probe matching and verifies the reported detection result.
+ * Tests process-name lookup and case-insensitive driver-directory prefix scanning.
+ */
 i32 main() {
     ProcessProbe *p = ProcessProbe_shared();
     CHECK(p != nullptr);
-    CHECK(ProcessProbe_shared() == p);                 // singleton
+    CHECK(ProcessProbe_shared() == p);
 
-    // Our own executable basename is "process_probe_test".
     CHECK(ProcessProbe_isRunning(p, "process_probe_test"));
-    CHECK(ProcessProbe_isRunning(p, "PROCESS_PROBE_TEST"));   // case-insensitive
+    CHECK(ProcessProbe_isRunning(p, "PROCESS_PROBE_TEST"));
     CHECK(!ProcessProbe_isRunning(p, "definitely-not-a-real-process-9f3a"));
     CHECK(!ProcessProbe_isRunning(p, ""));
     CHECK(!ProcessProbe_isRunning(p, nullptr));
     CHECK(!ProcessProbe_isRunning(nullptr, "launchd"));
 
-    // Driver-directory prefix scan in a scratch directory.
-    const char *base = getenv("TMPDIR");
+    const utf8 *base = getenv("TMPDIR");
     if (!base || !*base)
         base = "/tmp";
-    char dir[256];
+    utf8 dir[256];
     snprintf(dir, sizeof(dir), "%s/vexspoke_probe_%d", base, getpid());
     File_delete(dir);
     CHECK(File_mkdirs(dir));
-    char driver[300];
+    utf8 driver[300];
     snprintf(driver, sizeof(driver), "%s/BlackHole2ch.driver", dir);
     File *f = File_open(driver, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
     CHECK(f != nullptr);
     if (f)
         File_close(f);
 
-    CHECK(ProcessProbe_isDriverLoaded(p, dir, "blackhole"));   // case-insensitive
+    CHECK(ProcessProbe_isDriverLoaded(p, dir, "blackhole"));
     CHECK(ProcessProbe_isDriverLoaded(p, dir, "BlackHole"));
-    CHECK(ProcessProbe_isDriverLoaded(p, dir, "Black"));       // prefix
+    CHECK(ProcessProbe_isDriverLoaded(p, dir, "Black"));
     CHECK(!ProcessProbe_isDriverLoaded(p, dir, "soundflower"));
     CHECK(!ProcessProbe_isDriverLoaded(p, dir, ""));
     CHECK(!ProcessProbe_isDriverLoaded(p, "/no/such/dir", "x"));

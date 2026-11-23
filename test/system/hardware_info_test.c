@@ -1,12 +1,14 @@
-// vexspoke/test/system/hardware_info_test.c — owner test for
-// system/hardware_info.
-//
-// Proves the host hardware snapshot:
-//   - the first getter lazily bootstraps discovery without crashing, and
-//     yields plausible real values (non-empty OS/arch, non-negative counts);
-//   - every setter/getter round trips (strings, counts, RAM/storage totals,
-//     battery flag/level/status);
-//   - a nullptr string setter is a no-op (the previous value survives).
+/**
+ * vexspoke/test/system/hardware_info_test.c, owner test for
+ * system/hardware_info.
+ *
+ * Proves the host hardware snapshot:
+ * - the first getter lazily bootstraps discovery without crashing, and
+ * yields plausible real values (non-empty OS/arch, non-negative counts);
+ * - every setter/getter round trips (strings, counts, RAM/storage totals,
+ * battery flag/level/status);
+ * - a nullptr string setter is a no-op (the previous value survives).
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -24,13 +26,14 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Checks hardware discovery defaults, property round trips, and null-string preservation.
-// Verifies hardware-information queries return platform data or safe defaults.
-// Exercises lazy host discovery and HardwareInfo property round trips.
+/**
+ * Checks hardware discovery defaults, property round trips, and null-string preservation.
+ * Verifies hardware-information queries return platform data or safe defaults.
+ * Exercises lazy host discovery and HardwareInfo property round trips.
+ */
 i32 main() {
-    // Force the one-time lazy bootstrap.
-    const char *os = HardwareInfo_getOperatingSystem();
-    const char *arch = HardwareInfo_getSystemArchitecture();
+    const utf8 *os = HardwareInfo_getOperatingSystem();
+    const utf8 *arch = HardwareInfo_getSystemArchitecture();
     CHECK(os != nullptr && os[0] != '\0');
     CHECK(arch != nullptr && arch[0] != '\0');
     CHECK(HardwareInfo_getCpuCoreCount() >= 0);
@@ -39,7 +42,6 @@ i32 main() {
     CHECK(HardwareInfo_getCpuBrand() != nullptr);
     CHECK(HardwareInfo_getBatteryStatus() != nullptr);
 
-    // Round trips after bootstrap (bootstrap runs once).
     HardwareInfo_setOperatingSystem("TestOS");
     CHECK(strcmp(HardwareInfo_getOperatingSystem(), "TestOS") == 0);
     HardwareInfo_setSystemArchitecture("wasm64");
@@ -69,7 +71,6 @@ i32 main() {
     HardwareInfo_setBatteryStatus("Charging");
     CHECK(strcmp(HardwareInfo_getBatteryStatus(), "Charging") == 0);
 
-    // A nullptr string setter keeps the current value.
     HardwareInfo_setOperatingSystem(nullptr);
     CHECK(strcmp(HardwareInfo_getOperatingSystem(), "TestOS") == 0);
     HardwareInfo_setBatteryStatus(nullptr);

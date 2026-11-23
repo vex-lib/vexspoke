@@ -37,7 +37,7 @@ goals/
 scratch/
 regurgitation/
 
-### Tests (never committed — run/scratch material only) ###
+### Tests (never committed, run/scratch material only) ###
 tests/
 !tests/class_relational_test.c
 !tests/transient_lifetime_test.c

@@ -15,16 +15,31 @@
 #include "nio/mem.h"
 
 ;;GETTER
-static inline f32 Rectangle_height(const Rectangle *s) { return (*s).height; }
+static inline f32 Rectangle_height(const Rectangle *s)
+{
+    return (*s).height;
+}
 ;;GETTER
-static inline f32 Rectangle_width(const Rectangle *s) { return (*s).width; }
+static inline f32 Rectangle_width(const Rectangle *s)
+{
+    return (*s).width;
+}
 ;;GETTER
-static inline f32 Rectangle_x(const Rectangle *s) { return (*s).x; }
+static inline f32 Rectangle_x(const Rectangle *s)
+{
+    return (*s).x;
+}
 
 ;;GETTER
-static inline i32 Point_x(const Point *s) { return (*s).x; }
+static inline i32 Point_x(const Point *s)
+{
+    return (*s).x;
+}
 ;;GETTER
-static inline i32 Point_y(const Point *s) { return (*s).y; }
+static inline i32 Point_y(const Point *s)
+{
+    return (*s).y;
+}
 
 
 static fn test_radix_sort() {
@@ -77,7 +92,6 @@ static fn test_dijkstra() {
     f32 total_dist = 0.0f;
     bytes path_len = Dijkstra_shortestPath(g, 0, 5, path, 8, &total_dist);
 
-    // Shortest path from 0 to 5: 0 -> 2 -> 5 with cost 9 + 2 = 11.0
     assert(fabsf(total_dist - 11.0f) < 0.001f);
     assert(path_len == 3);
     assert(path[0] == 0);
@@ -121,7 +135,7 @@ static fn test_kd_tree() {
 
     bool found = KdTree_nearest(tree, query, &nearest, &dist_sq);
     assert(found == true);
-    assert(nearest.payload == 3); // (3, 6, 9) is closest
+    assert(nearest.payload == 3);
 
     u64 payloads[10];
     bytes count = KdTree_queryRadius(tree, query, 5.0f, payloads, 10);
@@ -133,17 +147,14 @@ static fn test_kd_tree() {
 static fn test_bvh() {
     BvhPrimitive prims[3];
 
-    // Primitive 0: box around (0, 0, 5)
     prims[0].id = 100;
     prims[0].bounds = BvhAabb_from_points((f32[3]){-1.0f, -1.0f, 4.0f}, (f32[3]){1.0f, 1.0f, 6.0f});
     prims[0].centroid[0] = 0.0f; prims[0].centroid[1] = 0.0f; prims[0].centroid[2] = 5.0f;
 
-    // Primitive 1: box around (10, 10, 5)
     prims[1].id = 101;
     prims[1].bounds = BvhAabb_from_points((f32[3]){9.0f, 9.0f, 4.0f}, (f32[3]){11.0f, 11.0f, 6.0f});
     prims[1].centroid[0] = 10.0f; prims[1].centroid[1] = 10.0f; prims[1].centroid[2] = 5.0f;
 
-    // Primitive 2: box around (-10, -10, 5)
     prims[2].id = 102;
     prims[2].bounds = BvhAabb_from_points((f32[3]){-11.0f, -11.0f, 4.0f}, (f32[3]){-9.0f, -9.0f, 6.0f});
     prims[2].centroid[0] = -10.0f; prims[2].centroid[1] = -10.0f; prims[2].centroid[2] = 5.0f;
@@ -152,7 +163,6 @@ static fn test_bvh() {
     assert(tree.nodes != nullptr);
     assert(BvhTree_build(prims, 3u, &tree));
 
-    // Ray pointing along Z axis towards (0, 0, 5)
     BvhRay ray;
     ray.origin[0] = 0.0f; ray.origin[1] = 0.0f; ray.origin[2] = 0.0f;
     ray.direction[0] = 0.0f; ray.direction[1] = 0.0f; ray.direction[2] = 1.0f;
@@ -164,7 +174,6 @@ static fn test_bvh() {
     assert(hit.primitive_id == 100);
     assert(fabsf(hit.t - 4.0f) < 0.001f);
 
-    // Ray missing all boxes
     ray.direction[0] = 0.0f; ray.direction[1] = 1.0f; ray.direction[2] = 0.0f;
     assert(!BvhTree_intersect_ray(&tree, &ray, &hit) || hit.hit == false);
 
@@ -207,10 +216,10 @@ static fn test_tree_sit() {
     TreeSitTree_walk_postorder(&tree, tree_sit_counter, &count_post);
     assert(count_post == 4);
 
-    assert(TreeSitTree_count_kind(&tree, 2) == 2); // 2 functions
+    assert(TreeSitTree_count_kind(&tree, 2) == 2);
 
     i32 found = TreeSitTree_find_by_byte(&tree, 15);
-    assert(found == st); // inside return statement
+    assert(found == st);
 
     TreeSitTree_destroy(&tree);
 }

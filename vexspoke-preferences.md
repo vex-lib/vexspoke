@@ -1,4 +1,4 @@
-# vexspoke — Repo-Local Living Preferences
+# vexspoke, Repo-Local Living Preferences
 
 ## Constitution Link
 
@@ -18,7 +18,7 @@ Tier: core (CPU computation, behavior, network protocols). Owns: pure format alg
 
 ### Coordinate-Agnostic Vector Law
 
-* Spatial vectors (`Vec2`, `Vec3`, `Vec4`) are never hardcoded to a Cartesian convention; anonymous unions carry semantic spatial terms — `horizontal` (Axis 0), `vertical` (Axis 1), `depth` (Axis 2), plus `w`.
+* Spatial vectors (`Vec2`, `Vec3`, `Vec4`) are never hardcoded to a Cartesian convention; anonymous unions carry semantic spatial terms, `horizontal` (Axis 0), `vertical` (Axis 1), `depth` (Axis 2), plus `w`.
 * Directional getters/setters (`Vec4_getRight`, `Vec4_getUp`, `Vec4_getFront`, `Vec4_getLeft`, `Vec4_getDown`, `Vec4_getBack`) access by spatial meaning.
 * `xyzw`/`rgba` are aliases over the 16-byte SIMD layout; `data[N]` for SIMD/stride access.
 * Orientation transfers use `CoordFrame` basis queries (`Vec4_getXInFrame`, etc.), never ad-hoc negative signs or manual component swizzling.
@@ -29,7 +29,7 @@ Tier: core (CPU computation, behavior, network protocols). Owns: pure format alg
 * The header validates two ways and fails closed on either; provenance beyond that is the arena-range gate, never a magic cookie.
 * The `pointer` word is the object's own address, or the value's address when the id's form bits say the type is a primitive.
 * A block is never relocated after allocation; any future arena compaction must re-stamp every moved header.
-* Never store redundant length or class IDs in secondary maps — the pointer carries its metadata.
+* Never store redundant length or class IDs in secondary maps, the pointer carries its metadata.
 
 ### BitPool Slot Segregation Law
 
@@ -55,7 +55,7 @@ Tier: core (CPU computation, behavior, network protocols). Owns: pure format alg
 * `Reactive(Probable(T))` does not exist; the merged `ReactiveProbable(T)` is the composite.
 * The four channels `onSet`, `onChanged`, `onGet` (one-fire read) and `onNullptr` (empty slot) carry typed `fn(T value)` callbacks.
 * `_Generic` resolves `Reactive_set`/`Reactive_get`/`Reactive_addOnChanged`/… to the per-class arm by reactive type; a bare `Reactive*` (or `nullptr`) routes to the raw engine channel.
-* A metric with no observers must not fire on a hot path — a bare `Reactive_get` stays one atomic load.
+* A metric with no observers must not fire on a hot path, a bare `Reactive_get` stays one atomic load.
 * `Reactive_set` never fires observers; the owner calls `Reactive_drain`, coalescing pending writes into one `onSet`/`onChanged` batch on the owner's thread.
 
 ### Pure Format Algorithm Law
@@ -69,11 +69,11 @@ Tier: core (CPU computation, behavior, network protocols). Owns: pure format alg
 
 ## Repo-Local Extensions
 
-* None — no managed exceptions to universal laws.
+* None, no managed exceptions to universal laws.
 
 ## Readiness Cross-Reference
 
 * Feature readiness: vexspoke readiness gist.
 * Open blockers: ecosystem blockers gist.
-* Proof lawbook: `tests/test-preferences.md` — `./tools/prefs test "<title>"`.
-* Evidence ledger: `metadata/gists/test-checklist.md` — `python3 tools/test_checklist.py check`.
+* Proof lawbook: `tests/test-preferences.md`, `./tools/prefs test "<title>"`.
+* Evidence ledger: `metadata/gists/test-checklist.md`, `python3 tools/test_checklist.py check`.

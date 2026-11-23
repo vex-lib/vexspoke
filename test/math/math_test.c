@@ -1,10 +1,12 @@
-// vexspoke/test/math/math_test.c — owner test for math/math (the facade).
-//
-// Math is a thin dispatch facade over StrictMath (no prefix) and FastMath
-// ("fast_" prefix). This test proves the dispatch is faithful — every public
-// facade function returns exactly what its engine returns — and that the
-// facade constants alias the strict constants. That is the Public Surface
-// Proof Law for a facade: no function silently routes to the wrong engine.
+/**
+ * vexspoke/test/math/math_test.c, owner test for math/math (the facade).
+ *
+ * Math is a thin dispatch facade over StrictMath (no prefix) and FastMath
+ * ("fast_" prefix). This test proves the dispatch is faithful, every public
+ * facade function returns exactly what its engine returns, and that the
+ * facade constants alias the strict constants. That is the Public Surface
+ * Proof Law for a facade: no function silently routes to the wrong engine.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -26,9 +28,11 @@ static i32 g_failures = 0;
 
 #define EQ(a, b) ((a) == (b) || (isnan(a) && isnan(b)))
 
-// Asserts that facade constants exactly alias the strict-math constants.
-// Checks the math constants against their defined values and special cases.
-// Confirms facade constants are aliases of the strict-math constants.
+/**
+ * Asserts that facade constants exactly alias the strict-math constants.
+ * Checks the math constants against their defined values and special cases.
+ * Confirms facade constants are aliases of the strict-math constants.
+ */
 static fn test_constants() {
     CHECK(MATH_PI == STRICT_MATH_PI);
     CHECK(MATH_HALF_PI == STRICT_MATH_HALF_PI);
@@ -39,9 +43,11 @@ static fn test_constants() {
     CHECK(MATH_RAD_TO_DEG == STRICT_MATH_RAD_TO_DEG);
 }
 
-// Compares every strict facade operation with its StrictMath implementation.
-// Verifies generic math operations dispatch to strict-math implementations.
-// Compares every strict facade call with its StrictMath implementation.
+/**
+ * Compares every strict facade operation with its StrictMath implementation.
+ * Verifies generic math operations dispatch to strict-math implementations.
+ * Compares every strict facade call with its StrictMath implementation.
+ */
 static fn test_strict_dispatch() {
     f32 xs[] = { -3.0f, -0.5f, 0.0f, 0.25f, 1.0f, 3.3f };
     for (bytes i = 0; i < sizeof(xs) / sizeof(xs[0]); i++) {
@@ -74,9 +80,11 @@ static fn test_strict_dispatch() {
     CHECK(Math_atan2D(1.0, 2.0) == StrictMath_atan2D(1.0, 2.0));
 }
 
-// Compares every fast facade operation with its FastMath implementation.
-// Verifies generic math operations dispatch to fast-math implementations.
-// Compares each fast facade call with its FastMath implementation.
+/**
+ * Compares every fast facade operation with its FastMath implementation.
+ * Verifies generic math operations dispatch to fast-math implementations.
+ * Compares each fast facade call with its FastMath implementation.
+ */
 static fn test_fast_dispatch() {
     f32 xs[] = { -2.5f, -0.5f, 0.0f, 0.5f, 2.5f };
     for (bytes i = 0; i < sizeof(xs) / sizeof(xs[0]); i++) {
@@ -96,9 +104,11 @@ static fn test_fast_dispatch() {
     CHECK(Math_fast_approxEqual(1.0f, 1.001f, 0.01f) == FastMath_approxEqual(1.0f, 1.001f, 0.01f));
 }
 
-// Runs constant and strict/fast dispatch parity checks.
-// Runs math constant and strict/fast generic-dispatch checks.
-// Runs constant-alias and strict/fast facade dispatch checks.
+/**
+ * Runs constant and strict/fast dispatch parity checks.
+ * Runs math constant and strict/fast generic-dispatch checks.
+ * Runs constant-alias and strict/fast facade dispatch checks.
+ */
 i32 main() {
     test_constants();
     test_strict_dispatch();

@@ -1,16 +1,18 @@
-// vexspoke/test/algo/kd_tree_test.c — owner test for algo/kd_tree.
-//
-// Proves the balanced 3D k-d tree:
-//   - build refuses nullptr / zero count; free is null-safe;
-//   - nearest returns the exact closest point (with its payload and squared
-//     distance) on a hand-computed cloud and against a brute-force oracle over
-//     a deterministic pseudo-random cloud;
-//   - nearest returns false for a null tree / null out pointer;
-//   - queryRadius matches a brute-force radius count, obeys maxCount as a hard
-//     cap, returns 0 for a negative radius / null out / zero cap, and includes
-//     exact-boundary points;
-//   - duplicate points are all retained;
-//   - a single-point tree works.
+/**
+ * vexspoke/test/algo/kd_tree_test.c, owner test for algo/kd_tree.
+ *
+ * Proves the balanced 3D k-d tree:
+ * - build refuses nullptr / zero count; free is null-safe;
+ * - nearest returns the exact closest point (with its payload and squared
+ * distance) on a hand-computed cloud and against a brute-force oracle over
+ * a deterministic pseudo-random cloud;
+ * - nearest returns false for a null tree / null out pointer;
+ * - queryRadius matches a brute-force radius count, obeys maxCount as a hard
+ * cap, returns 0 for a negative radius / null out / zero cap, and includes
+ * exact-boundary points;
+ * - duplicate points are all retained;
+ * - a single-point tree works.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -52,9 +54,7 @@ static fn test_build_and_null() {
     CHECK(KdTree_nearest(t, q, &out, &d));
     CHECK(out.payload == 1);
     CHECK(d == 0.0f);
-    // Null out pointer.
     CHECK(!KdTree_nearest(t, q, nullptr, &d));
-    // A tree with a zero count would be null; null tree refused.
     CHECK(!KdTree_nearest(nullptr, q, &out, &d));
     KdTree_free(t);
 }
@@ -75,17 +75,17 @@ static fn test_nearest_known() {
     f32 d;
     f32 q1[3] = { 1, 0, 0 };
     CHECK(KdTree_nearest(t, q1, &out, &d));
-    CHECK(out.payload == 100);                 // (0,0,0) is closest
+    CHECK(out.payload == 100);
     CHECK(fabsf(d - 1.0f) < 1e-6f);
 
     f32 q2[3] = { 4, 4, 4 };
     CHECK(KdTree_nearest(t, q2, &out, &d));
-    CHECK(out.payload == 500);                 // (5,5,5)
+    CHECK(out.payload == 500);
     CHECK(fabsf(d - 3.0f) < 1e-5f);
 
     f32 q3[3] = { 9, 0.5f, 0 };
     CHECK(KdTree_nearest(t, q3, &out, &d));
-    CHECK(out.payload == 200);                 // (10,0,0)
+    CHECK(out.payload == 200);
 
     KdTree_free(t);
 }
@@ -109,7 +109,6 @@ static fn test_oracle_random() {
 
     f32 queries[][3] = { { 0, 0, 0 }, { 12.3f, -7.7f, 3.1f }, { -40.0f, 40.0f, -40.0f } };
     for (bytes qi = 0; qi < sizeof(queries) / sizeof(queries[0]); qi++) {
-        // Brute force.
         f32 bestD = 1e30f;
         u64 bestPayload = 0;
         for (bytes i = 0; i < N; i++) {
@@ -126,7 +125,6 @@ static fn test_oracle_random() {
         CHECK(fabsf(d - bestD) < 1e-3f);
     }
 
-    // Radius query matches a brute-force count.
     f32 center[3] = { 0, 0, 0 };
     f32 radius = 15.0f;
     bytes expected = 0;
@@ -138,15 +136,11 @@ static fn test_oracle_random() {
     bytes got = KdTree_queryRadius(t, center, radius, outPayloads, N);
     CHECK(got == expected);
 
-    // maxCount is a hard cap.
     bytes capped = KdTree_queryRadius(t, center, radius, outPayloads, 3);
     CHECK(capped == (expected < 3 ? expected : 3));
 
-    // Radius 0 hits only exact coincidences (none here besides maybe round).
     CHECK(KdTree_queryRadius(t, center, 0.0f, outPayloads, N) == 0);
-    // Negative radius refused.
     CHECK(KdTree_queryRadius(t, center, -1.0f, outPayloads, N) == 0);
-    // Null / zero-cap refusals.
     CHECK(KdTree_queryRadius(t, center, radius, nullptr, N) == 0);
     CHECK(KdTree_queryRadius(t, center, radius, outPayloads, 0) == 0);
     CHECK(KdTree_queryRadius(nullptr, center, radius, outPayloads, N) == 0);
@@ -160,25 +154,25 @@ static fn test_radius_boundary_and_duplicates() {
         mk(3, 0, 0, 2),
         mk(0, 4, 0, 3),
         mk(1, 1, 1, 4),
-        mk(1, 1, 1, 5),        // duplicate coordinate, distinct payload
+        mk(1, 1, 1, 5),
     };
     bytes n = sizeof(pts) / sizeof(pts[0]);
     KdTree *t = KdTree_build(pts, n);
     CHECK(t != nullptr);
 
-    // Radius 1 around origin includes (0,0,0) and both (1,1,1) duplicates
-    // (distance squared 3 <= 1? no) — use radius sqrt(3) exactly.
     f32 q[3] = { 0, 0, 0 };
     u64 out[8];
-    f32 r = 1.7320508f;                       // sqrt(3)
+    f32 r = 1.7320508f;
     bytes got = KdTree_queryRadius(t, q, r, out, 8);
-    // (0,0,0) d=0; (1,1,1) x2 d=3. Total 3.
     CHECK(got == 3);
     bool saw1 = false, saw4 = false, saw5 = false;
     for (bytes i = 0; i < got; i++) {
-        if (out[i] == 1) saw1 = true;
-        if (out[i] == 4) saw4 = true;
-        if (out[i] == 5) saw5 = true;
+        if (out[i] == 1)
+            saw1 = true;
+        if (out[i] == 4)
+            saw4 = true;
+        if (out[i] == 5)
+            saw5 = true;
     }
     CHECK(saw1 && saw4 && saw5);
 

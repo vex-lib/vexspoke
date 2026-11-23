@@ -1,4 +1,4 @@
-// Vexspoke io owner test for the VexHome cache factory and layout.
+/** Vexspoke io owner test for the VexHome cache factory and layout. */
 
 #include "vex.h"
 #include <stdio.h>
@@ -13,8 +13,8 @@ static i32 g_failures = 0;
 #define CHECK(cond) do{ if(!(cond)){ printf("FAIL %s:%d %s\n",__FILE__,__LINE__,#cond); g_failures++; } }while(0)
 
 /* Creates a per-process temporary root and points VEX_HOME at it for the test. */
-static fn setup_temp_vexhome(char *tmpdir, bytes tmpdir_sz) {
-    const char *tmp_base = getenv("TMPDIR");
+static fn setup_temp_vexhome(utf8 *tmpdir, bytes tmpdir_sz) {
+    const utf8 *tmp_base = getenv("TMPDIR");
     if (!tmp_base || *tmp_base == '\0')
         tmp_base = "/tmp";
     snprintf(tmpdir, tmpdir_sz, "%s/vexhome_test_%d", tmp_base, getpid());
@@ -24,31 +24,31 @@ static fn setup_temp_vexhome(char *tmpdir, bytes tmpdir_sz) {
 }
 
 /* Removes the temporary VEX_HOME override and deletes its test directory. */
-static fn teardown_temp_vexhome(const char *tmpdir) {
+static fn teardown_temp_vexhome(const utf8 *tmpdir) {
     unsetenv("VEX_HOME");
     File_delete(tmpdir);
 }
 
 /* Verifies cache/index creation, preservation of an edited index, and root-cache fallbacks. */
 static fn testVexHomeCache() {
-    char tmpdir[FILE_PATH_MAX];
+    utf8 tmpdir[FILE_PATH_MAX];
     setup_temp_vexhome(tmpdir, sizeof(tmpdir));
 
     bool ok = VexHome_cacheEnsure("testsub");
     CHECK(ok);
 
-    const char *cache_dir = VexHome_cache("testsub");
+    const utf8 *cache_dir = VexHome_cache("testsub");
     CHECK(cache_dir != nullptr);
     CHECK(File_exists(cache_dir));
     CHECK(File_isDirectory(cache_dir));
 
-    const char *index_path = VexHome_cacheIndex("testsub");
+    const utf8 *index_path = VexHome_cacheIndex("testsub");
     CHECK(index_path != nullptr);
     CHECK(File_exists(index_path));
 
     File *f = File_open(index_path, FILE_MODE_READ);
     CHECK(f != nullptr);
-    char buf[512];
+    utf8 buf[512];
     i64 n = File_read(f, buf, sizeof(buf) - 1);
     CHECK(n > 0);
     buf[n] = '\0';
@@ -61,7 +61,7 @@ static fn testVexHomeCache() {
 
     f = File_open(index_path, FILE_MODE_WRITE | FILE_MODE_TRUNCATE);
     CHECK(f != nullptr);
-    const char *edited = "# edited by test\n[cache]\nsubsystem = testsub\ncreated = 2024-01-01\nversion = 99\n";
+    const utf8 *edited = "# edited by test\n[cache]\nsubsystem = testsub\ncreated = 2024-01-01\nversion = 99\n";
     i64 w = File_write(f, edited, (i64)strlen(edited));
     CHECK(w == (i64)strlen(edited));
     File_close(f);
@@ -80,35 +80,35 @@ static fn testVexHomeCache() {
     CHECK(strstr(buf, "version = 99") != nullptr);
     CHECK(strstr(buf, "created = 2024-01-01") != nullptr);
 
-    const char *root_cache = VexHome_cache(nullptr);
+    const utf8 *root_cache = VexHome_cache(nullptr);
     CHECK(root_cache != nullptr);
     CHECK(strstr(root_cache, "/cache") != nullptr);
     CHECK(strstr(root_cache, "/testsub") == nullptr);
 
-    const char *empty_cache = VexHome_cache("");
+    const utf8 *empty_cache = VexHome_cache("");
     CHECK(empty_cache != nullptr);
     CHECK(strcmp(root_cache, empty_cache) == 0);
 
-    const char *root_index = VexHome_cacheIndex(nullptr);
+    const utf8 *root_index = VexHome_cacheIndex(nullptr);
     CHECK(root_index != nullptr);
     CHECK(strstr(root_index, "/cache/dictionary.ini") != nullptr);
 
-    char tmpdir2[FILE_PATH_MAX];
+    utf8 tmpdir2[FILE_PATH_MAX];
     setup_temp_vexhome(tmpdir2, sizeof(tmpdir2));
 
     ok = VexHome_ensure();
     CHECK(ok);
 
-    const char *cache_after_ensure = VexHome_cache(nullptr);
+    const utf8 *cache_after_ensure = VexHome_cache(nullptr);
     CHECK(File_exists(cache_after_ensure));
     CHECK(File_isDirectory(cache_after_ensure));
 
     teardown_temp_vexhome(tmpdir2);
 
-    char tmpdir3[FILE_PATH_MAX];
+    utf8 tmpdir3[FILE_PATH_MAX];
     setup_temp_vexhome(tmpdir3, sizeof(tmpdir3));
 
-    const char *root = VexHome_root();
+    const utf8 *root = VexHome_root();
     CHECK(root != nullptr);
     CHECK(strcmp(root, tmpdir3) == 0);
 
@@ -119,39 +119,39 @@ static fn testVexHomeCache() {
 
 /* Verifies each VexHome path remains rooted beneath the configured temporary directory. */
 static fn testVexHomePathsPrefix() {
-    char tmpdir[FILE_PATH_MAX];
+    utf8 tmpdir[FILE_PATH_MAX];
     setup_temp_vexhome(tmpdir, sizeof(tmpdir));
 
-    const char *root = VexHome_root();
+    const utf8 *root = VexHome_root();
     CHECK(root != nullptr);
     CHECK(strncmp(root, tmpdir, strlen(tmpdir)) == 0);
 
-    const char *projects = VexHome_projects();
+    const utf8 *projects = VexHome_projects();
     CHECK(projects != nullptr);
     CHECK(strncmp(projects, tmpdir, strlen(tmpdir)) == 0);
     CHECK(strstr(projects, "/projects") != nullptr);
 
-    const char *logs = VexHome_logs();
+    const utf8 *logs = VexHome_logs();
     CHECK(logs != nullptr);
     CHECK(strncmp(logs, tmpdir, strlen(tmpdir)) == 0);
     CHECK(strstr(logs, "/logs") != nullptr);
 
-    const char *fonts = VexHome_fonts();
+    const utf8 *fonts = VexHome_fonts();
     CHECK(fonts != nullptr);
     CHECK(strncmp(fonts, tmpdir, strlen(tmpdir)) == 0);
     CHECK(strstr(fonts, "/fonts") != nullptr);
 
-    const char *placeholder = VexHome_placeholder();
+    const utf8 *placeholder = VexHome_placeholder();
     CHECK(placeholder != nullptr);
     CHECK(strncmp(placeholder, tmpdir, strlen(tmpdir)) == 0);
     CHECK(strstr(placeholder, "/placeholder") != nullptr);
 
-    const char *cache = VexHome_cache("subsys");
+    const utf8 *cache = VexHome_cache("subsys");
     CHECK(cache != nullptr);
     CHECK(strncmp(cache, tmpdir, strlen(tmpdir)) == 0);
     CHECK(strstr(cache, "/cache/subsys") != nullptr);
 
-    const char *cache_index = VexHome_cacheIndex("subsys");
+    const utf8 *cache_index = VexHome_cacheIndex("subsys");
     CHECK(cache_index != nullptr);
     CHECK(strncmp(cache_index, tmpdir, strlen(tmpdir)) == 0);
     CHECK(strstr(cache_index, "/cache/subsys/dictionary.ini") != nullptr);

@@ -1,6 +1,8 @@
-// Bare R2 Console owner (registered as bare_console_test, not R1 Console).
-// Compatibility lifecycle is no-op; literal control escaping produces one
-// stdout line per call and consumes owned String exactly once. No terminal UI.
+/**
+ * Bare R2 Console owner (registered as bare_console_test, not R1 Console).
+ * Compatibility lifecycle is no-op; literal control escaping produces one
+ * stdout line per call and consumes owned String exactly once. No terminal UI.
+ */
 
 #include "vex.h"
 #include "re.h"
@@ -25,7 +27,7 @@ i32 main() {
     Console_drain(); Console_shutdown(); Console_shutdown();
     fflush(stdout); fflush(stderr);
     rewind(out); rewind(errors);
-    char text[256] = {0};
+    utf8 text[256] = {0};
     assert(fread(text, 1, sizeof(text) - 1, out) != 0);
     assert(strcmp(text, "hello\n\na\\x0Ab\\x0D\\x1B\\x09\nowned\n") == 0);
     assert(fgetc(errors) == EOF);

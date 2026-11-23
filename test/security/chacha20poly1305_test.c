@@ -1,18 +1,20 @@
-// Owner: security/chacha20poly1305.c — ChaCha20-Poly1305 AEAD (RFC 8439).
-//
-// Proves the section 2.8.2 vector, then attacks it: a forged tag and a flipped
-// ciphertext bit must both refuse and leave no plaintext. A broken AEAD still
-// returns plausible plaintext, so both the vector and the refusals are the
-// evidence.
+/**
+ * Owner: security/chacha20poly1305.c, ChaCha20-Poly1305 AEAD (RFC 8439).
+ *
+ * Proves the section 2.8.2 vector, then attacks it: a forged tag and a flipped
+ * ciphertext bit must both refuse and leave no plaintext. A broken AEAD still
+ * returns plausible plaintext, so both the vector and the refusals are the
+ * evidence.
+ */
 
 #include "vex.h"
 #include <assert.h>
 
 #include "security/chacha20poly1305.h"
 
-static bytes fromHex(const char *hex, u8 *out, bytes cap) {
+static bytes fromHex(const utf8 *hex, u8 *out, bytes cap) {
     bytes n = 0;
-    for (const char *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
+    for (const utf8 *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
         u32 byte = 0;
         assert(sscanf(p, "%2x", &byte) == 1);
         assert(n < cap);
@@ -21,15 +23,14 @@ static bytes fromHex(const char *hex, u8 *out, bytes cap) {
     return n;
 }
 
-static fn toHex(const u8 *data, bytes len, char *out) {
+static fn toHex(const u8 *data, bytes len, utf8 *out) {
     for (bytes i = 0; i < len; ++i)
         snprintf(out + i * 2u, 3u, "%02x", data[i]);
     out[len * 2u] = '\0';
 }
 
 i32 main() {
-    // RFC 8439 section 2.8.2.
-    static const char *plain =
+    static const utf8 *plain =
         "Ladies and Gentlemen of the class of '99: If I could offer you only "
         "one tip for the future, sunscreen would be it.";
     u8 key[32], nonce[12], aad[12];
@@ -37,12 +38,12 @@ i32 main() {
                    key, sizeof key) == 32u);
     assert(fromHex("070000004041424344454647", nonce, sizeof nonce) == 12u);
     assert(fromHex("50515253c0c1c2c3c4c5c6c7", aad, sizeof aad) == 12u);
-    static const char *cipherHex =
+    static const utf8 *cipherHex =
         "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d6"
         "3dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3"
         "692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7b"
         "c3ff4def08e4b7a9de576d26586cec64b6116";
-    static const char *tagHex = "1ae10b594f09e26a7e902ecbd0600691";
+    static const utf8 *tagHex = "1ae10b594f09e26a7e902ecbd0600691";
 
     u8 ciphertext[128], tag[16];
     bytes plainLen = strlen(plain);
@@ -52,17 +53,15 @@ i32 main() {
     bytes expectedLen = fromHex(cipherHex, expected, sizeof expected);
     assert(expectedLen == plainLen);
     assert(memcmp(ciphertext, expected, plainLen) == 0);
-    char hex[33];
+    utf8 hex[33];
     toHex(tag, sizeof tag, hex);
     assert(strcmp(hex, tagHex) == 0);
 
-    // Round trip.
     u8 recovered[128];
     assert(ChaCha20Poly1305_decrypt(key, nonce, aad, sizeof aad,
                                     ciphertext, plainLen, tag, recovered));
     assert(memcmp(recovered, plain, plainLen) == 0);
 
-    // A forged tag refuses and leaves no plaintext.
     u8 forged[16];
     memcpy(forged, tag, sizeof forged);
     forged[0] ^= 0x01u;
@@ -72,14 +71,12 @@ i32 main() {
     for (bytes i = 0; i < plainLen; ++i)
         assert(recovered[i] == 0u);
 
-    // A flipped ciphertext bit refuses (integrity, not just the tag field).
     u8 tampered[128];
     memcpy(tampered, ciphertext, plainLen);
     tampered[7] ^= 0x80u;
     assert(!ChaCha20Poly1305_decrypt(key, nonce, aad, sizeof aad,
                                      tampered, plainLen, tag, recovered));
 
-    // Changed associated data refuses: the AAD is committed to.
     u8 otherAad[12];
     memcpy(otherAad, aad, sizeof otherAad);
     otherAad[0] ^= 0x01u;

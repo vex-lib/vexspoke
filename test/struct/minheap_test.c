@@ -1,7 +1,9 @@
-// vexspoke/test/struct/minheap_test.c — the MinHeap class _test.
-//
-// A fixed-capacity binary min-heap (1-based). Proves heap order (popItem yields
-// ascending priorities), the capacity-full rejection, and null-safety.
+/**
+ * vexspoke/test/struct/minheap_test.c, the MinHeap class _test.
+ *
+ * A fixed-capacity binary min-heap (1-based). Proves heap order (popItem yields
+ * ascending priorities), the capacity-full rejection, and null-safety.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -18,17 +20,15 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Verifies minimum-heap ordering through insertion, peek, removal, and empty cases.
+/** Verifies minimum-heap ordering through insertion, peek, removal, and empty cases. */
 i32 main() {
     MinHeap *h = MinHeap_1(8);
     CHECK(h != nullptr);
     CHECK(MinHeap_isEmpty(h));
     CHECK(MinHeap_size(h) == 0);
-    // The Exhaustion Loudness Law accessor: a fresh owner has no refusals.
     CHECK(MinHeap_exhaustionCount(h) == 0);
     CHECK(MinHeap_capacity(h) >= 8);
 
-    // Push out of order; popItem yields ascending priority.
     CHECK(MinHeap_push(h, 30, 3.0f) == 1);
     CHECK(MinHeap_push(h, 10, 1.0f) == 1);
     CHECK(MinHeap_push(h, 20, 2.0f) == 1);
@@ -37,23 +37,20 @@ i32 main() {
     CHECK(MinHeap_popItem(h) == 10);
     CHECK(MinHeap_popItem(h) == 20);
     CHECK(MinHeap_popItem(h) == 30);
-    CHECK(MinHeap_popItem(h) == 0);   // empty
+    CHECK(MinHeap_popItem(h) == 0);
     CHECK(MinHeap_peekItem(h) == 0);
 
-    // Volume within capacity: 2048 pushed in reverse priority, popped ascending.
     MinHeap *big = MinHeap_1(2048);
     CHECK(big != nullptr);
     for (i32 i = 2047; i >= 0; i--)
         CHECK(MinHeap_push(big, i, (f32) i) == 1);
     CHECK(MinHeap_size(big) == 2048);
-    // A full fixed-capacity heap is a refusal, not a silent no-op: the push is
-    // rejected and the refusal is COUNTED (the Exhaustion Loudness Law).
     CHECK(MinHeap_exhaustionCount(big) == 0);
     CHECK(MinHeap_push(big, 99, 99.0f) == 0);
     CHECK(MinHeap_exhaustionCount(big) == 1);
     CHECK(MinHeap_push(big, 98, 98.0f) == 0);
     CHECK(MinHeap_exhaustionCount(big) == 2);
-    CHECK(MinHeap_size(big) == 2048);   // unchanged by a refused push
+    CHECK(MinHeap_size(big) == 2048);
     i32 prev = -1;
     i32 ok = 1;
     for (i32 i = 0; i < 2048; i++) {
@@ -62,15 +59,13 @@ i32 main() {
             ok = 0;
         prev = item;
     }
-    CHECK(ok); // strictly ascending
+    CHECK(ok);
 
-    // Capacity-full rejection (fixed capacity).
     MinHeap *full = MinHeap_1(2);
     CHECK(MinHeap_push(full, 1, 1.0f) == 1);
     CHECK(MinHeap_push(full, 2, 2.0f) == 1);
-    CHECK(MinHeap_push(full, 3, 3.0f) == 0); // full -> refused
+    CHECK(MinHeap_push(full, 3, 3.0f) == 0);
 
-    // Null-safety.
     CHECK(MinHeap_push(nullptr, 1, 1.0f) == 0);
     CHECK(MinHeap_popItem(nullptr) == 0);
     CHECK(MinHeap_peekItem(nullptr) == 0);

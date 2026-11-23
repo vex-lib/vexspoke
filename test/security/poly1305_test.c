@@ -1,16 +1,18 @@
-// Owner: security/poly1305.c — Poly1305 (RFC 8439).
-//
-// Proves the section 2.5.2 vector and that streaming equals one-shot across a
-// block boundary. A wrong Poly1305 still returns 16 plausible bytes.
+/**
+ * Owner: security/poly1305.c, Poly1305 (RFC 8439).
+ *
+ * Proves the section 2.5.2 vector and that streaming equals one-shot across a
+ * block boundary. A wrong Poly1305 still returns 16 plausible bytes.
+ */
 
 #include "vex.h"
 #include <assert.h>
 
 #include "security/poly1305.h"
 
-static bytes fromHex(const char *hex, u8 *out, bytes cap) {
+static bytes fromHex(const utf8 *hex, u8 *out, bytes cap) {
     bytes n = 0;
-    for (const char *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
+    for (const utf8 *p = hex; p[0] != '\0' && p[1] != '\0'; p += 2) {
         u32 byte = 0;
         assert(sscanf(p, "%2x", &byte) == 1);
         assert(n < cap);
@@ -19,26 +21,24 @@ static bytes fromHex(const char *hex, u8 *out, bytes cap) {
     return n;
 }
 
-static fn toHex(const u8 *data, bytes len, char *out) {
+static fn toHex(const u8 *data, bytes len, utf8 *out) {
     for (bytes i = 0; i < len; ++i)
         snprintf(out + i * 2u, 3u, "%02x", data[i]);
     out[len * 2u] = '\0';
 }
 
 i32 main() {
-    // RFC 8439 section 2.5.2.
     u8 key[POLY1305_KEY_SIZE];
     assert(fromHex("85d6be7857556d337f4452fe42d506a80103808afb0db2fd4abff6af4149f51b",
                    key, sizeof key) == POLY1305_KEY_SIZE);
-    static const char *message = "Cryptographic Forum Research Group";
+    static const utf8 *message = "Cryptographic Forum Research Group";
     u8 tag[POLY1305_TAG_SIZE];
     assert(Poly1305_tag(key, (const u8*) message, strlen(message), tag));
-    static const char *expected = "a8061dc1305136c6c22b8baf0c0127a9";
-    char hex[33];
+    static const utf8 *expected = "a8061dc1305136c6c22b8baf0c0127a9";
+    utf8 hex[33];
     toHex(tag, sizeof tag, hex);
     assert(strcmp(hex, expected) == 0);
 
-    // Streaming equals one-shot across a partial-block boundary.
     u8 message2[37];
     for (bytes i = 0; i < sizeof message2; ++i)
         message2[i] = (u8) (i * 7u + 1u);

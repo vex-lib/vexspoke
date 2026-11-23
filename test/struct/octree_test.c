@@ -1,19 +1,21 @@
-// vexspoke/test/struct/octree_test.c — owner test for struct/octree.
-//
-// Proves the 3D octree:
-//   - construction defaults (maxDepth/maxItems 0 -> 8/8) and nullptr safety;
-//   - insert only accepts points inside the root AABB (boundary inclusive);
-//     an out-of-bounds point is refused and never counted;
-//   - count tracks accepted inserts exactly across many inserts (leaf growth
-//     and repeated subdivision included);
-//   - queryRange returns exactly the points in an AABB, obeys maxCount, and
-//     an empty/inverted range returns none;
-//   - querySphere returns exactly the points within the radius (center hit,
-//     radius-0 exact hit, misses);
-//   - clear empties the tree and leaves it reusable;
-//   - the AABB helpers at inclusive boundaries: containsPoint, intersects
-//     (touching boxes), intersectsSphere;
-//   - every entry point tolerates nullptr.
+/**
+ * vexspoke/test/struct/octree_test.c, owner test for struct/octree.
+ *
+ * Proves the 3D octree:
+ * - construction defaults (maxDepth/maxItems 0 -> 8/8) and nullptr safety;
+ * - insert only accepts points inside the root AABB (boundary inclusive);
+ * an out-of-bounds point is refused and never counted;
+ * - count tracks accepted inserts exactly across many inserts (leaf growth
+ * and repeated subdivision included);
+ * - queryRange returns exactly the points in an AABB, obeys maxCount, and
+ * an empty/inverted range returns none;
+ * - querySphere returns exactly the points within the radius (center hit,
+ * radius-0 exact hit, misses);
+ * - clear empties the tree and leaves it reusable;
+ * - the AABB helpers at inclusive boundaries: containsPoint, intersects
+ * (touching boxes), intersectsSphere;
+ * - every entry point tolerates nullptr.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -38,22 +40,22 @@ static OctreeAABB box(f32 a, f32 b) {
 /** Verifies inclusive point containment and sphere intersection at box boundaries. */
 static fn test_aabb_helpers() {
     OctreeAABB b = box(0.0f, 10.0f);
-    CHECK(OctreeAABB_containsPoint(b, OctreePoint(0, 0, 0)));       // min inclusive
-    CHECK(OctreeAABB_containsPoint(b, OctreePoint(10, 10, 10)));    // max inclusive
+    CHECK(OctreeAABB_containsPoint(b, OctreePoint(0, 0, 0)));
+    CHECK(OctreeAABB_containsPoint(b, OctreePoint(10, 10, 10)));
     CHECK(OctreeAABB_containsPoint(b, OctreePoint(5, 5, 5)));
     CHECK(!OctreeAABB_containsPoint(b, OctreePoint(-0.01f, 5, 5)));
     CHECK(!OctreeAABB_containsPoint(b, OctreePoint(10.01f, 5, 5)));
 
-    CHECK(OctreeAABB_intersects(b, box(10.0f, 20.0f)));                  // touching
-    CHECK(OctreeAABB_intersects(box(10.0f, 20.0f), b));                  // symmetric
-    CHECK(OctreeAABB_intersects(b, box(5.0f, 15.0f)));                   // overlapping
-    CHECK(!OctreeAABB_intersects(b, box(10.5f, 20.0f)));                 // separated
-    CHECK(OctreeAABB_intersects(b, b));                                  // self
+    CHECK(OctreeAABB_intersects(b, box(10.0f, 20.0f)));
+    CHECK(OctreeAABB_intersects(box(10.0f, 20.0f), b));
+    CHECK(OctreeAABB_intersects(b, box(5.0f, 15.0f)));
+    CHECK(!OctreeAABB_intersects(b, box(10.5f, 20.0f)));
+    CHECK(OctreeAABB_intersects(b, b));
 
-    CHECK(OctreeAABB_intersectsSphere(b, OctreePoint(5, 5, 5), 0.0f));   // inside
-    CHECK(OctreeAABB_intersectsSphere(b, OctreePoint(-1, 5, 5), 1.0f));  // touches face
-    CHECK(!OctreeAABB_intersectsSphere(b, OctreePoint(-2, 5, 5), 1.0f)); // just away
-    CHECK(OctreeAABB_intersectsSphere(b, OctreePoint(20, 5, 5), 15.0f)); // reaches in
+    CHECK(OctreeAABB_intersectsSphere(b, OctreePoint(5, 5, 5), 0.0f));
+    CHECK(OctreeAABB_intersectsSphere(b, OctreePoint(-1, 5, 5), 1.0f));
+    CHECK(!OctreeAABB_intersectsSphere(b, OctreePoint(-2, 5, 5), 1.0f));
+    CHECK(OctreeAABB_intersectsSphere(b, OctreePoint(20, 5, 5), 15.0f));
 }
 
 /** Checks null trees and output buffers are safely refused by the public query operations. */
@@ -71,16 +73,13 @@ static fn test_null_safety() {
 static fn test_bounds_and_queries() {
     Octree *t = Octree(box(-10.0f, 10.0f), 4, 2);
     CHECK(t != nullptr);
-    // The Exhaustion Loudness Law accessor: a fresh owner has no refusals.
     CHECK(Octree_exhaustionCount(t) == 0);
     CHECK(Octree_count(t) == 0);
 
-    // Outside the root AABB: refused, not counted.
     CHECK(!Octree_insert(t, OctreePoint(20, 0, 0), 1));
     CHECK(!Octree_insert(t, OctreePoint(-20, 0, 0), 1));
     CHECK(Octree_count(t) == 0);
 
-    // Boundary-inclusive insert succeeds.
     CHECK(Octree_insert(t, OctreePoint(10, 10, 10), 100));
     CHECK(Octree_insert(t, OctreePoint(-10, -10, -10), 101));
     CHECK(Octree_insert(t, OctreePoint(0, 0, 0), 102));
@@ -90,21 +89,17 @@ static fn test_bounds_and_queries() {
     bytes n = Octree_queryRange(t, box(-10.0f, 10.0f), out, 8);
     CHECK(n == 3);
 
-    // Query only around the origin.
     n = Octree_queryRange(t, box(-1.0f, 1.0f), out, 8);
     CHECK(n == 1);
     CHECK(out[0] == 102);
 
-    // maxCount is a hard cap.
     n = Octree_queryRange(t, box(-10.0f, 10.0f), out, 2);
     CHECK(n == 2);
 
-    // Empty / inverted / disjoint range.
     CHECK(Octree_queryRange(t, box(100.0f, 200.0f), out, 8) == 0);
     OctreeAABB inverted = OctreeAABB(5, 5, 5, -5, -5, -5);
     CHECK(Octree_queryRange(t, inverted, out, 8) == 0);
 
-    // Sphere queries.
     n = Octree_querySphere(t, OctreePoint(0, 0, 0), 0.0f, out, 8);
     CHECK(n == 1 && out[0] == 102);
     n = Octree_querySphere(t, OctreePoint(10, 10, 10), 0.5f, out, 8);
@@ -113,7 +108,6 @@ static fn test_bounds_and_queries() {
     CHECK(n == 3);
     CHECK(Octree_querySphere(t, OctreePoint(50, 50, 50), 1.0f, out, 8) == 0);
 
-    // Null output / zero cap.
     CHECK(Octree_queryRange(t, box(-10, 10), nullptr, 8) == 0);
     CHECK(Octree_queryRange(t, box(-10, 10), out, 0) == 0);
     CHECK(Octree_querySphere(t, OctreePoint(0, 0, 0), 1.0f, nullptr, 8) == 0);
@@ -122,12 +116,12 @@ static fn test_bounds_and_queries() {
     Octree_free(t);
 }
 
-// ── bulk insert: leaf growth + subdivision, then exhaustive queries ────────
+/** ── bulk insert: leaf growth + subdivision, then exhaustive queries ──────── */
 #define OCT_POINTS 500
 
 /** Tests bulk tree construction and query behavior over a collection of points. */
 static fn test_bulk() {
-    Octree *t = Octree(box(0.0f, 100.0f), 8, 2);   // tiny nodes force subdivision
+    Octree *t = Octree(box(0.0f, 100.0f), 8, 2);
     CHECK(t != nullptr);
 
     OctreePoint pts[OCT_POINTS];
@@ -146,7 +140,6 @@ static fn test_bulk() {
     CHECK(k == OCT_POINTS);
     CHECK(Octree_count(t) == OCT_POINTS);
 
-    // Full-range query sees every point exactly once.
     u64 out[OCT_POINTS];
     bytes n = Octree_queryRange(t, box(0.0f, 100.0f), out, OCT_POINTS);
     CHECK(n == OCT_POINTS);
@@ -157,7 +150,6 @@ static fn test_bulk() {
     for (i32 i = 1; i <= OCT_POINTS; i++)
         CHECK(seen[i] == 1);
 
-    // A sub-box query returns exactly the points inside it.
     OctreeAABB sub = OctreeAABB(20.5f, 30.5f, 40.5f, 30.5f, 40.5f, 60.5f);
     n = Octree_queryRange(t, sub, out, OCT_POINTS);
     bytes expected = 0;
@@ -166,7 +158,6 @@ static fn test_bulk() {
             expected++;
     CHECK(n == expected);
 
-    // Sphere query agrees with a brute-force count.
     OctreePoint c = OctreePoint(55.0f, 55.0f, 45.0f);
     f32 rad = 12.0f;
     n = Octree_querySphere(t, c, rad, out, OCT_POINTS);
@@ -178,7 +169,6 @@ static fn test_bulk() {
     }
     CHECK(n == brute);
 
-    // clear empties and the tree is reusable.
     Octree_clear(t);
     CHECK(Octree_count(t) == 0);
     CHECK(Octree_queryRange(t, box(0.0f, 100.0f), out, OCT_POINTS) == 0);

@@ -8,7 +8,7 @@
 /**
  * ============================================================================
  * MODULE: CaptureToolTest (capture_tool_test/test.c)
- * LEVEL: L2 — Behavior verification (headless; libproc probes, no
+ * LEVEL: L2, Behavior verification (headless; libproc probes, no
  * recording, no permission prompts)
  * ============================================================================
  * Executable proof of the capture directory: registry shape (count, slug
@@ -18,7 +18,7 @@
  * every null-safety guard.
  *
  * Environment-tolerant: capture tools' running state is REPORTED, never
- * asserted — the suite must pass whether or not OBS is open.
+ * asserted, the suite must pass whether or not OBS is open.
  * Exit code 0 = all checks green; 1 = at least one check failed.
  * ============================================================================
  */
@@ -33,10 +33,12 @@ static i32 sFailures = 0;
         }                                                              \
     } while (0)
 
-// Verifies capture-tool registry rows, process/driver classification, and liveness probes.
-// Checks CaptureTool discovery, metadata, and safe handling of missing inputs.
-// Verifies capture-tool registry metadata and process/driver liveness probe behavior.
-i32 main(i32 argc, const char **argv) {
+/**
+ * Verifies capture-tool registry rows, process/driver classification, and liveness probes.
+ * Checks CaptureTool discovery, metadata, and safe handling of missing inputs.
+ * Verifies capture-tool registry metadata and process/driver liveness probe behavior.
+ */
+i32 main(i32 argc, const utf8 **argv) {
     CaptureTool *tools = CaptureTool_shared();
     CHECK(tools != nullptr);
     const u32 total = CaptureTool_count(tools);
@@ -45,7 +47,6 @@ i32 main(i32 argc, const char **argv) {
     CHECK(CaptureTool_at(tools, 0) != nullptr);
     CHECK(CaptureTool_at(tools, total) == nullptr);
 
-    // --- registry shape --------------------------------------------------------
     const CaptureSlot *obs = CaptureTool_get(tools, "obs");
     CHECK(obs != nullptr);
     CHECK(obs && strcmp(CaptureTool_getDisplayName(tools, obs), "OBS Studio") == 0);
@@ -68,7 +69,6 @@ i32 main(i32 argc, const char **argv) {
 
     CHECK(CaptureTool_get(tools, "definitely-not-a-capture-tool") == nullptr);
 
-    // --- driver-vs-process contract -------------------------------------------
     const CaptureSlot *blackhole = CaptureTool_get(tools, "blackhole");
     CHECK(blackhole && CaptureTool_getProcKey(tools, blackhole) == nullptr);
     CHECK(blackhole && CaptureTool_getDriverDir(tools, blackhole) != nullptr);
@@ -83,15 +83,13 @@ i32 main(i32 argc, const char **argv) {
         CHECK(row && CaptureTool_getDisplayName(tools, row) != nullptr);
         CHECK(row && CaptureTool_getKind(tools, row) >= CAPTURE_KIND_SCREEN);
         CHECK(row && CaptureTool_getKind(tools, row) <= CAPTURE_KIND_AUDIO);
-        // exactly one probe path per row: process XOR driver
         if (row) {
-            const char *proc = CaptureTool_getProcKey(tools, row);
-            const char *dir = CaptureTool_getDriverDir(tools, row);
+            const utf8 *proc = CaptureTool_getProcKey(tools, row);
+            const utf8 *dir = CaptureTool_getDriverDir(tools, row);
             CHECK((proc && !dir) || (!proc && dir));
         }
     }
 
-    // --- live liveness (reported, never asserted for real tools) ---------------
     printf("isRunning(obs) = %s\n",
            CaptureTool_isRunning(tools, obs) ? "yes" : "no");
     printf("isRunning(quicktime) = %s\n",
@@ -99,12 +97,10 @@ i32 main(i32 argc, const char **argv) {
     printf("countRunningAll = %u\n", CaptureTool_countRunningAll(tools));
     printf("countRunning(screen) = %u\n",
            CaptureTool_countRunning(tools, CAPTURE_KIND_SCREEN));
-    // Contract truths: driver rows never "run"; counts never exceed rows.
     CHECK(!CaptureTool_isRunning(tools, blackhole));
     CHECK(CaptureTool_countRunningAll(tools) <= total);
     CHECK(CaptureTool_countRunning(tools, CAPTURE_KIND_SCREEN) <= total);
-    // Self-truthy liveness via ProcessProbe on our own executable.
-    const char *selfName = argc > 0 && argv[0] ? strrchr(argv[0], '/') : nullptr;
+    const utf8 *selfName = argc > 0 && argv[0] ? strrchr(argv[0], '/') : nullptr;
     selfName = selfName ? selfName + 1 : (argc > 0 ? argv[0] : nullptr);
     ProcessProbe *probe = ProcessProbe_shared();
     CHECK(selfName && ProcessProbe_isRunning(probe, selfName));
@@ -112,7 +108,6 @@ i32 main(i32 argc, const char **argv) {
     CHECK(!ProcessProbe_isDriverLoaded(probe,
                                        "/definitely/not/a/dir-xyzzy", "obs"));
 
-    // --- null-safety (Rule 24) -------------------------------------------------
     CHECK(CaptureTool_count(nullptr) == 0);
     CHECK(CaptureTool_at(nullptr, 0) == nullptr);
     CHECK(CaptureTool_get(nullptr, nullptr) == nullptr);

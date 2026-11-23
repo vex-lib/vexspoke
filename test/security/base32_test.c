@@ -1,15 +1,15 @@
-// Owner: security/base32.c — RFC 4648 base32 (the TOTP setup-secret transport form).
+/** Owner: security/base32.c, RFC 4648 base32 (the TOTP setup-secret transport form). */
 
 #include "vex.h"
 #include <assert.h>
 
 #include "security/base32.h"
 
-static fn roundTrip(const char *text) {
+static fn roundTrip(const utf8 *text) {
     u8 raw[64];
     bytes len = 0;
     assert(Base32_decode(text, strlen(text), raw, sizeof raw, &len));
-    char back[128];
+    utf8 back[128];
     bool cut = true;
     assert(Base32_encode(raw, len, back, sizeof back, &cut));
     assert(!cut);
@@ -17,8 +17,7 @@ static fn roundTrip(const char *text) {
 }
 
 i32 main() {
-    // RFC 4648 section 10 vectors, verbatim.
-    static const struct { const char *plain, *encoded; } cases[] = {
+    static const struct { const utf8 *plain, *encoded; } cases[] = {
         { "f",      "MY======" },
         { "fo",     "MZXQ====" },
         { "foo",    "MZXW6===" },
@@ -27,7 +26,7 @@ i32 main() {
         { "foobar", "MZXW6YTBOI======" },
     };
     for (bytes i = 0; i < sizeof cases / sizeof cases[0]; ++i) {
-        char out[64];
+        utf8 out[64];
         bool cut = true;
         assert(Base32_encode((const u8*) cases[i].plain, strlen(cases[i].plain),
                              out, sizeof out, &cut));
@@ -36,22 +35,19 @@ i32 main() {
         roundTrip(cases[i].encoded);
     }
 
-    // Empty input encodes to an empty string.
-    char empty[8];
+    utf8 empty[8];
     bool cut = false;
     assert(Base32_encode((const u8*) "", 0, empty, sizeof empty, &cut));
     assert(empty[0] == '\0' && !cut);
 
-    // Lengths: 5 bytes -> 8 chars, and the decoder's bound.
     assert(Base32_encodedLength(0) == 0 && Base32_encodedLength(1) == 8);
     assert(Base32_encodedLength(5) == 8 && Base32_encodedLength(6) == 16);
     assert(Base32_decodedLength(8) == 5 && Base32_decodedLength(16) == 10);
 
-    // A real 160-bit secret: 20 bytes <-> 32 characters, and back to the same bytes.
     u8 secret[20];
     for (bytes i = 0; i < sizeof secret; ++i)
         secret[i] = (u8) (i * 7u + 1u);
-    char encoded[64];
+    utf8 encoded[64];
     assert(Base32_encode(secret, sizeof secret, encoded, sizeof encoded, &cut));
     assert(strlen(encoded) == 32);
     u8 decoded[32];
@@ -59,25 +55,22 @@ i32 main() {
     assert(Base32_decode(encoded, strlen(encoded), decoded, sizeof decoded, &n));
     assert(n == sizeof secret && memcmp(decoded, secret, sizeof secret) == 0);
 
-    // Case-insensitive, and grouping characters are tolerated (as shown to users).
     u8 lower[32];
     bytes ln = 0;
-    char lowered[64];
+    utf8 lowered[64];
     for (bytes i = 0; i < strlen(encoded); ++i)
-        lowered[i] = (char) (encoded[i] >= 'A' && encoded[i] <= 'Z' ? encoded[i] + 32 : encoded[i]);
+        lowered[i] = (utf8) (encoded[i] >= 'A' && encoded[i] <= 'Z' ? encoded[i] + 32 : encoded[i]);
     lowered[strlen(encoded)] = '\0';
     assert(Base32_decode(lowered, strlen(lowered), lower, sizeof lower, &ln));
     assert(ln == n && memcmp(lower, decoded, n) == 0);
-    assert(Base32_decode("MZXW 6YTB", 9, lower, sizeof lower, &ln));   // space ignored
+    assert(Base32_decode("MZXW 6YTB", 9, lower, sizeof lower, &ln));
     assert(ln == 5);
 
-    // Invalid alphabet rejects; too-small destinations refuse rather than truncate.
-    assert(!Base32_decode("MZXW1YTB", 8, lower, sizeof lower, &ln));   // '1' is not base32
+    assert(!Base32_decode("MZXW1YTB", 8, lower, sizeof lower, &ln));
     assert(!Base32_decode(encoded, strlen(encoded), decoded, 3, &n));
     bool truncated = false;
     assert(!Base32_encode(secret, sizeof secret, encoded, 4, &truncated));
     assert(truncated);
-    // Nulls reject rather than dereference.
     assert(!Base32_encode(nullptr, 4, encoded, sizeof encoded, nullptr));
     assert(!Base32_decode(nullptr, 4, decoded, sizeof decoded, &n));
     printf("base32_test: PASS\n");

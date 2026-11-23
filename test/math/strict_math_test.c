@@ -1,16 +1,18 @@
-// vexspoke/test/math/strict_math_test.c — owner test for math/strict_math.
-//
-// StrictMath must be an exact IEEE 754 layer over libm. This test pins the
-// f32 and d64 twins against libm oracles at identity/normal/boundary/
-// domain-edge inputs:
-//   - trig at 0, pi/2, pi; inverse trig at the [-1,1] domain edge and outside
-//     (NaN); sqrt at 0, 1, 4 and the negative domain (NaN);
-//   - invSqrt: exact reciprocal at 1/4/16 and the non-positive guard (0);
-//   - pow/exp/log identities and their domain edges (log(0) = -inf);
-//   - abs/floor/ceil/round at positive, negative, zero, and half values;
-//   - clamp and lerp endpoints;
-//   - toRadians/toDegrees round trip and exact constants;
-//   - the d64-precision twins mirror the f32 behavior.
+/**
+ * vexspoke/test/math/strict_math_test.c, owner test for math/strict_math.
+ *
+ * StrictMath must be an exact IEEE 754 layer over libm. This test pins the
+ * f32 and d64 twins against libm oracles at identity/normal/boundary/
+ * domain-edge inputs:
+ * - trig at 0, pi/2, pi; inverse trig at the [-1,1] domain edge and outside
+ * (NaN); sqrt at 0, 1, 4 and the negative domain (NaN);
+ * - invSqrt: exact reciprocal at 1/4/16 and the non-positive guard (0);
+ * - pow/exp/log identities and their domain edges (log(0) = -inf);
+ * - abs/floor/ceil/round at positive, negative, zero, and half values;
+ * - clamp and lerp endpoints;
+ * - toRadians/toDegrees round trip and exact constants;
+ * - the d64-precision twins mirror the f32 behavior.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -30,9 +32,11 @@ static i32 g_failures = 0;
 
 #define CLOSE_F(a, b, eps) (fabs((d64) (a) - (d64) (b)) <= (d64) (eps))
 
-// Validates f32 trigonometry, inverse-trig domains, and libm parity.
-// Checks strict trigonometric functions against reference values.
-// Checks strict f32 trigonometry, inverse-domain behavior, and libm agreement.
+/**
+ * Validates f32 trigonometry, inverse-trig domains, and libm parity.
+ * Checks strict trigonometric functions against reference values.
+ * Checks strict f32 trigonometry, inverse-domain behavior, and libm agreement.
+ */
 static fn test_trig() {
     CHECK(StrictMath_sin(0.0f) == 0.0f);
     CHECK(CLOSE_F(StrictMath_sin(STRICT_MATH_HALF_PI), 1.0f, 1e-6f));
@@ -43,13 +47,11 @@ static fn test_trig() {
     CHECK(CLOSE_F(StrictMath_atan2(1.0f, 1.0f), STRICT_MATH_PI / 4.0f, 1e-6f));
     CHECK(CLOSE_F(StrictMath_atan2(-1.0f, -1.0f), -3.0f * STRICT_MATH_PI / 4.0f, 1e-6f));
 
-    // Inverse trig domain edge and out-of-domain (NaN).
     CHECK(CLOSE_F(StrictMath_asin(1.0f), STRICT_MATH_HALF_PI, 1e-6f));
     CHECK(CLOSE_F(StrictMath_acos(1.0f), 0.0f, 1e-6f));
     CHECK(isnan(StrictMath_asin(2.0f)));
     CHECK(isnan(StrictMath_acos(-2.0f)));
 
-    // Consistency with libm (the strict contract).
     for (i32 i = -10; i <= 10; i++) {
         f32 x = (f32) i * 0.3f;
         CHECK(StrictMath_sin(x) == sinf(x));
@@ -59,19 +61,21 @@ static fn test_trig() {
     }
 }
 
-// Checks square-root, inverse-root, power, exponential, and logarithm cases.
-// Verifies strict root and power operations over representative inputs.
-// Verifies root, reciprocal-root, power, exponential, and logarithm semantics.
+/**
+ * Checks square-root, inverse-root, power, exponential, and logarithm cases.
+ * Verifies strict root and power operations over representative inputs.
+ * Verifies root, reciprocal-root, power, exponential, and logarithm semantics.
+ */
 static fn test_roots_and_powers() {
     CHECK(StrictMath_sqrt(0.0f) == 0.0f);
     CHECK(StrictMath_sqrt(4.0f) == 2.0f);
-    CHECK(StrictMath_sqrt(-1.0f) != StrictMath_sqrt(-1.0f)); // NaN
+    CHECK(StrictMath_sqrt(-1.0f) != StrictMath_sqrt(-1.0f));
     CHECK(isnan(StrictMath_sqrt(-1.0f)));
 
     CHECK(StrictMath_invSqrt(4.0f) == 0.5f);
     CHECK(StrictMath_invSqrt(1.0f) == 1.0f);
-    CHECK(StrictMath_invSqrt(0.0f) == 0.0f);       // guard
-    CHECK(StrictMath_invSqrt(-4.0f) == 0.0f);      // guard
+    CHECK(StrictMath_invSqrt(0.0f) == 0.0f);
+    CHECK(StrictMath_invSqrt(-4.0f) == 0.0f);
 
     CHECK(StrictMath_pow(2.0f, 10.0f) == 1024.0f);
     CHECK(StrictMath_exp(0.0f) == 1.0f);
@@ -80,9 +84,11 @@ static fn test_roots_and_powers() {
     CHECK(StrictMath_pow(0.0f, 0.0f) == 1.0f);
 }
 
-// Exercises f32 absolute, rounding, clamp, and interpolation semantics.
-// Checks strict rounding operations at integral and fractional boundaries.
-// Tests absolute value, IEEE rounding, clamp, and interpolation endpoints.
+/**
+ * Exercises f32 absolute, rounding, clamp, and interpolation semantics.
+ * Checks strict rounding operations at integral and fractional boundaries.
+ * Tests absolute value, IEEE rounding, clamp, and interpolation endpoints.
+ */
 static fn test_rounding() {
     CHECK(StrictMath_abs(-3.5f) == 3.5f);
     CHECK(StrictMath_abs(3.5f) == 3.5f);
@@ -95,7 +101,7 @@ static fn test_rounding() {
     CHECK(StrictMath_ceil(2.1f) == 3.0f);
     CHECK(StrictMath_ceil(-2.9f) == -2.0f);
     CHECK(StrictMath_round(2.4f) == 2.0f);
-    CHECK(StrictMath_round(2.5f) == 3.0f);         // round half away from zero
+    CHECK(StrictMath_round(2.5f) == 3.0f);
     CHECK(StrictMath_round(-2.5f) == -3.0f);
 
     CHECK(StrictMath_clamp(5.0f, 0.0f, 3.0f) == 3.0f);
@@ -107,18 +113,22 @@ static fn test_rounding() {
     CHECK(CLOSE_F(StrictMath_lerp(0.0f, 10.0f, 0.25f), 2.5f, 1e-6f));
 }
 
-// Checks f32 angle conversion round trips and canonical constants.
-// Exercises strict angle conversions and normalization behavior.
-// Checks radians/degrees conversion round trips and named constants.
+/**
+ * Checks f32 angle conversion round trips and canonical constants.
+ * Exercises strict angle conversions and normalization behavior.
+ * Checks radians/degrees conversion round trips and named constants.
+ */
 static fn test_angles() {
     CHECK(CLOSE_F(StrictMath_toDegrees(StrictMath_toRadians(90.0f)), 90.0f, 1e-3f));
     CHECK(CLOSE_F(StrictMath_toRadians(180.0f), STRICT_MATH_PI, 1e-5f));
     CHECK(CLOSE_F(StrictMath_toRadians(90.0f), STRICT_MATH_HALF_PI, 1e-5f));
 }
 
-// Verifies the corresponding d64-precision operation surface.
-// Confirms d64-precision counterparts agree with their expected values.
-// Verifies d64-precision StrictMath counterparts across their public operations.
+/**
+ * Verifies the corresponding d64-precision operation surface.
+ * Confirms d64-precision counterparts agree with their expected values.
+ * Verifies d64-precision StrictMath counterparts across their public operations.
+ */
 static fn test_f64_twins() {
     CHECK(StrictMath_sinD(0.0) == 0.0);
     CHECK(fabs(StrictMath_cosD(0.0) - 1.0) < 1e-15);
@@ -142,9 +152,11 @@ static fn test_f64_twins() {
     CHECK(StrictMath_lerpD(0.0, 4.0, 0.5) == 2.0);
 }
 
-// Runs the strict f32 and d64 math contract checks.
-// Runs strict-math trigonometric, root, rounding, angle, and d64-precision checks.
-// Runs the strict f32 and d64 math contract cases.
+/**
+ * Runs the strict f32 and d64 math contract checks.
+ * Runs strict-math trigonometric, root, rounding, angle, and d64-precision checks.
+ * Runs the strict f32 and d64 math contract cases.
+ */
 i32 main() {
     test_trig();
     test_roots_and_powers();

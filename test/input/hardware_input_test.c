@@ -8,19 +8,16 @@
 #include "input/gamepad.h"
 #include "input/hardware_event.h"
 
-// Checks note conversion and piano note-on/note-off state transitions.
+/** Checks note conversion and piano note-on/note-off state transitions. */
 static fn test_piano_keys() {
-    // A4 (note 69) is 440.0 Hz
     f32 a4_freq = PianoKey_frequency(PIANO_A4_NOTE);
 
     assert(fabsf(a4_freq - 440.0f) < 0.001f);
 
-    // Middle C (note 60) is ~261.63 Hz
     f32 c4_freq = PianoKey_frequency(60);
 
     assert(fabsf(c4_freq - 261.6256f) < 0.01f);
 
-    // A5 (note 81) is one octave higher = 880.0 Hz
     f32 a5_freq = PianoKey_frequency(81);
 
     assert(fabsf(a5_freq - 880.0f) < 0.001f);
@@ -31,7 +28,7 @@ static fn test_piano_keys() {
 
     assert(PianoKey_pitchClass(61) == PITCH_CSHARP);
 
-    char name[16];
+    utf8 name[16];
 
     PianoKey_noteName(60, name, sizeof(name));
 
@@ -66,7 +63,7 @@ static fn test_piano_keys() {
     assert(!PianoState_isNoteOn(&state, 60));
 }
 
-// Checks turntable event processing and crossfader curve endpoints.
+/** Checks turntable event processing and crossfader curve endpoints. */
 static fn test_turntable() {
     TurntableState tt = TurntableState(0u);
 
@@ -86,7 +83,6 @@ static fn test_turntable() {
 
     TurntableState_tick(&tt, 0.016f);
 
-    // Crossfader calculation: linear, sharp cut, smooth dip
     TurntableCrossfade volumes = Turntable_calculateCrossfade(0.0f, CROSSFADER_LINEAR);
 
     assert(fabsf(volumes.left - 0.5f) < 0.001f);
@@ -114,7 +110,7 @@ static fn test_turntable() {
     assert(fabsf(volumes.right - 0.7071067f) < 0.001f);
 }
 
-// Checks gesture magnification and rotation accumulation.
+/** Checks gesture magnification and rotation accumulation. */
 static fn test_gesture() {
     GestureState state = GestureState();
 
@@ -139,7 +135,7 @@ static fn test_gesture() {
     GestureState_tick(&state, 0.016f);
 }
 
-// Checks button state and circular deadzone filtering.
+/** Checks button state and circular deadzone filtering. */
 static fn test_gamepad() {
     GamepadState pad = GamepadState();
 
@@ -151,7 +147,6 @@ static fn test_gamepad() {
 
     assert(!GamepadState_isDown(&pad, GAMEPAD_BUTTON_B));
 
-    // Circular deadzone test
     vec2f raw = vec2f_2(0.05f, 0.05f);
 
     vec2f filtered = Gamepad_applyCircularDeadzone(raw, GAMEPAD_DEFAULT_DEADZONE);
@@ -178,7 +173,7 @@ static fn test_gamepad() {
     assert(fabsf(filtered.x - 1.0f) < 0.001f);
 }
 
-// Checks tagged hardware-event constructors preserve device and payload data.
+/** Checks tagged hardware-event constructors preserve device and payload data. */
 static fn test_hardware_event() {
     PianoKeyEvent pke;
 
@@ -209,7 +204,7 @@ static fn test_hardware_event() {
     assert(he2.deviceId == 2);
 }
 
-// Runs headless owner checks for piano, turntable, gesture, gamepad, and events.
+/** Runs headless owner checks for piano, turntable, gesture, gamepad, and events. */
 i32 main() {
     printf("[Hardware Input Test] Starting test suite...\n");
 

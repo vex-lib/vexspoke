@@ -1,12 +1,14 @@
-// vexspoke/test/system/display_info_test.c — owner test for
-// system/display_info.
-//
-// Proves the global display registry:
-//   - lazy bootstrap runs without crashing;
-//   - monitor list set/get with bounds: getMonitor(index) returns null past the
-//     count, getMonitors reports the count and returns the array;
-//   - primary monitor pointer round trips;
-//   - every resolution/refresh/density/HDR scalar round trips.
+/**
+ * vexspoke/test/system/display_info_test.c, owner test for
+ * system/display_info.
+ *
+ * Proves the global display registry:
+ * - lazy bootstrap runs without crashing;
+ * - monitor list set/get with bounds: getMonitor(index) returns null past the
+ * count, getMonitors reports the count and returns the array;
+ * - primary monitor pointer round trips;
+ * - every resolution/refresh/density/HDR scalar round trips.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -25,17 +27,17 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Tests display registry overrides, monitor bounds, primary selection, and scalar properties.
-// Checks display resolution, scale, refresh, and capability queries.
-// Checks monitor registry access and DisplayInfo scalar/pointer round trips.
+/**
+ * Tests display registry overrides, monitor bounds, primary selection, and scalar properties.
+ * Checks display resolution, scale, refresh, and capability queries.
+ * Checks monitor registry access and DisplayInfo scalar/pointer round trips.
+ */
 i32 main() {
     CHECK(Memory_init(0));
 
-    // Force bootstrap before overriding anything.
     (discard) DisplayInfo_getMonitorCount();
     (discard) DisplayInfo_getPrimaryMonitor();
 
-    // No monitors registered past the count.
     CHECK(DisplayInfo_getMonitor(9999) == nullptr);
 
     DisplayMonitor *a = DisplayMonitor_0();
@@ -47,13 +49,13 @@ i32 main() {
     CHECK(DisplayInfo_getMonitorCount() == 2);
     CHECK(DisplayInfo_getMonitor(0) == a);
     CHECK(DisplayInfo_getMonitor(1) == b);
-    CHECK(DisplayInfo_getMonitor(2) == nullptr);       // one past the end
+    CHECK(DisplayInfo_getMonitor(2) == nullptr);
 
     bytes count = 0;
     DisplayMonitor **all = DisplayInfo_getMonitors(&count);
     CHECK(count == 2);
     CHECK(all != nullptr && all[0] == a && all[1] == b);
-    DisplayInfo_getMonitors(nullptr);                  // null out is safe
+    DisplayInfo_getMonitors(nullptr);
 
     DisplayInfo_setPrimaryMonitor(a);
     CHECK(DisplayInfo_getPrimaryMonitor() == a);

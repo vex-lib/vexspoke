@@ -12,14 +12,14 @@
 /**
  * ============================================================================
  * MODULE: ReactiveTypedTest (reactive_typed_test/test.c)
- * LEVEL: L3 — Module Code (headless verification harness)
+ * LEVEL: L3, Module Code (headless verification harness)
  * ============================================================================
  * Headless suite for the typed reactives (bool / i32 / d64 / string): the
  * embed-first contract, per-type set/get, bit-exact d64 round-trip, pointer
  * rebind as change, observer fan-out, batch coalescing, out-of-band raw writes,
  * and null-safety.
  *
- * STRUCT FIELDS: none — procedural test harness.
+ * STRUCT FIELDS: none, procedural test harness.
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -47,10 +47,16 @@ static i32 g_new = 0;
 static Vec3 *g_objectValue = nullptr;
 static i32 g_probableValue = 0;
 
-static fn onObjectChanged(Vec3 *value) { g_objectValue = value; }
-static fn onProbableChanged(i32 value) { g_probableValue = value; }
+static fn onObjectChanged(Vec3 *value)
+{
+    g_objectValue = value;
+}
+static fn onProbableChanged(i32 value)
+{
+    g_probableValue = value;
+}
 
-// Records typed integer change notifications and their old/new payloads.
+/** Records typed integer change notifications and their old/new payloads. */
 static fn onChangedInt(Reactive *r, pointer o, pointer n, any ud) {
     (discard) r;
     (discard) ud;
@@ -59,7 +65,7 @@ static fn onChangedInt(Reactive *r, pointer o, pointer n, any ud) {
     g_new = (i32) (u32) n;
 }
 
-// Counts typed integer onSet notifications.
+/** Counts typed integer onSet notifications. */
 static fn onSetInt(Reactive *r, pointer v, any ud) {
     (discard) r;
     (discard) v;
@@ -67,7 +73,7 @@ static fn onSetInt(Reactive *r, pointer v, any ud) {
     g_sets++;
 }
 
-// Verifies a typed reactive begins at the same address as its raw Reactive base.
+/** Verifies a typed reactive begins at the same address as its raw Reactive base. */
 static fn testEmbedFirst() {
     printf("[1] embed-first: a typed reactive* is a Reactive*\n");
     ReactiveInt *h = ReactiveInt(7);
@@ -79,7 +85,7 @@ static fn testEmbedFirst() {
     }
 }
 
-// Checks integer access, notifications/coalescing, raw writes, and negative values.
+/** Checks integer access, notifications/coalescing, raw writes, and negative values. */
 static fn testInt() {
     printf("[2] int: set/get, exact old/new, coalescing, out-of-band write\n");
     ReactiveInt *h = ReactiveInt(10);
@@ -97,7 +103,6 @@ static fn testInt() {
     CHECK(g_sets == 1);
     CHECK(ReactiveInt_get(h) == 20);
 
-    // Coalesce: three writes -> ONE set, ONE change (last wins).
     ReactiveInt_set(h, 21);
     ReactiveInt_set(h, 22);
     ReactiveInt_set(h, 23);
@@ -105,23 +110,20 @@ static fn testInt() {
     CHECK(g_changed == 2 && g_old == 20 && g_new == 23);
     CHECK(g_sets == 2);
 
-    // No write -> no fire.
     CHECK(Reactive_drain((Reactive*) h) == false);
 
-    // Out-of-band: a raw engine write to the word IS the value -> detected.
     Reactive_set((Reactive*) h, (pointer) (u32) 99);
     CHECK(Reactive_drain((Reactive*) h) == true);
     CHECK(g_changed == 3 && g_new == 99);
     CHECK(ReactiveInt_get(h) == 99);
 
-    // Negative values survive the sign-extension.
     ReactiveInt_set(h, -5);
     CHECK(ReactiveInt_get(h) == -5);
 
     ReactiveInt_free(h);
 }
 
-// Checks boolean reactive round trips and the null getter default.
+/** Checks boolean reactive round trips and the null getter default. */
 static fn testBool() {
     printf("[3] bool\n");
     ReactiveBool *b = ReactiveBool(false);
@@ -137,7 +139,7 @@ static fn testBool() {
     CHECK(ReactiveBool_get(nullptr) == false);
 }
 
-// Checks d64 round trips preserve signed zero and NaN payload meaning.
+/** Checks d64 round trips preserve signed zero and NaN payload meaning. */
 static fn testf64() {
     printf("[4] d64: bit-exact round trip, incl. -0.0 and NaN\n");
     Reactivef64 *d = Reactivef64(1.5);
@@ -146,7 +148,6 @@ static fn testf64() {
         return;
     CHECK(Reactivef64_get(d) == 1.5);
 
-    // -0.0 must keep its sign bit (== 0.0 numerically, different bits).
     d64 negZero = -0.0;
     u64 negBits = 0u;
     memcpy(&negBits, &negZero, sizeof(negBits));
@@ -154,7 +155,6 @@ static fn testf64() {
     CHECK((u64) Reactive_get((Reactive*) d) == negBits);
     CHECK(Reactivef64_get(d) == 0.0);
 
-    // NaN round-trips (a numerically unequal value must still survive).
     d64 nan = NAN;
     Reactivef64_set(d, nan);
     CHECK(isnan(Reactivef64_get(d)));
@@ -164,7 +164,7 @@ static fn testf64() {
     Reactivef64_free(d);
 }
 
-// Checks borrowed string-pointer storage, rebinding notifications, and same-pointer writes.
+/** Checks borrowed string-pointer storage, rebinding notifications, and same-pointer writes. */
 static fn testString() {
     printf("[5] string: pointer word, rebind is a change\n");
     const u8 *a = (const u8*) "hello";
@@ -176,21 +176,20 @@ static fn testString() {
     CHECK(ReactiveString_get(s) == a);
 
     g_changed = 0;
-    Reactive_addOnChanged((Reactive*) s, onChangedInt, nullptr); // counts only
+    Reactive_addOnChanged((Reactive*) s, onChangedInt, nullptr);
     ReactiveString_set(s, b);
     CHECK(Reactive_drain((Reactive*) s) == true);
     CHECK(g_changed == 1);
     CHECK(ReactiveString_get(s) == b);
 
-    // Same pointer again -> onSet fires (a batch happened) but NOT onChanged.
     ReactiveString_set(s, b);
     CHECK(Reactive_drain((Reactive*) s) == true);
-    CHECK(g_changed == 1); // unchanged: no onChanged on a same-value write
+    CHECK(g_changed == 1);
 
     ReactiveString_free(s);
 }
 
-// Checks the object-family constructor chooser, typed object rebind, and merged probable constructor.
+/** Checks the object-family constructor chooser, typed object rebind, and merged probable constructor. */
 static fn testObjectAndProbable() {
     printf("[6] object and probable constructor choosers\n");
     Reactive(Vec2) *emptyVec2 = Reactive(Vec2)();
@@ -235,7 +234,7 @@ static fn testObjectAndProbable() {
 
 }
 
-// Exercises null-safe setters, getters, and destructors for each typed reactive.
+/** Exercises null-safe setters, getters, and destructors for each typed reactive. */
 static fn testNull() {
     printf("[7] null-safety\n");
     ReactiveInt_set(nullptr, 1);
@@ -252,7 +251,7 @@ static fn testNull() {
     CHECK(true);
 }
 
-// Runs typed reactive embedding, scalar behavior, notifications, and null-safety cases.
+/** Runs typed reactive embedding, scalar behavior, notifications, and null-safety cases. */
 i32 main() {
     printf("=== Reactive (typed) Test Suite ===\n\n");
 

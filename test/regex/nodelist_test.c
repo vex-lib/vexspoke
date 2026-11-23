@@ -1,9 +1,11 @@
-// vexspoke/test/regex/nodelist_test.c — owner test for regex/nodelist.
-//
-// Proves the flat AST array: init leaves it empty, add appends zeroed nodes and
-// returns increasing indices, growth past the seed capacity keeps earlier
-// indices addressing the same nodes, out-of-range access returns nullptr, and
-// free is null-safe and reusable.
+/**
+ * vexspoke/test/regex/nodelist_test.c, owner test for regex/nodelist.
+ *
+ * Proves the flat AST array: init leaves it empty, add appends zeroed nodes and
+ * returns increasing indices, growth past the seed capacity keeps earlier
+ * indices addressing the same nodes, out-of-range access returns nullptr, and
+ * free is null-safe and reusable.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -13,23 +15,50 @@
 static i32 g_failures = 0;
 
 ;;GETTER
-static inline u32 RegexNode_a(const RegexNode *s) { return (*s).a; }
+static inline u32 RegexNode_a(const RegexNode *s)
+{
+    return (*s).a;
+}
 ;;GETTER
-static inline u32 RegexNode_b(const RegexNode *s) { return (*s).b; }
+static inline u32 RegexNode_b(const RegexNode *s)
+{
+    return (*s).b;
+}
 ;;GETTER
-static inline u8 RegexNode_byte(const RegexNode *s) { return (*s).byte; }
+static inline u8 RegexNode_byte(const RegexNode *s)
+{
+    return (*s).byte;
+}
 ;;SETTER
-static inline fn RegexNode_setByte(RegexNode *s, u8 v) { (*s).byte = v; }
+static inline fn RegexNode_setByte(RegexNode *s, u8 v)
+{
+    (*s).byte = v;
+}
 ;;GETTER
-static inline u32 RegexNode_clsIndex(const RegexNode *s) { return (*s).clsIndex; }
+static inline u32 RegexNode_clsIndex(const RegexNode *s)
+{
+    return (*s).clsIndex;
+}
 ;;GETTER
-static inline u32 RegexNode_group(const RegexNode *s) { return (*s).group; }
+static inline u32 RegexNode_group(const RegexNode *s)
+{
+    return (*s).group;
+}
 ;;GETTER
-static inline u8 RegexNode_kind(const RegexNode *s) { return (*s).kind; }
+static inline u8 RegexNode_kind(const RegexNode *s)
+{
+    return (*s).kind;
+}
 ;;GETTER
-static inline u32 RegexNode_repMax(const RegexNode *s) { return (*s).repMax; }
+static inline u32 RegexNode_repMax(const RegexNode *s)
+{
+    return (*s).repMax;
+}
 ;;GETTER
-static inline u32 RegexNode_repMin(const RegexNode *s) { return (*s).repMin; }
+static inline u32 RegexNode_repMin(const RegexNode *s)
+{
+    return (*s).repMin;
+}
 
 #define CHECK(cond)                                                        \
     do {                                                                   \
@@ -39,7 +68,7 @@ static inline u32 RegexNode_repMin(const RegexNode *s) { return (*s).repMin; }
         }                                                                  \
     } while (0)
 
-// Checks the empty list, index assignment, and the zeroed node payload.
+/** Checks the empty list, index assignment, and the zeroed node payload. */
 static fn testAdd() {
     RegexNodeList list = RegexNodeList();
     CHECK(list.count == 0);
@@ -54,7 +83,6 @@ static fn testAdd() {
     RegexNode *first = RegexNodeList_get(&list, a);
     CHECK(first != nullptr);
     CHECK(RegexNode_kind(first) == REGEX_NODE_CHAR);
-    // A freshly added node is fully zeroed apart from its kind.
     CHECK(RegexNode_byte(first) == 0);
     CHECK(RegexNode_a(first) == 0 && RegexNode_b(first) == 0);
     CHECK(RegexNode_repMin(first) == 0 && RegexNode_repMax(first) == 0);
@@ -67,11 +95,10 @@ static fn testAdd() {
     RegexNodeList_free(&list);
 }
 
-// Checks growth past the seed capacity keeps indices stable, and range checks.
+/** Checks growth past the seed capacity keeps indices stable, and range checks. */
 static fn testGrowth() {
     RegexNodeList list = RegexNodeList();
 
-    // Past the 64-node seed capacity so the block is reallocated at least twice.
     enum { TOTAL = 300 };
     for (u32 i = 0; i < TOTAL; i++) {
         u32 index = RegexNodeList_add(&list, REGEX_NODE_CHAR);
@@ -83,7 +110,6 @@ static fn testGrowth() {
     CHECK(list.count == TOTAL);
     CHECK(list.capacity >= TOTAL);
 
-    // Index-addressed access still finds the right node after reallocation.
     for (u32 i = 0; i < TOTAL; i++) {
         const RegexNode *node = RegexNodeList_at(&list, i);
         CHECK(node != nullptr);
@@ -97,7 +123,7 @@ static fn testGrowth() {
     RegexNodeList_free(&list);
 }
 
-// Checks that free releases and re-zeroes the list, and is null-safe.
+/** Checks that free releases and re-zeroes the list, and is null-safe. */
 static fn testFreeAndReuse() {
     RegexNodeList list = RegexNodeList();
     CHECK(RegexNodeList_add(&list, REGEX_NODE_ANY) == 0);
@@ -106,10 +132,9 @@ static fn testFreeAndReuse() {
     CHECK(list.count == 0);
     CHECK(list.capacity == 0);
 
-    // A freed list is reusable from empty.
     CHECK(RegexNodeList_add(&list, REGEX_NODE_BOL) == 0);
     RegexNodeList_free(&list);
-    RegexNodeList_free(&list); // d64 free must be a no-op
+    RegexNodeList_free(&list);
     CHECK(list.nodes == nullptr);
 }
 

@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "test/test_types.h"
 #include <stdlib.h>
 #include "deferred/dispatch.h"
 
@@ -8,7 +9,7 @@
 
 ;;OVERVIEW
 /**
- * DispatchTest — L3 headless verification. Real job identities check FIFO,
+ * DispatchTest, L3 headless verification. Real job identities check FIFO,
  * producer-local order, consumer affinity and exactly-once delivery. Tests
  * callback-post deferral, nested drain refusal, reusable buffers and failures.
  * Job is a private behaviorless record: queue, identity, shared sequence cursor,
@@ -16,50 +17,85 @@
  * Functions: record, repost, producer, main. No payload ownership transfer.
  */
 ;;GETTER
-static inline DispatchItem * Dispatch_batch(const Dispatch *s) { return (*s).batch; }
+static inline DispatchItem * Dispatch_batch(const Dispatch *s)
+{
+    return (*s).batch;
+}
 ;;GETTER
-static inline DispatchItem * Dispatch_items(const Dispatch *s) { return (*s).items; }
+static inline DispatchItem * Dispatch_items(const Dispatch *s)
+{
+    return (*s).items;
+}
 ;;GETTER
-static inline SpinLock *Dispatch_lockMut(Dispatch *s) { return &(*s).lock; }
+static inline SpinLock *Dispatch_lockMut(Dispatch *s)
+{
+    return &(*s).lock;
+}
 
 #define REQUIRE(condition) do { if (!(condition)) { \
     fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #condition); exit(1); \
 } } while (0)
 
-typedef struct Job {
-    Dispatch *queue;
-    i32 id;
-    i32 *next;
-    i32 deliveries;
-    atomic_bool done;
-    pthread_t consumer;
-} Job;
-
-;;GETTER
-static inline pthread_t Job_consumer(const Job *s) { return (*s).consumer; }
-;;SETTER
-static inline fn Job_setConsumer(Job *s, pthread_t v) { (*s).consumer = v; }
-;;GETTER
-static inline i32 Job_deliveries(const Job *s) { return (*s).deliveries; }
-;;SETTER
-static inline fn Job_setDeliveries(Job *s, i32 v) { (*s).deliveries = v; }
-;;GETTER
-static inline atomic_bool *Job_doneMut(Job *s) { return &(*s).done; }
-;;GETTER
-static inline i32 Job_id(const Job *s) { return (*s).id; }
-;;SETTER
-static inline fn Job_setId(Job *s, i32 v) { (*s).id = v; }
-;;GETTER
-static inline i32 * Job_next(const Job *s) { return (*s).next; }
-;;SETTER
-static inline fn Job_setNext(Job *s, i32 * v) { (*s).next = v; }
-;;GETTER
-static inline Dispatch * Job_queue(const Job *s) { return (*s).queue; }
-;;SETTER
-static inline fn Job_setQueue(Job *s, Dispatch * v) { (*s).queue = v; }
 
 
-// Records one delivery and asserts FIFO order and consumer-thread affinity.
+;;GETTER
+static inline thread Job_consumer(const Job *s)
+{
+    return (*s).consumer;
+}
+;;SETTER
+static inline fn Job_setConsumer(Job *s, thread v)
+{
+    (*s).consumer = v;
+}
+;;GETTER
+static inline i32 Job_deliveries(const Job *s)
+{
+    return (*s).deliveries;
+}
+;;SETTER
+static inline fn Job_setDeliveries(Job *s, i32 v)
+{
+    (*s).deliveries = v;
+}
+;;GETTER
+static inline atomic_bool *Job_doneMut(Job *s)
+{
+    return &(*s).done;
+}
+;;GETTER
+static inline i32 Job_id(const Job *s)
+{
+    return (*s).id;
+}
+;;SETTER
+static inline fn Job_setId(Job *s, i32 v)
+{
+    (*s).id = v;
+}
+;;GETTER
+static inline i32 * Job_next(const Job *s)
+{
+    return (*s).next;
+}
+;;SETTER
+static inline fn Job_setNext(Job *s, i32 * v)
+{
+    (*s).next = v;
+}
+;;GETTER
+static inline Dispatch * Job_queue(const Job *s)
+{
+    return (*s).queue;
+}
+;;SETTER
+static inline fn Job_setQueue(Job *s, Dispatch * v)
+{
+    (*s).queue = v;
+}
+
+
+/** Records one delivery and asserts FIFO order and consumer-thread affinity. */
 static fn record(any context) {
     Job *job = (Job*) context;
     REQUIRE(pthread_equal(pthread_self(), Job_consumer(job)));
@@ -69,7 +105,7 @@ static fn record(any context) {
     REQUIRE(Job_deliveries(job) == 1);
 }
 
-// Posts a follow-up job and proves draining/freeing are refused while draining.
+/** Posts a follow-up job and proves draining/freeing are refused while draining. */
 static fn repost(any context) {
     Job *job = (Job*) context;
     REQUIRE(Dispatch_post(Job_queue(job), record, job));
@@ -78,23 +114,23 @@ static fn repost(any context) {
     REQUIRE(Job_deliveries(job) == 0);
 }
 
-// Produces one ordered row of jobs, retrying bounded by the process watchdog.
+/** Produces one ordered row of jobs, retrying bounded by the process watchdog. */
 static any producer(any context) {
     Job *jobs = (Job*) context;
     const struct timespec pause = {0, 100000L};
     for (i32 i = 0; i < 250; i++) {
         Job *job = &jobs[i];
         while (!Dispatch_post(Job_queue(job), record, job))
-            nanosleep(&pause, nullptr); // test-only retry; process watchdog bounds it
+            nanosleep(&pause, nullptr);
     }
     Job *first = &jobs[0];
     atomic_store_explicit(Job_doneMut(first), true, memory_order_release);
     return nullptr;
 }
 
-// Exercises dispatch ordering, deferral, reuse, lock contention, and producers.
+/** Exercises dispatch ordering, deferral, reuse, lock contention, and producers. */
 i32 main() {
-    alarm(20); // A broken queue fails rather than hanging CI or an unbounded join.
+    alarm(20);
     REQUIRE(!Dispatch_post(nullptr, record, nullptr));
     REQUIRE(!Dispatch_drain(nullptr));
     REQUIRE(!Dispatch_free(nullptr));
@@ -118,13 +154,17 @@ i32 main() {
     REQUIRE(Dispatch_pending(queue) == 0);
 
     next = 0;
-    Job deferred = {.queue = queue, .id = 0, .next = &next, .consumer = pthread_self()};
+    Job deferred;
+    memset(&deferred, 0, sizeof deferred);
+    deferred.queue = queue;
+    deferred.id = 0;
+    deferred.next = &next;
+    deferred.consumer = pthread_self();
     REQUIRE(Dispatch_post(queue, repost, &deferred));
     REQUIRE(Dispatch_drain(queue));
     REQUIRE(deferred.deliveries == 0 && Dispatch_pending(queue) == 1);
     REQUIRE(Dispatch_drain(queue));
     REQUIRE(deferred.deliveries == 1 && next == 1);
-    // Both buffers have warmed: each new pass reuses one of these allocations.
     DispatchItem *a = Dispatch_items(queue);
     DispatchItem *b = Dispatch_batch(queue);
     REQUIRE(a && b);
@@ -136,7 +176,6 @@ i32 main() {
         REQUIRE((Dispatch_items(queue) == a || Dispatch_items(queue) == b)
                 && (Dispatch_batch(queue) == a || Dispatch_batch(queue) == b));
     }
-    // White-box contention: a failed post/drain neither blocks nor loses state.
     REQUIRE(SpinLock_tryLock(Dispatch_lockMut(queue)));
     REQUIRE(!Dispatch_post(queue, record, nullptr));
     REQUIRE(!Dispatch_drain(queue));
@@ -147,7 +186,7 @@ i32 main() {
     queue = Dispatch();
     REQUIRE(queue);
     Job concurrent[4][250] = {0};
-    pthread_t threads[4];
+    thread threads[4];
     i32 cursors[4] = {0};
     for (i32 t = 0; t < 4; t++) {
         Job *row = concurrent[t];
@@ -180,7 +219,7 @@ i32 main() {
     REQUIRE(Dispatch_free(queue));
     queue = Dispatch();
     REQUIRE(queue && Dispatch_post(queue, record, nullptr));
-    REQUIRE(Dispatch_free(queue)); // dropped: callback is deliberately NOT invoked
+    REQUIRE(Dispatch_free(queue));
     alarm(0);
     puts("Dispatch tests: PASS (FIFO, deferral, reuse, contention, 1000 concurrent jobs)");
     return 0;

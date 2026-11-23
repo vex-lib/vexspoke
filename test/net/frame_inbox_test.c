@@ -1,6 +1,8 @@
-// Engine-owned bounded frame slot: full buffer, preservation, retry, timeout and
-// cancellation. Single-owner API; no concurrent cancellation claim is tested.
-// Existing silent rejection policy is retained; THROW/toString gaps remain.
+/**
+ * Engine-owned bounded frame slot: full buffer, preservation, retry, timeout and
+ * cancellation. Single-owner API; no concurrent cancellation claim is tested.
+ * Existing silent rejection policy is retained; THROW/toString gaps remain.
+ */
 
 #include "vex.h"
 #include "net/net.h"

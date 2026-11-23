@@ -9,16 +9,16 @@
 ;;OVERVIEW
 /**
  * ============================================================================
- * MODULE: HeaderVetoTest (header_veto_test/test.c — LOCAL ONLY, uncommitted)
- * LEVEL: L3 — Module Code (headless verification harness)
+ * MODULE: HeaderVetoTest (header_veto_test/test.c, LOCAL ONLY, uncommitted)
+ * LEVEL: L3, Module Code (headless verification harness)
  * ============================================================================
  * Local proof for the 32-byte frozen header: sugar and hash vetoes fire on corrupted
  * headers, interior and foreign pointers fail closed, free invalidates,
  * class-from-length routing recycles across size classes, and Similar
- * answers identity only. Never committed (repo tests/ policy) — run by
+ * answers identity only. Never committed (repo tests/ policy), run by
  * hand after allocator surgery.
  *
- * STRUCT FIELDS: none — procedural test harness.
+ * STRUCT FIELDS: none, procedural test harness.
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -34,13 +34,12 @@ static i32 g_failures = 0;
     else { printf("[header_veto_test] FAIL %s\n", name); g_failures++; } \
 } while (0)
 
-// Exercises memory-header integrity vetoes, invalidation, size classes, and reuse.
+/** Exercises memory-header integrity vetoes, invalidation, size classes, and reuse. */
 i32 main() {
     printf("=== Running Header Veto Test Suite ===\n");
-    MemoryArena *arena = MemoryArena_create(64u << 20);
+    MemoryArena *arena = MemoryArena(64u << 20);
     CHECK("arena created", arena != nullptr);
 
-    // section 1 Valid blocks read back; Similar answers identity.
     any a = MemoryArena_alloc(arena, TYPE_STRING_ARRAY, 32);
     any b = MemoryArena_alloc(arena, TYPE_STRING_ARRAY, 40);
     any c = MemoryArena_alloc(arena, TYPE_INT_ARRAY, 32);
@@ -52,7 +51,6 @@ i32 main() {
     CHECK("similar diff class", Memory_similar(a, c) == false);
     CHECK("similar null", Memory_similar(nullptr, a) == false && Memory_similar(a, nullptr) == false);
 
-    // section 2 Corrupted redirect vetoes reads (header word 4: pointer).
     u8 *ha = (u8*) a;
     ha[-8] ^= 0xFFu;
     CHECK("corrupt redirect kills length", Memory_length(a) == 0);
@@ -61,14 +59,12 @@ i32 main() {
     ha[-8] ^= 0xFFu;
     CHECK("restored redirect revives", Memory_length(a) == 32);
 
-    // section 3 Corrupted identity vetoes (header word 1: the id).
     ha[-32] ^= 0xFFu;
     CHECK("corrupt self kills type", Memory_type(a) == 0);
     CHECK("corrupt self kills similar", Memory_similar(a, b) == false);
     ha[-32] ^= 0xFFu;
     CHECK("restored self revives", Memory_type(a) == TYPE_STRING_ARRAY);
 
-    // section 4 Interior and foreign pointers fail closed.
     CHECK("interior pointer fails", Memory_length((u8*) b + 8) == 0);
     CHECK("interior similar fails", Memory_similar((u8*) b + 8, b) == false);
     any foreign = malloc(64);
@@ -78,7 +74,6 @@ i32 main() {
     CHECK("foreign similar fails", Memory_similar(alignedForeign, b) == false);
     free(foreign);
 
-    // section 5 Free invalidates; d64 free is safe; sweep skips dead.
     MemoryArena_free(arena, c);
     CHECK("freed reads fail", Memory_length(c) == 0 && Memory_type(c) == 0);
     MemoryArena_free(arena, c);
@@ -87,7 +82,6 @@ i32 main() {
     bytes n = MemoryArena_findAll(arena, TYPE_STRING_ARRAY, found, 8);
     CHECK("sweep finds live only", n == 2);
 
-    // section 6 Size classes recycle (slab + bump paths).
     bytes sizes[] = { 8, 64, 300, 2000, 9000, 100000 };
     any blocks[6] = {0};
     bool allOk = true;
@@ -108,7 +102,6 @@ i32 main() {
     any re = MemoryArena_alloc(arena, TYPE_BYTE_ARRAY, 300);
     CHECK("reuse after free", re != nullptr && Memory_length(re) == 300);
 
-    // section 7 Realloc preserves identity across the move.
     any r = MemoryArena_alloc(arena, TYPE_INT_ARRAY, 16);
     memset(r, 0xAB, 16);
     any r2 = MemoryArena_realloc(arena, r, 64);

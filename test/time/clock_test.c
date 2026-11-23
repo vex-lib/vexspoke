@@ -1,16 +1,18 @@
-// vexspoke/test/time/clock_test.c — owner test for time/clock.
-//
-// Proves the virtual clock:
-//   - create: scale 1.0, unpaused, virtual time zeroed;
-//   - set/get time scale and paused round trips;
-//   - tick accrues monotonic real elapsed * scale into the virtual timeline;
-//   - while paused the real reading advances but virtual time does NOT (no
-//     resume backlog), and unpausing resumes accrual;
-//   - a zero time scale freezes virtual time without pausing;
-//   - reset zeroes the virtual timeline and re-anchors.
-//
-// Timing is bounded by a small sleep and asserted with inequalities, never an
-// exact duration, so the test is deterministic in outcome.
+/**
+ * vexspoke/test/time/clock_test.c, owner test for time/clock.
+ *
+ * Proves the virtual clock:
+ * - create: scale 1.0, unpaused, virtual time zeroed;
+ * - set/get time scale and paused round trips;
+ * - tick accrues monotonic real elapsed * scale into the virtual timeline;
+ * - while paused the real reading advances but virtual time does NOT (no
+ * resume backlog), and unpausing resumes accrual;
+ * - a zero time scale freezes virtual time without pausing;
+ * - reset zeroes the virtual timeline and re-anchors.
+ *
+ * Timing is bounded by a small sleep and asserted with inequalities, never an
+ * exact duration, so the test is deterministic in outcome.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -28,20 +30,24 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Sleeps briefly so the clock can accrue measurable real-time elapsed duration.
-// Waits for a i16 interval used by bounded real-time clock observations.
-// Sleeps for a bounded interval while checking elapsed virtual time.
+/**
+ * Sleeps briefly so the clock can accrue measurable real-time elapsed duration.
+ * Waits for a i16 interval used by bounded real-time clock observations.
+ * Sleeps for a bounded interval while checking elapsed virtual time.
+ */
 static fn wait_ms(i64 ms) {
     struct timespec ts = { ms / 1000, (ms % 1000) * 1000000L };
     nanosleep(&ts, nullptr);
 }
 
-// Spin (bounded) until the virtual clock has accrued past `target` ms.
-// Waits with a deadline until the virtual clock reaches the requested duration.
-// Ticks the clock until virtual time reaches the target or the bounded poll expires.
-// Ticks until virtual time reaches a target or the finite polling budget expires.
+/**
+ * Spin (bounded) until the virtual clock has accrued past `target` ms.
+ * Waits with a deadline until the virtual clock reaches the requested duration.
+ * Ticks the clock until virtual time reaches the target or the bounded poll expires.
+ * Ticks until virtual time reaches a target or the finite polling budget expires.
+ */
 static bool accrue_at_least(Clock *c, u64 target) {
-    for (i32 i = 0; i < 2000; i++) {          // bounded: <= ~2s
+    for (i32 i = 0; i < 2000; i++) {
         Clock_tick(c);
         if (Clock_virtualTimeMillis(c) >= target)
             return true;
@@ -50,9 +56,11 @@ static bool accrue_at_least(Clock *c, u64 target) {
     return false;
 }
 
-// Checks clock construction and its initial elapsed-time state.
-// Checks a newly created clock's scale, pause flag, and virtual-time origin.
-// Checks the clock's initial scale, pause state, and virtual-time origin.
+/**
+ * Checks clock construction and its initial elapsed-time state.
+ * Checks a newly created clock's scale, pause flag, and virtual-time origin.
+ * Checks the clock's initial scale, pause state, and virtual-time origin.
+ */
 static fn test_create() {
     Clock c = Clock();
     CHECK(Clock_timeScale(&c) == 1.0);
@@ -60,9 +68,11 @@ static fn test_create() {
     CHECK(Clock_virtualTimeMillis(&c) == 0);
 }
 
-// Verifies configurable clock-rate and pause settings through their accessors.
-// Verifies time-scale and pause setters through their corresponding getters.
-// Verifies time-scale and pause setters through their matching getters.
+/**
+ * Verifies configurable clock-rate and pause settings through their accessors.
+ * Verifies time-scale and pause setters through their corresponding getters.
+ * Verifies time-scale and pause setters through their matching getters.
+ */
 static fn test_settings() {
     Clock c = Clock();
     Clock_setTimeScale(&c, 2.5);
@@ -73,23 +83,26 @@ static fn test_settings() {
     CHECK(!Clock_isPaused(&c));
 }
 
-// Confirms elapsed virtual time advances while the clock is running.
-// Confirms virtual time accrues monotonically across successive ticks.
-// Confirms ticking accrues cumulative monotonic time.
+/**
+ * Confirms elapsed virtual time advances while the clock is running.
+ * Confirms virtual time accrues monotonically across successive ticks.
+ * Confirms ticking accrues cumulative monotonic time.
+ */
 static fn test_accrual() {
     Clock c = Clock();
     CHECK(accrue_at_least(&c, 1));
     u64 afterFirst = Clock_virtualTimeMillis(&c);
     CHECK(afterFirst >= 1);
 
-    // Accrual is cumulative and monotonic.
     CHECK(accrue_at_least(&c, afterFirst + 1));
     CHECK(Clock_virtualTimeMillis(&c) >= afterFirst + 1);
 }
 
-// Checks pausing stops virtual-time accrual while real time advances.
-// Ensures pause freezes virtual time without accumulating a resume backlog.
-// Ensures paused ticks freeze virtual time and resume without backlog.
+/**
+ * Checks pausing stops virtual-time accrual while real time advances.
+ * Ensures pause freezes virtual time without accumulating a resume backlog.
+ * Ensures paused ticks freeze virtual time and resume without backlog.
+ */
 static fn test_pause_freezes_virtual() {
     Clock c = Clock();
     CHECK(accrue_at_least(&c, 1));
@@ -101,18 +114,18 @@ static fn test_pause_freezes_virtual() {
         Clock_tick(&c);
         wait_ms(2);
     }
-    CHECK(Clock_virtualTimeMillis(&c) == v);    // frozen while paused
+    CHECK(Clock_virtualTimeMillis(&c) == v);
 
-    // Unpause and confirm accrual resumes (the real reading was kept current,
-    // so there is no phantom backlog — the first tick after resume is small).
     Clock_setPaused(&c, false);
     CHECK(accrue_at_least(&c, v + 1));
     CHECK(Clock_virtualTimeMillis(&c) > v);
 }
 
-// Verifies zero scale prevents virtual time from advancing.
-// Checks zero time scale freezes virtual time while the clock remains active.
-// Checks a zero scale freezes virtual time without setting the paused flag.
+/**
+ * Verifies zero scale prevents virtual time from advancing.
+ * Checks zero time scale freezes virtual time while the clock remains active.
+ * Checks a zero scale freezes virtual time without setting the paused flag.
+ */
 static fn test_zero_scale() {
     Clock c = Clock();
     Clock_setTimeScale(&c, 0.0);
@@ -123,9 +136,11 @@ static fn test_zero_scale() {
     CHECK(Clock_virtualTimeMillis(&c) == 0);
 }
 
-// Checks reset returns elapsed clock state to its initial value.
-// Verifies reset clears virtual time and reanchors the clock.
-// Verifies reset clears accumulated virtual time and re-anchors the clock.
+/**
+ * Checks reset returns elapsed clock state to its initial value.
+ * Verifies reset clears virtual time and reanchors the clock.
+ * Verifies reset clears accumulated virtual time and re-anchors the clock.
+ */
 static fn test_reset() {
     Clock c = Clock();
     CHECK(accrue_at_least(&c, 1));
@@ -134,9 +149,11 @@ static fn test_reset() {
     CHECK(Clock_virtualTimeMillis(&c) == 0);
 }
 
-// Runs clock construction, settings, accrual, pause, scale, and reset checks.
-// Runs clock construction, configuration, accrual, pause, scale, and reset tests.
-// Runs clock initialization, configuration, accrual, pause, scale, and reset checks.
+/**
+ * Runs clock construction, settings, accrual, pause, scale, and reset checks.
+ * Runs clock construction, configuration, accrual, pause, scale, and reset tests.
+ * Runs clock initialization, configuration, accrual, pause, scale, and reset checks.
+ */
 i32 main() {
     test_create();
     test_settings();

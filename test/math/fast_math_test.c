@@ -1,17 +1,19 @@
-// vexspoke/test/math/fast_math_test.c — owner test for math/fast_math.
-//
-// FastMath deliberately relaxes IEEE 754, so the oracle is a bounded error
-// against libm rather than bit equality:
-//   - invSqrt: positive relative error vs 1/sqrt for several magnitudes, with
-//     the non-positive guard returning 0;
-//   - inv: reciprocal on normal values, 0 at 0;
-//   - sin/cos: Bhaskara error within a bounded tolerance on [-pi, pi], odd/even
-//     symmetry, and 2*pi periodicity (wrap_pi);
-//   - tan, atan, atan2 quadrant correctness;
-//   - abs clears the sign bit (including -0.0);
-//   - clamp/lerp/approxEqual and the angle converters;
-//   - FastMath_round is RECORDED as a defect (magic constant 16384 rounds to
-//     the f32 ulp at 2^14, not to integers); asserted as a known gap.
+/**
+ * vexspoke/test/math/fast_math_test.c, owner test for math/fast_math.
+ *
+ * FastMath deliberately relaxes IEEE 754, so the oracle is a bounded error
+ * against libm rather than bit equality:
+ * - invSqrt: positive relative error vs 1/sqrt for several magnitudes, with
+ * the non-positive guard returning 0;
+ * - inv: reciprocal on normal values, 0 at 0;
+ * - sin/cos: Bhaskara error within a bounded tolerance on [-pi, pi], odd/even
+ * symmetry, and 2*pi periodicity (wrap_pi);
+ * - tan, atan, atan2 quadrant correctness;
+ * - abs clears the sign bit (including -0.0);
+ * - clamp/lerp/approxEqual and the angle converters;
+ * - FastMath_round is RECORDED as a defect (magic constant 16384 rounds to
+ * the f32 ulp at 2^14, not to integers); asserted as a known gap.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -29,7 +31,7 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// A known, documented production gap: printed, never counted as a pass.
+/** A known, documented production gap: printed, never counted as a pass. */
 #define GAP(cond, msg)                                                     \
     do {                                                                   \
         if (!(cond))                                                       \
@@ -38,9 +40,11 @@ static i32 g_failures = 0;
 
 #define REL(a, b, tol) (fabsf((a) - (b)) <= (tol) * fabsf(b) + 1e-6f)
 
-// Compares approximate inverse square roots with libm and checks nonpositive guards.
-// Measures inverse-square-root results against the test's relative tolerance.
-// Measures approximate inverse-square-root error and its nonpositive guard.
+/**
+ * Compares approximate inverse square roots with libm and checks nonpositive guards.
+ * Measures inverse-square-root results against the test's relative tolerance.
+ * Measures approximate inverse-square-root error and its nonpositive guard.
+ */
 static fn test_inv_sqrt() {
     f32 xs[] = { 0.25f, 1.0f, 2.0f, 4.0f, 9.0f, 100.0f, 0.001f };
     for (bytes i = 0; i < sizeof(xs) / sizeof(xs[0]); i++)
@@ -49,9 +53,11 @@ static fn test_inv_sqrt() {
     CHECK(FastMath_invSqrt(-9.0f) == 0.0f);
 }
 
-// Checks reciprocal accuracy for positive and negative inputs and the zero guard.
-// Checks fast reciprocal results against representative finite inputs.
-// Checks reciprocal approximation on normal inputs and the zero guard.
+/**
+ * Checks reciprocal accuracy for positive and negative inputs and the zero guard.
+ * Checks fast reciprocal results against representative finite inputs.
+ * Checks reciprocal approximation on normal inputs and the zero guard.
+ */
 static fn test_inv() {
     f32 xs[] = { 1.0f, 2.0f, 4.0f, 0.5f, 100.0f, -3.0f };
     for (bytes i = 0; i < sizeof(xs) / sizeof(xs[0]); i++)
@@ -59,9 +65,11 @@ static fn test_inv() {
     CHECK(FastMath_inv(0.0f) == 0.0f);
 }
 
-// Measures trigonometric approximation error, symmetries, periodicity, and tangent values.
-// Compares fast trigonometric operations with their expected reference values.
-// Compares approximate trigonometric functions with libm and symmetry/periodicity properties.
+/**
+ * Measures trigonometric approximation error, symmetries, periodicity, and tangent values.
+ * Compares fast trigonometric operations with their expected reference values.
+ * Compares approximate trigonometric functions with libm and symmetry/periodicity properties.
+ */
 static fn test_trig() {
     CHECK(fabsf(FastMath_sin(0.0f)) < 1e-6f);
     CHECK(fabsf(FastMath_cos(0.0f) - 1.0f) < 0.01f);
@@ -70,31 +78,30 @@ static fn test_trig() {
         CHECK(fabsf(FastMath_sin(x) - sinf(x)) <= 0.01f);
         CHECK(fabsf(FastMath_cos(x) - cosf(x)) <= 0.01f);
     }
-    // Odd/even symmetry.
     for (i32 i = 1; i <= 5; i++) {
         f32 x = (f32) i * 0.5f;
         CHECK(fabsf(FastMath_sin(-x) + FastMath_sin(x)) < 1e-5f);
         CHECK(fabsf(FastMath_cos(-x) - FastMath_cos(x)) < 1e-5f);
     }
-    // 2*pi periodicity (wrap_pi handles a periodic domain).
     for (i32 i = -5; i <= 5; i++) {
         f32 x = (f32) i * 0.4f;
         CHECK(fabsf(FastMath_sin(x + FAST_MATH_TWO_PI * 3.0f) - FastMath_sin(x)) < 0.01f);
     }
-    // tangent away from the poles.
     for (i32 i = -4; i <= 4; i++) {
         f32 x = (f32) i * 0.3f;
         CHECK(fabsf(FastMath_tan(x) - tanf(x)) <= 0.05f);
     }
 }
 
-// Checks atan accuracy and atan2 quadrant/axis behavior against libm.
-// Exercises fast arctangent behavior over the inputs covered by the test.
-// Checks atan approximation error and atan2 quadrant and axis behavior.
+/**
+ * Checks atan accuracy and atan2 quadrant/axis behavior against libm.
+ * Exercises fast arctangent behavior over the inputs covered by the test.
+ * Checks atan approximation error and atan2 quadrant and axis behavior.
+ */
 static fn test_atan() {
     for (i32 i = -20; i <= 20; i++) {
         f32 x = (f32) i * 0.25f;
-        CHECK(fabsf(FastMath_atan(x) - atanf(x)) <= 0.03f);  // ~0.021 worst-case
+        CHECK(fabsf(FastMath_atan(x) - atanf(x)) <= 0.03f);
     }
     CHECK(fabsf(FastMath_atan2(1.0f, 1.0f) - (f32) atan2(1.0, 1.0)) <= 0.03f);
     CHECK(fabsf(FastMath_atan2(-1.0f, 1.0f) - (f32) atan2(-1.0, 1.0)) <= 0.03f);
@@ -105,23 +112,23 @@ static fn test_atan() {
     CHECK(FastMath_atan2(-1.0f, 0.0f) == -FAST_MATH_HALF_PI);
 }
 
-// Exercises sign handling, rounding, interpolation, clamping, and approximate equality.
-// Verifies absolute-value, rounding, and clamping helpers at selected boundaries.
-// Tests sign handling, rounding, clamp, interpolation, and approximate equality.
+/**
+ * Exercises sign handling, rounding, interpolation, clamping, and approximate equality.
+ * Verifies absolute-value, rounding, and clamping helpers at selected boundaries.
+ * Tests sign handling, rounding, clamp, interpolation, and approximate equality.
+ */
 static fn test_abs_round_clamp() {
     CHECK(FastMath_abs(-3.5f) == 3.5f);
     CHECK(FastMath_abs(3.5f) == 3.5f);
     CHECK(FastMath_abs(0.0f) == 0.0f);
     CHECK(FastMath_abs(-0.0f) == 0.0f);
-    CHECK(signbit(FastMath_abs(-0.0f)) == 0);          // sign bit cleared
+    CHECK(signbit(FastMath_abs(-0.0f)) == 0);
 
-    // The 2^23 magic constant rounds to the nearest integer (IEEE
-    // round-half-to-even: ties go to the even neighbour).
     CHECK(FastMath_round(3.7f) == 4.0f);
     CHECK(FastMath_round(2.4f) == 2.0f);
-    CHECK(FastMath_round(2.5f) == 2.0f);    // tie -> even
-    CHECK(FastMath_round(3.5f) == 4.0f);    // tie -> even
-    CHECK(FastMath_round(-2.5f) == -2.0f);  // tie -> even
+    CHECK(FastMath_round(2.5f) == 2.0f);
+    CHECK(FastMath_round(3.5f) == 4.0f);
+    CHECK(FastMath_round(-2.5f) == -2.0f);
     CHECK(FastMath_round(-3.7f) == -4.0f);
     CHECK(FastMath_round(0.0f) == 0.0f);
 
@@ -138,17 +145,21 @@ static fn test_abs_round_clamp() {
     CHECK(FastMath_approxEqual(-1.0f, -1.0000001f, 0.001f));
 }
 
-// Verifies degree/radian conversion consistency.
-// Checks angle conversion and normalization helpers.
-// Verifies degree/radian conversions against the named angle constants.
+/**
+ * Verifies degree/radian conversion consistency.
+ * Checks angle conversion and normalization helpers.
+ * Verifies degree/radian conversions against the named angle constants.
+ */
 static fn test_angles() {
     CHECK(fabsf(FastMath_toDegrees(FastMath_toRadians(90.0f)) - 90.0f) < 0.01f);
     CHECK(fabsf(FastMath_toRadians(180.0f) - FAST_MATH_PI) < 0.001f);
 }
 
-// Runs the approximation, domain-guard, and conversion checks.
-// Runs the fast-math approximation and utility checks.
-// Runs approximation, boundary, angle, and recorded-gap checks for FastMath.
+/**
+ * Runs the approximation, domain-guard, and conversion checks.
+ * Runs the fast-math approximation and utility checks.
+ * Runs approximation, boundary, angle, and recorded-gap checks for FastMath.
+ */
 i32 main() {
     test_inv_sqrt();
     test_inv();

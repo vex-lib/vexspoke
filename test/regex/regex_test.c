@@ -1,21 +1,23 @@
-// vexspoke/test/regex/regex_test.c — owner test for regex/regex.
-//
-// Proves the compiled byte regex end to end:
-//   - literals and leftmost substring search, with find offsets;
-//   - greedy quantifiers (* + ? {m} {m,} {m,n}) and alternation;
-//   - capturing groups, group offsets, unmatched groups (REGEX_UNSET),
-//     and non-capturing (?:...);
-//   - character classes [abc] [^abc] [a-z] and the \d \w \s families;
-//   - escapes (\n \t \. \\ \xHH \0) and the anchors ^ $ (with REGEX_MULTILINE);
-//   - the REGEX_CASE_INSENSITIVE / DOTALL / MULTILINE flags;
-//   - isMatch / isFullMatch / find / findGroups (incl. truncation flag);
-//   - every getter, both string projections (incl. truncation + null safety);
-//   - loud compile rejection (null pattern, unbalanced bracket, dangling
-//     quantifier, bad range, unsupported group, malformed \x), recovery after
-//     a rejection, and the emitted [vex] diagnostic;
-//   - bounded progress: a catastrophic-backtracking-shaped pattern must return
-//     a clean non-match, not hang (the Pike VM is linear);
-//   - nullptr safety on every entry point.
+/**
+ * vexspoke/test/regex/regex_test.c, owner test for regex/regex.
+ *
+ * Proves the compiled byte regex end to end:
+ * - literals and leftmost substring search, with find offsets;
+ * - greedy quantifiers (* + ? {m} {m,} {m,n}) and alternation;
+ * - capturing groups, group offsets, unmatched groups (REGEX_UNSET),
+ * and non-capturing (?:...);
+ * - character classes [abc] [^abc] [a-z] and the \d \w \s families;
+ * - escapes (\n \t \. \\ \xHH \0) and the anchors ^ $ (with REGEX_MULTILINE);
+ * - the REGEX_CASE_INSENSITIVE / DOTALL / MULTILINE flags;
+ * - isMatch / isFullMatch / find / findGroups (incl. truncation flag);
+ * - every getter, both string projections (incl. truncation + null safety);
+ * - loud compile rejection (null pattern, unbalanced bracket, dangling
+ * quantifier, bad range, unsupported group, malformed \x), recovery after
+ * a rejection, and the emitted [vex] diagnostic;
+ * - bounded progress: a catastrophic-backtracking-shaped pattern must return
+ * a clean non-match, not hang (the Pike VM is linear);
+ * - nullptr safety on every entry point.
+ */
 
 #include "vex.h"
 #include <fcntl.h>
@@ -35,12 +37,12 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Compiles a pattern, runs a body with it, then frees it. Keeps the cases terse.
+/** Compiles a pattern, runs a body with it, then frees it. Keeps the cases terse. */
 #define WITH(pattern, flags)                                               \
     for (Regex *re = Regex_2((pattern), (flags)); re != nullptr; Regex_free(re), re = nullptr)
 
-// Redirects stderr into a scratch file so a THROW diagnostic can be asserted.
-static i32 captureStart(char *path, bytes pathCap) {
+/** Redirects stderr into a scratch file so a THROW diagnostic can be asserted. */
+static i32 captureStart(utf8 *path, bytes pathCap) {
     snprintf(path, pathCap, "%s/regex_stderr_%d.txt", "/tmp", (i32) getpid());
     i32 saved = dup(STDERR_FILENO);
     i32 fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0600);
@@ -51,8 +53,8 @@ static i32 captureStart(char *path, bytes pathCap) {
     return saved;
 }
 
-// Restores stderr and reads back what was captured.
-static bytes captureStop(i32 saved, const char *path, char *out, bytes outCap) {
+/** Restores stderr and reads back what was captured. */
+static bytes captureStop(i32 saved, const utf8 *path, utf8 *out, bytes outCap) {
     fflush(stderr);
     dup2(saved, STDERR_FILENO);
     close(saved);
@@ -66,7 +68,7 @@ static bytes captureStop(i32 saved, const char *path, char *out, bytes outCap) {
     return n;
 }
 
-// Checks literal search, offsets, and empty/longer pattern edges.
+/** Checks literal search, offsets, and empty/longer pattern edges. */
 static fn testLiteralAndFind() {
     Regex *re = Regex_1("hello");
     CHECK(re != nullptr);
@@ -75,7 +77,7 @@ static fn testLiteralAndFind() {
     CHECK(Regex_pattern(re) != nullptr && strcmp(Regex_pattern(re), "hello") == 0);
     CHECK(Regex_flags(re) == REGEX_DEFAULT);
     CHECK(Regex_groupCount(re) == 0);
-    CHECK(Regex_instCount(re) >= 4); // SAVE CHAR*5 SAVE MATCH
+    CHECK(Regex_instCount(re) >= 4);
     CHECK(Regex_classCount(re) == 0);
 
     RegexSpan match;
@@ -97,7 +99,7 @@ static fn testLiteralAndFind() {
     Regex_free(dot);
 }
 
-// Checks the greedy quantifiers and their bounded behavior.
+/** Checks the greedy quantifiers and their bounded behavior. */
 static fn testQuantifiers() {
     WITH("colou?r", REGEX_DEFAULT) {
         CHECK(Regex_isFullMatch(re, "color"));
@@ -128,14 +130,13 @@ static fn testQuantifiers() {
         CHECK(!Regex_isFullMatch(re, "a"));
         CHECK(Regex_isFullMatch(re, "aaaa"));
     }
-    // Greedy: '*|$'-free check that the longest leftmost match is reported.
     WITH("a+", REGEX_DEFAULT) {
         RegexSpan m;
         CHECK(Regex_find(re, "baaab", 5, &m) && m.start == 1 && m.end == 4);
     }
 }
 
-// Checks alternation, captures, unmatched groups, and non-capturing groups.
+/** Checks alternation, captures, unmatched groups, and non-capturing groups. */
 static fn testGroupsAndAlternation() {
     WITH("cat|dog", REGEX_DEFAULT) {
         CHECK(Regex_isFullMatch(re, "cat"));
@@ -169,7 +170,6 @@ static fn testGroupsAndAlternation() {
         CHECK(spans[1].start == 0 && spans[1].end == 2);
         CHECK(spans[2].start == 2 && spans[2].end == 4);
     }
-    // Truncated group buffer reports the cut rather than silently dropping it.
     WITH("(a)(b.sh)(c)", REGEX_DEFAULT) {
         RegexSpan spans[2];
         bool truncated = false;
@@ -179,7 +179,7 @@ static fn testGroupsAndAlternation() {
     }
 }
 
-// Checks character classes, ranges, negation, and the \d \w \s families.
+/** Checks character classes, ranges, negation, and the \d \w \s families. */
 static fn testClasses() {
     WITH("[abc]+", REGEX_DEFAULT) {
         CHECK(Regex_isFullMatch(re, "cab"));
@@ -215,17 +215,15 @@ static fn testClasses() {
         CHECK(Regex_isFullMatch(re, "abc"));
         CHECK(!Regex_isFullMatch(re, "ab1"));
     }
-    // ']' as the first class member is a literal.
     WITH("[]x]+", REGEX_DEFAULT) {
         CHECK(Regex_isFullMatch(re, "x]"));
     }
-    // '-' at the edges is a literal.
     WITH("[a-]+", REGEX_DEFAULT) {
         CHECK(Regex_isFullMatch(re, "a-a"));
     }
 }
 
-// Checks escapes and anchors.
+/** Checks escapes and anchors. */
 static fn testEscapesAndAnchors() {
     WITH("\\d+\\.\\d+", REGEX_DEFAULT) {
         CHECK(Regex_isFullMatch(re, "3.14"));
@@ -249,20 +247,18 @@ static fn testEscapesAndAnchors() {
         CHECK(Regex_isMatch(re, "ab"));
         CHECK(!Regex_isMatch(re, "abx"));
     }
-    // MENU under REGEX_MULTILINE.
     WITH("^b.sh", REGEX_MULTILINE) {
         CHECK(Regex_isMatch(re, "a\nb.sh"));
     }
     WITH("^b.sh", REGEX_DEFAULT) {
         CHECK(!Regex_isMatch(re, "a\nb.sh"));
     }
-    // '$' via multiline matches an interior line end.
     WITH("a$", REGEX_MULTILINE) {
         CHECK(Regex_isMatch(re, "a\nb.sh"));
     }
 }
 
-// Checks the three flags independently.
+/** Checks the three flags independently. */
 static fn testFlags() {
     WITH("hello", REGEX_CASE_INSENSITIVE) {
         CHECK(Regex_isMatch(re, "HELLO"));
@@ -282,24 +278,24 @@ static fn testFlags() {
     }
 }
 
-// Checks both string projections, their truncation flag, and null safety.
+/** Checks both string projections, their truncation flag, and null safety. */
 static fn testProjections() {
     Regex *re = Regex_2("(ab)+", REGEX_CASE_INSENSITIVE);
     CHECK(re != nullptr);
 
-    char text[128];
+    utf8 text[128];
     bool truncated = true;
     CHECK(Regex_toString(re, text, sizeof(text), &truncated));
     CHECK(!truncated);
     CHECK(strstr(text, "/(ab)+/i") == text);
     CHECK(strstr(text, "groups=1") != nullptr);
 
-    char tiny[8];
+    utf8 tiny[8];
     truncated = false;
     CHECK(!Regex_toString(re, tiny, sizeof(tiny), &truncated));
     CHECK(truncated);
 
-    char dump[512];
+    utf8 dump[512];
     truncated = true;
     CHECK(Regex_toStringStruct(re, dump, sizeof(dump), &truncated));
     CHECK(!truncated);
@@ -316,22 +312,22 @@ static fn testProjections() {
     CHECK(!Regex_toString(re, nullptr, 8, nullptr));
 }
 
-// Checks the loud compile rejections and that the [vex] diagnostic is emitted.
+/** Checks the loud compile rejections and that the [vex] diagnostic is emitted. */
 static fn testRejection() {
-    char path[256];
-    char captured[512];
+    utf8 path[256];
+    utf8 captured[512];
     i32 saved = captureStart(path, sizeof(path));
 
     CHECK(Regex_2(nullptr, 0) == nullptr);
-    CHECK(Regex_1("(") == nullptr);        // missing ')'
-    CHECK(Regex_1("a)") == nullptr);       // stray ')'
-    CHECK(Regex_1("[a") == nullptr);       // missing ']'
-    CHECK(Regex_1("[z-a]") == nullptr);    // inverted range
-    CHECK(Regex_1("*a") == nullptr);       // nothing to repeat
-    CHECK(Regex_1("(?=a)") == nullptr);    // unsupported group construct
-    CHECK(Regex_1("a{3,1}") == nullptr);   // inverted repetition
-    CHECK(Regex_1("a{2") == nullptr);      // malformed repetition
-    CHECK(Regex_1("\\x1") == nullptr);     // malformed hex escape
+    CHECK(Regex_1("(") == nullptr);
+    CHECK(Regex_1("a)") == nullptr);
+    CHECK(Regex_1("[a") == nullptr);
+    CHECK(Regex_1("[z-a]") == nullptr);
+    CHECK(Regex_1("*a") == nullptr);
+    CHECK(Regex_1("(?=a)") == nullptr);
+    CHECK(Regex_1("a{3,1}") == nullptr);
+    CHECK(Regex_1("a{2") == nullptr);
+    CHECK(Regex_1("\\x1") == nullptr);
 
     if (saved >= 0) {
         bytes n = captureStop(saved, path, captured, sizeof(captured));
@@ -342,22 +338,20 @@ static fn testRejection() {
         CHECK(0 && "stderr capture unavailable");
     }
 
-    // Recovery: a valid pattern still compiles after a run of rejections.
     Regex *re = Regex_1("[a-z0-9]+");
     CHECK(re != nullptr);
     CHECK(Regex_isFullMatch(re, "abc123"));
     Regex_free(re);
 }
 
-// Checks bounded progress: the classic blow-up shape must not hang.
+/** Checks bounded progress: the classic blow-up shape must not hang. */
 static fn testBoundedProgress() {
-    const char *hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const utf8 *hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     Regex *re = Regex_1("(a+)+b.sh");
     CHECK(re != nullptr);
-    CHECK(!Regex_isMatch(re, hostile)); // no 'b.sh' -- a clean, fast non-match
+    CHECK(!Regex_isMatch(re, hostile));
 
-    // A i64 subject with a real match stays linear too.
-    char longSubject[4097];
+    utf8 longSubject[4097];
     for (bytes i = 0; i < 4000; i++)
         longSubject[i] = 'a';
     longSubject[4000] = 'b';
@@ -368,7 +362,6 @@ static fn testBoundedProgress() {
     CHECK(Regex_find(run, longSubject, 4001, &m));
     CHECK(m.start == 0 && m.end == 4001);
 
-    // Determinism: the same input yields the same result every run.
     RegexSpan again;
     CHECK(Regex_find(run, longSubject, 4001, &again));
     CHECK(again.start == m.start && again.end == m.end);
@@ -377,7 +370,7 @@ static fn testBoundedProgress() {
     Regex_free(re);
 }
 
-// Verifies null inputs are rejected by every entry point with safe results.
+/** Verifies null inputs are rejected by every entry point with safe results. */
 static fn testNullSafety() {
     Regex *re = Regex_1("x");
     CHECK(!Regex_isMatch(nullptr, "x"));
@@ -393,20 +386,19 @@ static fn testNullSafety() {
     CHECK(Regex_classCount(nullptr) == 0);
     CHECK(Regex_flags(nullptr) == 0);
     CHECK(strcmp(Regex_pattern(nullptr), "") == 0);
-    Regex_free(nullptr); // must not crash
+    Regex_free(nullptr);
     Regex_free(re);
 }
 
-// Checks the documented safety ceilings reject loudly instead of half-compiling.
+/** Checks the documented safety ceilings reject loudly instead of half-compiling. */
 static fn testSafetyBounds() {
-    char path[256];
-    char captured[16384];
+    utf8 path[256];
+    utf8 captured[16384];
     i32 saved = captureStart(path, sizeof(path));
 
-    // Repetition bound.
     CHECK(Regex_1("a{1001}") == nullptr);
     CHECK(Regex_1("a{1,1001}") == nullptr);
-    static char thousand[1001];
+    static utf8 thousand[1001];
     for (bytes i = 0; i < 1000; i++)
         thousand[i] = 'a';
     thousand[1000] = '\0';
@@ -415,8 +407,7 @@ static fn testSafetyBounds() {
     CHECK(Regex_isFullMatch(maxRepeat, thousand));
     Regex_free(maxRepeat);
 
-    // Group nesting bound.
-    char deep[512];
+    utf8 deep[512];
     bytes d = 0;
     for (i32 i = 0; i < 200; i++)
         deep[d++] = '(';
@@ -426,15 +417,13 @@ static fn testSafetyBounds() {
     deep[d] = '\0';
     CHECK(Regex_1(deep) == nullptr);
 
-    // AST node ceiling: a i64 flat literal blows past the node budget.
-    static char flat[9001];
+    static utf8 flat[9001];
     for (bytes i = 0; i < 9000; i++)
         flat[i] = 'a';
     flat[9000] = '\0';
     CHECK(Regex_1(flat) == nullptr);
 
-    // ...but a comfortably sized literal still compiles and matches.
-    static char midsize[2001];
+    static utf8 midsize[2001];
     for (bytes i = 0; i < 2000; i++)
         midsize[i] = 'a';
     midsize[2000] = '\0';
@@ -443,15 +432,13 @@ static fn testSafetyBounds() {
     CHECK(Regex_isFullMatch(fine, midsize));
     Regex_free(fine);
 
-    // Program ceiling: repetition expansion past the instruction budget.
-    char blown[512];
+    utf8 blown[512];
     bytes b = 0;
     for (i32 i = 0; i < 40; i++)
         b += (bytes) snprintf(blown + b, sizeof(blown) - b, "a{1000}");
     CHECK(Regex_1(blown) == nullptr);
 
-    // A near-ceiling class run still compiles (the bound is not hair-trigger).
-    static char classes[12001];
+    static utf8 classes[12001];
     bytes c = 0;
     for (i32 i = 0; i < 4000; i++) {
         classes[c++] = '[';
@@ -474,9 +461,9 @@ static fn testSafetyBounds() {
     }
 }
 
-// Runs the regex owner cases.
+/** Runs the regex owner cases. */
 static fn testFullAlternatives() {
-    const char *patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
+    const utf8 *patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
     for (bytes i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {
         Regex *re = Regex(patterns[i]);
         CHECK(re != nullptr);
@@ -484,7 +471,6 @@ static fn testFullAlternatives() {
         CHECK(!Regex_isFullMatch(re, "abc"));
         Regex_free(re);
     }
-    // Search still prefers the first alternative; full admission is distinct.
     Regex *re = Regex("a|ab");
     RegexSpan span;
     CHECK(Regex_find(re, "ab", 2, &span));
@@ -495,10 +481,10 @@ static fn testFullAlternatives() {
 }
 
 static fn testStrictSyntax() {
-    const char *patterns[] = {"a+?", "a++", "a**", "a{2}{3}", "a{2,3}?",
+    const utf8 *patterns[] = {"a+?", "a++", "a**", "a{2}{3}", "a{2,3}?",
                               "\\b.sh", "\\B", "\\1", "\\q", "[\\b.sh]"};
     for (bytes i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {
-        char path[256], captured[512];
+        utf8 path[256], captured[512];
         i32 saved = captureStart(path, sizeof(path));
         CHECK(saved >= 0);
         Regex *re = Regex(patterns[i]);
@@ -508,8 +494,8 @@ static fn testStrictSyntax() {
             captureStop(saved, path, captured, sizeof(captured));
             CHECK(strstr(captured, "[vex]") != nullptr);
             CHECK(strstr(captured, "unsupported") != nullptr);
-            char *first = strchr(captured, '\n');
-            CHECK(first && first[1] == '\0'); // exactly one diagnostic
+            utf8 *first = strchr(captured, '\n');
+            CHECK(first && first[1] == '\0');
         }
     }
     Regex *re = Regex("\\+\\?\\\\");

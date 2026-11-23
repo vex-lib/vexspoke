@@ -1,7 +1,9 @@
-// vexspoke/test/objects/future_test.c — the Future class _test.
-//
-// Single-assignment: get before set is 0, set once succeeds, a second set is
-// refused and the value is preserved.
+/**
+ * vexspoke/test/objects/future_test.c, the Future class _test.
+ *
+ * Single-assignment: get before set is 0, set once succeeds, a second set is
+ * refused and the value is preserved.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -18,7 +20,7 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Checks Future's single-assignment transition and preserved value on rejection.
+/** Checks Future's single-assignment transition and preserved value on rejection. */
 i32 main() {
     Future *f = Future_0();
     CHECK(f != nullptr);
@@ -29,12 +31,11 @@ i32 main() {
     CHECK(Future_isGiven(f));
     CHECK(Future_get(f) == 42);
 
-    CHECK(!Future_setDesiredValue(f, 99)); // already fulfilled
-    CHECK(Future_get(f) == 42);            // preserved
+    CHECK(!Future_setDesiredValue(f, 99));
+    CHECK(Future_get(f) == 42);
 
     Future_free(f);
 
-    // Null-safety.
     CHECK(!Future_isGiven(nullptr));
     CHECK(Future_get(nullptr) == 0);
     CHECK(!Future_setDesiredValue(nullptr, 1));

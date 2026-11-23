@@ -1,12 +1,14 @@
-// vexspoke/test/util/random_test.c — the Random class _test.
-//
-// Proves util/random.c: the engine is chosen deterministically from the seed;
-// each engine is reproducible from its own seed; forced engines are reported
-// back and diverge; xorshift's zero-seed guard holds; draw ranges; weighted
-// sampling.
-//
-// STATED GAP: Random_probablePool needs a ProbableObjects pool and is owned by
-// the objects/ owner test.
+/**
+ * vexspoke/test/util/random_test.c, the Random class _test.
+ *
+ * Proves util/random.c: the engine is chosen deterministically from the seed;
+ * each engine is reproducible from its own seed; forced engines are reported
+ * back and diverge; xorshift's zero-seed guard holds; draw ranges; weighted
+ * sampling.
+ *
+ * STATED GAP: Random_probablePool needs a ProbableObjects pool and is owned by
+ * the objects/ owner test.
+ */
 
 #include "vex.h"
 #include <math.h>
@@ -25,9 +27,11 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Compares two independently created generators for identical seeded output.
-// Confirms repeated engines initialized from one seed produce the same stream.
-// Compares two independently constructed engines for identical seeded output.
+/**
+ * Compares two independently created generators for identical seeded output.
+ * Confirms repeated engines initialized from one seed produce the same stream.
+ * Compares two independently constructed engines for identical seeded output.
+ */
 static bool sameStream(u64 seed, RandomEngine engine) {
     Random *a = Random_2(seed, engine);
     Random *b = Random_2(seed, engine);
@@ -35,22 +39,24 @@ static bool sameStream(u64 seed, RandomEngine engine) {
     for (i32 i = 0; i < 32 && ok; i++)
         if (Random_nextLong(a) != Random_nextLong(b))
             ok = false;
-    if (a) Random_free(a);
-    if (b) Random_free(b);
+    if (a)
+        Random_free(a);
+    if (b)
+        Random_free(b);
     return ok;
 }
 
-// Tests seeded engine selection, reproducibility, ranges, weighted sampling, and null safety.
-// Verifies seeded random engines are reproducible and exercise their range contracts.
-// Verifies seed selection, reproducible streams, bounded draws, and weighted sampling.
+/**
+ * Tests seeded engine selection, reproducibility, ranges, weighted sampling, and null safety.
+ * Verifies seeded random engines are reproducible and exercise their range contracts.
+ * Verifies seed selection, reproducible streams, bounded draws, and weighted sampling.
+ */
 i32 main() {
-    // The zero-argument chooser creates an independently owned casual stream.
     Random *defaultStream = Random();
     CHECK(defaultStream != nullptr);
     (discard) Random_nextLong(defaultStream);
     Random_free(defaultStream);
 
-    // Auto-selected engine: same seed -> same engine and same stream.
     Random *p = Random(1234u);
     Random *q = Random(1234u);
     CHECK(p && q);
@@ -60,19 +66,16 @@ i32 main() {
     Random_free(p);
     Random_free(q);
 
-    // Engine selection is a pure function of the seed.
     Random *sameEngineA = Random(42u);
     Random *sameEngineB = Random(42u);
     CHECK(Random_engine(sameEngineA) == Random_engine(sameEngineB));
     Random_free(sameEngineA);
     Random_free(sameEngineB);
 
-    // Each engine is reproducible from its own seed.
     CHECK(sameStream(1234u, RANDOM_ENGINE_MURMUR));
     CHECK(sameStream(1234u, RANDOM_ENGINE_XORSHIFT));
     CHECK(sameStream(1234u, RANDOM_ENGINE_PCG));
 
-    // A forced engine is reported back, and distinct engines diverge.
     Random *m = Random_2(7u, RANDOM_ENGINE_MURMUR);
     Random *x = Random_2(7u, RANDOM_ENGINE_XORSHIFT);
     Random *c = Random_2(7u, RANDOM_ENGINE_PCG);
@@ -85,14 +88,12 @@ i32 main() {
     Random_free(x);
     Random_free(c);
 
-    // xorshift's zero-seed guard: the stream is not stuck at 0.
     Random *z = Random_2(0u, RANDOM_ENGINE_XORSHIFT);
     u64 z0 = Random_nextLong(z);
     u64 z1 = Random_nextLong(z);
     CHECK(z0 != z1);
     Random_free(z);
 
-    // Draw ranges hold on every engine.
     RandomEngine engines[] = { RANDOM_ENGINE_MURMUR, RANDOM_ENGINE_XORSHIFT, RANDOM_ENGINE_PCG };
     for (bytes e = 0; e < sizeof engines / sizeof engines[0]; e++) {
         Random *r = Random_2(42u, engines[e]);
@@ -108,7 +109,6 @@ i32 main() {
         Random_free(r);
     }
 
-    // Weighted sampling wrappers (engine-independent).
     Random *w = Random(99u);
     CHECK(Random_getWeight(w, 10u, 10u));
     CHECK(!Random_getWeight(w, 0u, 10u));
@@ -121,13 +121,11 @@ i32 main() {
     Probable_free(hit);
     Probable_free(miss);
 
-    // Null-safety.
     CHECK(Random_nextLong(nullptr) == 0);
     CHECK(Random_engine(nullptr) == RANDOM_ENGINE_MURMUR);
     CHECK(Random_sample(nullptr, hit) == 0u);
     CHECK(!Random_getWeight(nullptr, 1u, 1u));
 
-    // The shared system stream is live and draws.
     Random *sys = Random_system();
     CHECK(sys != nullptr);
     (discard) Random_nextLong(sys);

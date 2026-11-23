@@ -1,8 +1,10 @@
-// thread_test/test.c — headless verification of the threading package.
-//
-// Registry: many threads registering concurrently must receive distinct
-// dense indexes, and roles must round-trip. Atomics: C23 stdatomic primitives,
-// contended counters landing exactly, CAS races, and SpinLock correctness.
+/**
+ * thread_test/test.c, headless verification of the threading package.
+ *
+ * Registry: many threads registering concurrently must receive distinct
+ * dense indexes, and roles must round-trip. Atomics: C23 stdatomic primitives,
+ * contended counters landing exactly, CAS races, and SpinLock correctness.
+ */
 
 #include "vex.h"
 #include <pthread.h>
@@ -24,14 +26,16 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// --- Contended counter hammering ---
+/** --- Contended counter hammering --- */
 #define HAMMER_THREADS 8
 #define HAMMER_ITERS 10000
 
 static _Atomic i32 g_counter;
 
-// Atomically increments the shared counter for the configured contention batch.
-// Performs the shared atomic increment workload for contention testing.
+/**
+ * Atomically increments the shared counter for the configured contention batch.
+ * Performs the shared atomic increment workload for contention testing.
+ */
 static any hammer(any arg) {
     (discard) arg;
     for (i32 i = 0; i < HAMMER_ITERS; i++)
@@ -39,27 +43,31 @@ static any hammer(any arg) {
     return nullptr;
 }
 
-// --- Concurrent registration ---
-static _Atomic i32 g_seenMask[THREAD_REGISTRY_DEFAULT_SIZE]; // per-index arrival flags
+/** --- Concurrent registration --- */
+static _Atomic i32 g_seenMask[THREAD_REGISTRY_DEFAULT_SIZE]; /** per-index arrival flags */
 
-// Registers the calling thread, assigns its role, and marks its registry slot.
-// Registers the calling thread, assigns its role, and marks its registry slot.
+/**
+ * Registers the calling thread, assigns its role, and marks its registry slot.
+ * Registers the calling thread, assigns its role, and marks its registry slot.
+ */
 static any registerer(any arg) {
     (discard) arg;
     i32 idx = ThreadRegistry_index();
     ThreadRegistry_setTag(idx, THREAD_ROLE_USER);
 
     if (idx >= 0 && idx < THREAD_REGISTRY_DEFAULT_SIZE)
-        atomic_store(&g_seenMask[idx], 1); // racy-but-atomic same-slot writes
+        atomic_store(&g_seenMask[idx], 1);
     return nullptr;
 }
 
-// --- SpinLock contention under threads ---
+/** --- SpinLock contention under threads --- */
 static SpinLock g_testLock = SPIN_LOCK_INIT;
 static i32 g_guardedSum = 0;
 
-// Adds to the shared sum while holding the test SpinLock.
-// Increments the shared sum only while holding the test SpinLock.
+/**
+ * Adds to the shared sum while holding the test SpinLock.
+ * Increments the shared sum only while holding the test SpinLock.
+ */
 static any lockWorker(any arg) {
     (discard) arg;
     for (i32 i = 0; i < 5000; i++) {
@@ -70,18 +78,19 @@ static any lockWorker(any arg) {
     return nullptr;
 }
 
-// Exercises C atomics, thread registry publication, and SpinLock contention.
-// Verifies thread creation, start/join lifecycle, and observable worker completion.
-// Verifies atomic operations, thread registration, and SpinLock mutual exclusion.
+/**
+ * Exercises C atomics, thread registry publication, and SpinLock contention.
+ * Verifies thread creation, start/join lifecycle, and observable worker completion.
+ * Verifies atomic operations, thread registration, and SpinLock mutual exclusion.
+ */
 i32 main() {
-    // --- Single-thread C23 atomic semantics ---
     _Atomic i32 a = 0;
     CHECK(atomic_fetch_add(&a, 5) == 0 && atomic_load(&a) == 5);
     CHECK(atomic_exchange(&a, 9) == 5);
     i32 expected = 9;
     CHECK(atomic_compare_exchange_strong(&a, &expected, 7));
     expected = 9;
-    CHECK(!atomic_compare_exchange_strong(&a, &expected, 1)); // expected stale
+    CHECK(!atomic_compare_exchange_strong(&a, &expected, 1));
     CHECK(atomic_load(&a) == 7);
     CHECK(atomic_fetch_sub(&a, 1) == 7 && atomic_load(&a) == 6);
 
@@ -99,21 +108,19 @@ i32 main() {
     static i32 payload;
     CHECK(atomic_load(&p) == nullptr);
     any expectedP = &payload;
-    CHECK(!atomic_compare_exchange_strong(&p, &expectedP, nullptr)); // stale expectation fails
+    CHECK(!atomic_compare_exchange_strong(&p, &expectedP, nullptr));
     expectedP = nullptr;
-    CHECK(atomic_compare_exchange_strong(&p, &expectedP, &payload));  // correct one lands
+    CHECK(atomic_compare_exchange_strong(&p, &expectedP, &payload));
     CHECK(atomic_exchange(&p, nullptr) == &payload);
 
-    // --- Contended increments land exactly ---
     atomic_store(&g_counter, 0);
-    pthread_t hammers[HAMMER_THREADS];
+    thread hammers[HAMMER_THREADS];
     for (i32 i = 0; i < HAMMER_THREADS; i++)
         pthread_create(&hammers[i], nullptr, hammer, nullptr);
     for (i32 i = 0; i < HAMMER_THREADS; i++)
         pthread_join(hammers[i], nullptr);
     CHECK(atomic_load(&g_counter) == HAMMER_THREADS * HAMMER_ITERS);
 
-    // --- Concurrent registration yields distinct dense indexes ---
     for (i32 i = 0; i < THREAD_REGISTRY_DEFAULT_SIZE; i++)
         atomic_store(&g_seenMask[i], 0);
 
@@ -123,7 +130,7 @@ i32 main() {
     CHECK(ThreadRegistry_tag(mainIdx) == (u32) THREAD_ROLE_MAIN);
 
     enum { REG_THREADS = 16 };
-    pthread_t regs[REG_THREADS];
+    thread regs[REG_THREADS];
     for (i32 i = 0; i < REG_THREADS; i++)
         pthread_create(&regs[i], nullptr, registerer, nullptr);
     for (i32 i = 0; i < REG_THREADS; i++)
@@ -136,10 +143,9 @@ i32 main() {
             CHECK(ThreadRegistry_tag(i) == (u32) THREAD_ROLE_USER || i == mainIdx);
         }
     }
-    CHECK(arrivals >= REG_THREADS);      // every joiner marked its slot...
+    CHECK(arrivals >= REG_THREADS);
     CHECK(arrivals <= THREAD_REGISTRY_DEFAULT_SIZE);
 
-    // Same thread re-asks: identical index.
     CHECK(ThreadRegistry_index() == mainIdx);
     CHECK(ThreadRole_name(THREAD_ROLE_DRAW)[0] == 'd');
     CHECK(strcmp(ThreadRole_name(THREAD_ROLE_MAIN), "_main") == 0);
@@ -153,15 +159,13 @@ i32 main() {
     CHECK(strcmp(ThreadRole_name(THREAD_ROLE_NONE), "none") == 0);
     CHECK(strcmp(ThreadRole_name((ThreadRole) 9999), "none") == 0);
 
-    // --- SpinLock mutual exclusion under contention ---
-    pthread_t lockThreads[4];
+    thread lockThreads[4];
     for (i32 i = 0; i < 4; i++)
         pthread_create(&lockThreads[i], nullptr, lockWorker, nullptr);
     for (i32 i = 0; i < 4; i++)
         pthread_join(lockThreads[i], nullptr);
     CHECK(g_guardedSum == 4 * 5000);
 
-    // Try-lock timeout test: locking once and attempting tryLock from same/different
     CHECK(!SpinLock_isLocked(&g_testLock));
     SpinLock_lock(&g_testLock);
     CHECK(SpinLock_isLocked(&g_testLock));

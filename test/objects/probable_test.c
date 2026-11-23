@@ -1,4 +1,4 @@
-// vexspoke/test/objects/probable_test.c — the Probable class _test.
+/** vexspoke/test/objects/probable_test.c, the Probable class _test. */
 
 #include "vex.h"
 #include <stdio.h>
@@ -15,7 +15,7 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Checks Probable fields, weighted draw behavior, and null-safe accessors.
+/** Checks Probable fields, weighted draw behavior, and null-safe accessors. */
 i32 main() {
     Probable *p = Probable_3((pointer) 0xABCD, 3, 10);
     CHECK(p != nullptr);
@@ -30,13 +30,11 @@ i32 main() {
     Probable_setTotal(p, 10);
     CHECK(Probable_total(p) == 10);
 
-    // Probable_get rolls the weighted choice: object on a hit, 0 on a miss.
     pointer v = Probable_get(p);
     CHECK(v == (pointer) 0x1234 || v == 0);
 
     Probable_free(p);
 
-    // Null-safety.
     CHECK(Probable_object(nullptr) == 0);
     CHECK(Probable_weight(nullptr) == 0);
     CHECK(Probable_total(nullptr) == 0);

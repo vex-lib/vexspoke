@@ -1,7 +1,9 @@
-// vexspoke/test/exception/exception_test.c — owner test for Exception.
-//
-// Proves constructor arities, formatted message ownership, detail replacement,
-// and idempotent release of owned diagnostic strings.
+/**
+ * vexspoke/test/exception/exception_test.c, owner test for Exception.
+ *
+ * Proves constructor arities, formatted message ownership, detail replacement,
+ * and idempotent release of owned diagnostic strings.
+ */
 
 #include "vex.h"
 #include <stdio.h>

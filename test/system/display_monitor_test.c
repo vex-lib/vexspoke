@@ -1,14 +1,16 @@
-// vexspoke/test/system/display_monitor_test.c — owner test for
-// system/display_monitor.
-//
-// Proves the display record:
-//   - zero construction: id/name/resolutions/refresh 0, HDR false, dpi 1.0;
-//   - every setter/getter round trips (id, name, current/point/native sizes,
-//     refresh, HDR, dpi);
-//   - setName(nullptr) clears; an overlong name truncates and stays
-//     nul-terminated;
-//   - every getter is null-safe with the documented defaults, setters and free
-//     are null-safe.
+/**
+ * vexspoke/test/system/display_monitor_test.c, owner test for
+ * system/display_monitor.
+ *
+ * Proves the display record:
+ * - zero construction: id/name/resolutions/refresh 0, HDR false, dpi 1.0;
+ * - every setter/getter round trips (id, name, current/point/native sizes,
+ * refresh, HDR, dpi);
+ * - setName(nullptr) clears; an overlong name truncates and stays
+ * nul-terminated;
+ * - every getter is null-safe with the documented defaults, setters and free
+ * are null-safe.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -27,9 +29,11 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Checks DisplayMonitor defaults, property round trips, name bounds, and null handling.
-// Exercises monitor enumeration and the metadata exposed for each monitor.
-// Verifies DisplayMonitor defaults, mutable properties, bounded names, and null handling.
+/**
+ * Checks DisplayMonitor defaults, property round trips, name bounds, and null handling.
+ * Exercises monitor enumeration and the metadata exposed for each monitor.
+ * Verifies DisplayMonitor defaults, mutable properties, bounded names, and null handling.
+ */
 i32 main() {
     CHECK(Memory_init(0));
 
@@ -73,10 +77,9 @@ i32 main() {
     CHECK(DisplayMonitor_getHdrSupported(m));
     CHECK(DisplayMonitor_getDpi(m) == 2.0f);
 
-    // nullptr name clears; overlong truncates to 127.
     DisplayMonitor_setName(m, nullptr);
     CHECK(strcmp(DisplayMonitor_getName(m), "") == 0);
-    char longName[300];
+    utf8 longName[300];
     memset(longName, 'x', sizeof(longName) - 1);
     longName[sizeof(longName) - 1] = '\0';
     DisplayMonitor_setName(m, longName);
@@ -85,7 +88,6 @@ i32 main() {
     DisplayMonitor_free(m);
     DisplayMonitor_free(nullptr);
 
-    // Null-safe getters/setters.
     CHECK(DisplayMonitor_getId(nullptr) == 0);
     CHECK(strcmp(DisplayMonitor_getName(nullptr), "") == 0);
     CHECK(DisplayMonitor_getDpi(nullptr) == 1.0f);

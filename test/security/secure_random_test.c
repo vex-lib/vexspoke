@@ -1,14 +1,16 @@
-// vexspoke/test/security/secure_random_test.c — the SecureRandom class _test.
-//
-// An entropy source CANNOT have golden values (the Determinism and
-// Reproducibility Law's explicit carve-out for nondeterministic sources), so
-// this test is PROPERTY-BASED: it proves the contract's observable properties
-// rather than any particular output.
-//   - draw fills the whole buffer and is not all-zero (over a wide buffer);
-//   - two draws differ, and two handles differ;
-//   - null self / null dest-with-len are refused; len 0 is a no-op;
-//   - every small/odd/word-aligned length is accepted;
-//   - the telemetry counter tracks draws.
+/**
+ * vexspoke/test/security/secure_random_test.c, the SecureRandom class _test.
+ *
+ * An entropy source CANNOT have golden values (the Determinism and
+ * Reproducibility Law's explicit carve-out for nondeterministic sources), so
+ * this test is PROPERTY-BASED: it proves the contract's observable properties
+ * rather than any particular output.
+ * - draw fills the whole buffer and is not all-zero (over a wide buffer);
+ * - two draws differ, and two handles differ;
+ * - null self / null dest-with-len are refused; len 0 is a no-op;
+ * - every small/odd/word-aligned length is accepted;
+ * - the telemetry counter tracks draws.
+ */
 
 #include "vex.h"
 #include "security/secure_random.h"
@@ -23,7 +25,7 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Returns whether any byte in the supplied span is nonzero.
+/** Returns whether any byte in the supplied span is nonzero. */
 static bool anyNonZero(const u8 *buf, bytes len) {
     for (bytes i = 0; i < len; i++)
         if (buf[i] != 0)
@@ -31,7 +33,7 @@ static bool anyNonZero(const u8 *buf, bytes len) {
     return false;
 }
 
-// Checks SecureRandom output properties, accepted sizes, null rejection, and draw counts.
+/** Checks SecureRandom output properties, accepted sizes, null rejection, and draw counts. */
 i32 main() {
     SecureRandom *sr = SecureRandom();
     CHECK(sr != nullptr);
@@ -39,24 +41,20 @@ i32 main() {
         printf("secure_random_test: cannot allocate handle\n");
         return 1;
     }
-    SecureRandom_free(nullptr); // null-safe
+    SecureRandom_free(nullptr);
 
     CHECK(SecureRandom_draws(sr) == 0);
 
-    // A wide draw fills the buffer and is not all-zero (2^-256 odds otherwise).
     u8 wide[64];
     memset(wide, 0, sizeof wide);
     CHECK(SecureRandom_bytes(sr, wide, sizeof wide));
     CHECK(anyNonZero(wide, sizeof wide));
 
-    // Refusals: null self, and null dest with a nonzero length.
     CHECK(!SecureRandom_bytes(nullptr, wide, 4));
     CHECK(!SecureRandom_bytes(sr, nullptr, 4));
 
-    // Zero length is a successful no-op.
     CHECK(SecureRandom_bytes(sr, wide, 0));
 
-    // Every length is accepted (word-aligned, odd, sub-word, crossing words).
     const bytes sizes[] = { 1, 2, 7, 8, 15, 16, 33, 64, 255, 256 };
     for (bytes i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
         u8 buf[256];
@@ -64,14 +62,12 @@ i32 main() {
         CHECK(SecureRandom_bytes(sr, buf, sizes[i]));
     }
 
-    // Two draws differ (two independent 32-byte fills).
     u8 a[32];
     u8 b[32];
     CHECK(SecureRandom_bytes(sr, a, sizeof a));
     CHECK(SecureRandom_bytes(sr, b, sizeof b));
     CHECK(memcmp(a, b, sizeof a) != 0);
 
-    // Two handles differ (independent streams, both OS-sourced).
     SecureRandom *sr2 = SecureRandom();
     CHECK(sr2 != nullptr);
     u8 c[32];
@@ -80,7 +76,6 @@ i32 main() {
     CHECK(SecureRandom_bytes(sr2, d, sizeof d));
     CHECK(memcmp(c, d, sizeof c) != 0);
 
-    // Scalar draws work and the telemetry counter advances.
     u64 before = SecureRandom_draws(sr);
     (discard) SecureRandom_u64(sr);
     (discard) SecureRandom_u32(sr);

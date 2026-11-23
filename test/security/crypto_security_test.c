@@ -15,30 +15,26 @@ static i32 g_failures = 0;
     } \
 } while (0)
 
-// Compares one-shot and chunked SHA-256 output with published NIST vectors.
+/** Compares one-shot and chunked SHA-256 output with published NIST vectors. */
 static fn test_sha256_nist_vectors() {
     printf("\n--- Testing NIST FIPS 180-4 SHA-256 Vectors ---\n");
 
-    // Vector 1: Empty string
-    char hex1[CRYPTO_SHA256_HEX_SIZE];
+    utf8 hex1[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex("", 0, hex1);
     TEST_ASSERT(strcmp(hex1, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855") == 0,
                 "SHA-256 empty string matches NIST vector");
 
-    // Vector 2: "abc"
-    char hex2[CRYPTO_SHA256_HEX_SIZE];
+    utf8 hex2[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex("abc", 3, hex2);
     TEST_ASSERT(strcmp(hex2, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0,
                 "SHA-256 'abc' matches NIST vector");
 
-    // Vector 3: 56-byte string
-    const char *v3 = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
-    char hex3[CRYPTO_SHA256_HEX_SIZE];
+    const utf8 *v3 = "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+    utf8 hex3[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex(v3, strlen(v3), hex3);
     TEST_ASSERT(strcmp(hex3, "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1") == 0,
                 "SHA-256 56-byte message matches NIST vector");
 
-    // Streaming API check
     CryptoSha256 ctx;
     Crypto_sha256Init(&ctx);
     Crypto_sha256Update(&ctx, "a", 1);
@@ -46,13 +42,13 @@ static fn test_sha256_nist_vectors() {
     Crypto_sha256Update(&ctx, "c", 1);
     u8 digestStream[CRYPTO_SHA256_DIGEST_SIZE];
     Crypto_sha256Final(&ctx, digestStream);
-    char hexStream[CRYPTO_SHA256_HEX_SIZE];
+    utf8 hexStream[CRYPTO_SHA256_HEX_SIZE];
     Crypto_toHex(digestStream, CRYPTO_SHA256_DIGEST_SIZE, hexStream);
     TEST_ASSERT(strcmp(hexStream, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad") == 0,
                 "SHA-256 streaming multi-chunk matches one-shot");
 }
 
-// Checks equality results for equal buffers and differences at both ends.
+/** Checks equality results for equal buffers and differences at both ends. */
 static fn test_constant_time_equals() {
     printf("\n--- Testing Constant-Time Equality Check ---\n");
     u8 a[32] = { 1, 2, 3, 4, 5, 6, 7, 8 };
@@ -66,7 +62,7 @@ static fn test_constant_time_equals() {
     TEST_ASSERT(!Crypto_constantTimeEquals(a, d, 32), "different first byte evaluates not equal");
 }
 
-// Checks relational hash nonzero output, deterministic repeats, and distinction.
+/** Checks relational hash nonzero output, deterministic repeats, and distinction. */
 static fn test_relational_hash() {
     printf("\n--- Testing Fast Relational Hash Mixers ---\n");
     u64 h1 = Crypto_hash64("transform.position", 18);
@@ -82,7 +78,7 @@ static fn test_relational_hash() {
     TEST_ASSERT(h32a == h32b, "hash32 is deterministic");
 }
 
-// Checks seeded PRNG repeatability, successive values, and random-byte filling.
+/** Checks seeded PRNG repeatability, successive values, and random-byte filling. */
 static fn test_prng() {
     printf("\n--- Testing XorShift128+ PRNG Engine ---\n");
     CryptoRng rng1, rng2;
@@ -109,11 +105,11 @@ static fn test_prng() {
     TEST_ASSERT(hasNonZero, "randomBytes filled buffer with non-zero Bytes");
 }
 
-// Checks lowercase hexadecimal encoding and byte-for-byte decode round trips.
+/** Checks lowercase hexadecimal encoding and byte-for-byte decode round trips. */
 static fn test_hex_conversion() {
     printf("\n--- Testing Hex Serialization Helpers ---\n");
     u8 raw[4] = { 0xDE, 0xAD, 0xBE, 0xEF };
-    char hex[9];
+    utf8 hex[9];
     Crypto_toHex(raw, 4, hex);
     TEST_ASSERT(strcmp(hex, "deadbeef") == 0, "toHex converts correctly to lowercase hex");
 
@@ -123,17 +119,19 @@ static fn test_hex_conversion() {
     TEST_ASSERT(memcmp(raw, decoded, 4) == 0, "fromHex decoded Bytes match original raw Bytes");
 }
 
-// Checks consumed/discarded TouchID tokens cannot verify successfully.
+/** Checks consumed/discarded TouchID tokens cannot verify successfully. */
 static fn test_touchid_security() {
     printf("\n--- Testing Biometric TouchID Token Verification Protocol ---\n");
-    TouchIDToken nullTok = { .magic = {0, 0}, .consumed = true };
+    TouchIDToken nullTok;
+    memset(&nullTok, 0, sizeof nullTok);
+    nullTok.consumed = true;
     TEST_ASSERT(!TouchID_verify(nullTok), "consumed / null token cannot be verified");
 
     TouchID_discard(nullTok);
     TEST_ASSERT(!TouchID_verify(nullTok), "discarded token remains unverified");
 }
 
-// Runs crypto vectors, equality/hash/random/hex checks, and the TouchID token case.
+/** Runs crypto vectors, equality/hash/random/hex checks, and the TouchID token case. */
 i32 main() {
     printf("=== Running Security & Cryptography Test Suite ===\n");
 

@@ -1,15 +1,18 @@
-// MODULE: net/websocket owner. A forked loopback peer speaks raw RFC 6455 bytes
-// so the client is exercised against a scripted server, never against itself.
-// Scope: handshake request shape and accept-hash verification, the frame codec
-// with client masking, ping/pong, continuation reassembly, close, UTF-8
-// validation, and the hostile cases the RFC makes refusals (masked server
-// frame, oversize control frame, overlong 64-bit length, stray continuation,
-// invalid UTF-8, message past the cap). Each hostile case asserts the refusal
-// text of ITS OWN guard, so one guard firing for another's frame fails the
-// case; the 64-bit-length frame is deliberately unmasked so the mask rule
-// cannot mask the length rule. No live network, no TLS, no wss://, no proxy.
+/**
+ * MODULE: net/websocket owner. A forked loopback peer speaks raw RFC 6455 bytes
+ * so the client is exercised against a scripted server, never against itself.
+ * Scope: handshake request shape and accept-hash verification, the frame codec
+ * with client masking, ping/pong, continuation reassembly, close, UTF-8
+ * validation, and the hostile cases the RFC makes refusals (masked server
+ * frame, oversize control frame, overlong 64-bit length, stray continuation,
+ * invalid UTF-8, message past the cap). Each hostile case asserts the refusal
+ * text of ITS OWN guard, so one guard firing for another's frame fails the
+ * case; the 64-bit-length frame is deliberately unmasked so the mask rule
+ * cannot mask the length rule. No live network, no TLS, no wss://, no proxy.
+ */
 
 #include "vex.h"
+#include "test/test_types.h"
 #include "net/websocket.h"
 
 #include "lang/str.h"
@@ -42,31 +45,31 @@ static i32 g_checks = 0;
         }                                                                       \
     } while (0)
 
-// Scenarios the scripted peer can play. Each one is one exchange.
+/** Scenarios the scripted peer can play. Each one is one exchange. */
 typedef enum Scenario {
-    SCENARIO_ECHO_TEXT = 0,      // valid 101, one text frame, verify request shape
-    SCENARIO_PING_THEN_TEXT,     // ping (client must pong), then a text frame
-    SCENARIO_FRAGMENTS,          // one text message split across three frames
-    SCENARIO_CLOSE,              // close frame with code and reason
-    SCENARIO_BINARY,             // one binary frame with a NUL inside
-    SCENARIO_BAD_ACCEPT,         // 101 with a wrong accept hash
-    SCENARIO_NOT_101,            // 200 instead of 101
-    SCENARIO_NO_UPGRADE,         // 101 without Upgrade: websocket
-    SCENARIO_MASKED_FRAME,       // a server frame carrying a mask bit
-    SCENARIO_CONTROL_TOO_LONG,   // 126-byte control payload
-    SCENARIO_STRAY_CONTINUATION, // continuation with no start frame
-    SCENARIO_LENGTH_HIGH_BIT,    // 64-bit length with bit 63 set
-    SCENARIO_BAD_UTF8,           // text frame whose payload is not UTF-8
-    SCENARIO_OVERSIZE,           // frame larger than the client's cap
+    SCENARIO_ECHO_TEXT = 0, /** valid 101, one text frame, verify request shape */
+    SCENARIO_PING_THEN_TEXT, /** ping (client must pong), then a text frame */
+    SCENARIO_FRAGMENTS, /** one text message split across three frames */
+    SCENARIO_CLOSE, /** close frame with code and reason */
+    SCENARIO_BINARY, /** one binary frame with a NUL inside */
+    SCENARIO_BAD_ACCEPT, /** 101 with a wrong accept hash */
+    SCENARIO_NOT_101, /** 200 instead of 101 */
+    SCENARIO_NO_UPGRADE, /** 101 without Upgrade: websocket */
+    SCENARIO_MASKED_FRAME, /** a server frame carrying a mask bit */
+    SCENARIO_CONTROL_TOO_LONG, /** 126-byte control payload */
+    SCENARIO_STRAY_CONTINUATION, /** continuation with no start frame */
+    SCENARIO_LENGTH_HIGH_BIT, /** 64-bit length with bit 63 set */
+    SCENARIO_BAD_UTF8, /** text frame whose payload is not UTF-8 */
+    SCENARIO_OVERSIZE, /** frame larger than the client's cap */
 } Scenario;
 
-// --- Byte-level peer helpers (deliberately independent of the library) ---
+/** --- Byte-level peer helpers (deliberately independent of the library) --- */
 
 static bool peerWrite(i32 fd, const_any data, bytes length) {
     const u8 *p = (const u8*) data;
     bytes sent = 0u;
     while (sent < length) {
-        ssize_t n = send(fd, p + sent, length - sent, 0);
+        i64 n = send(fd, p + sent, length - sent, 0);
         if (n <= 0)
             return false;
         sent += (bytes) n;
@@ -112,10 +115,10 @@ static bool peerMaskedFrame(i32 fd, bool fin, u8 opcode,
 }
 
 /** Read until the request's blank line, capturing it for shape assertions. */
-static bytes peerReadRequest(i32 fd, char *dest, bytes cap) {
+static bytes peerReadRequest(i32 fd, utf8 *dest, bytes cap) {
     bytes used = 0u;
     while (used + 1u < cap) {
-        ssize_t n = recv(fd, dest + used, cap - 1u - used, 0);
+        i64 n = recv(fd, dest + used, cap - 1u - used, 0);
         if (n <= 0)
             break;
         used += (bytes) n;
@@ -126,20 +129,20 @@ static bytes peerReadRequest(i32 fd, char *dest, bytes cap) {
     return used;
 }
 
-static bool peerContains(const char *haystack, const char *needle) {
+static bool peerContains(const utf8 *haystack, const utf8 *needle) {
     return strstr(haystack, needle) != nullptr;
 }
 
 /** The accept hash the client must verify: base64(SHA1(key || GUID)). */
-static bool peerAcceptHash(const char *request, char *out, bytes cap) {
-    const char *key = strstr(request, "Sec-WebSocket-Key: ");
+static bool peerAcceptHash(const utf8 *request, utf8 *out, bytes cap) {
+    const utf8 *key = strstr(request, "Sec-WebSocket-Key: ");
     if (key == nullptr)
         return false;
     key += strlen("Sec-WebSocket-Key: ");
-    const char *end = strstr(key, "\r\n");
+    const utf8 *end = strstr(key, "\r\n");
     if (end == nullptr)
         return false;
-    char value[64];
+    utf8 value[64];
     bytes length = (bytes) (end - key);
     if (length + 1u > sizeof(value))
         return false;
@@ -155,9 +158,9 @@ static bool peerAcceptHash(const char *request, char *out, bytes cap) {
     return Url_base64(hash, CRYPTO_SHA1_DIGEST_SIZE, out, cap) > 0;
 }
 
-static bool peerRespond(i32 fd, i32 status, const char *accept, bool upgrade,
+static bool peerRespond(i32 fd, i32 status, const utf8 *accept, bool upgrade,
                         bool connection) {
-    char response[512];
+    utf8 response[512];
     i32 written;
     if (status == 101) {
         written = snprintf(response, sizeof(response),
@@ -177,7 +180,7 @@ static bool peerRespond(i32 fd, i32 status, const char *accept, bool upgrade,
            peerWrite(fd, response, (bytes) written);
 }
 
-// --- The forked peer: bind, accept, play one scenario, report request shape ---
+/** --- The forked peer: bind, accept, play one scenario, report request shape --- */
 
 static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
     i32 listener = socket(AF_INET, SOCK_STREAM, 0);
@@ -198,7 +201,7 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
     if (listen(listener, 1) != 0)
         return 93;
     i32 port = ntohs(address.sin_port);
-    if (write(readyWriteFd, &port, sizeof(port)) != (ssize_t) sizeof(port))
+    if (write(readyWriteFd, &port, sizeof(port)) != (i64) sizeof(port))
         return 94;
     close(readyWriteFd);
 
@@ -210,12 +213,10 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
     setsockopt(peer, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout));
     setsockopt(peer, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout));
 
-    char request[WS_TEST_BUFFER];
+    utf8 request[WS_TEST_BUFFER];
     if (peerReadRequest(peer, request, sizeof(request)) == 0u)
         return 96;
 
-    // The request shape is asserted by the peer and reported through its exit
-    // status, so a malformed request fails the scenario rather than its frames.
     bool shape =
         peerContains(request, "GET /live HTTP/1.1\r\n") &&
         peerContains(request, "Upgrade: websocket\r\n") &&
@@ -225,7 +226,7 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
     if (!shape)
         return 10;
 
-    char accept[64];
+    utf8 accept[64];
     if (!peerAcceptHash(request, accept, sizeof(accept)))
         return 11;
 
@@ -251,10 +252,10 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
         scenario == SCENARIO_NO_UPGRADE) {
         close(peer);
         close(listener);
-        return 0; // the client must refuse; nothing else is sent
+        return 0;
     }
 
-    const char *greeting = "hello websocket";
+    const utf8 *greeting = "hello websocket";
     switch (scenario) {
         case SCENARIO_ECHO_TEXT:
             if (!peerFrame(peer, true, WEBSOCKET_TEXT,
@@ -284,7 +285,7 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
             break;
         }
         case SCENARIO_CLOSE: {
-            const u8 payload[4] = { 0x03u, 0xE8u, 'b', 'y' }; // 1000 "by"
+            const u8 payload[4] = { 0x03u, 0xE8u, 'b', 'y' };
             if (!peerFrame(peer, true, WEBSOCKET_CLOSE, payload, sizeof(payload)))
                 return 13;
             break;
@@ -307,23 +308,18 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
                 return 13;
             break;
         case SCENARIO_LENGTH_HIGH_BIT: {
-            // Deliberately UNMASKED: this case isolates the 64-bit length rule,
-            // so the mask guard must not swallow the refusal first.
             u8 header[10] = { 0x81u, 0x7Fu, 0x80u, 0u, 0u, 0u, 0u, 0u, 0u, 0u };
             if (!peerWrite(peer, header, sizeof(header)))
                 return 13;
             break;
         }
         case SCENARIO_BAD_UTF8: {
-            const u8 broken[3] = { 0xC3u, 0x28u, 0x41u }; // truncated sequence
+            const u8 broken[3] = { 0xC3u, 0x28u, 0x41u };
             if (!peerFrame(peer, true, WEBSOCKET_TEXT, broken, sizeof(broken)))
                 return 13;
             break;
         }
         case SCENARIO_OVERSIZE: {
-            // Announce 8192 Bytes — twice the client's 4096 cap — and send none
-            // of it: the length must be refused from the header alone, so the
-            // client never blocks waiting for a payload it will not read.
             u8 header[10] = { 0x82u, 127u, 0u, 0u, 0u, 0u, 0u, 0x20u, 0u };
             if (!peerWrite(peer, header, sizeof(header)))
                 return 13;
@@ -333,16 +329,14 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
             break;
     }
 
-    // Receive-side assertions: the client's own frames must be masked, and a
-    // client must produce a mask key of its own for every frame it sends.
     if (scenario == SCENARIO_PING_THEN_TEXT || scenario == SCENARIO_ECHO_TEXT ||
         scenario == SCENARIO_FRAGMENTS) {
         u8 clientFrame[64];
-        ssize_t got = recv(peer, clientFrame, sizeof(clientFrame), 0);
+        i64 got = recv(peer, clientFrame, sizeof(clientFrame), 0);
         if (scenario == SCENARIO_PING_THEN_TEXT) {
             if (got < 6 || (clientFrame[0] & 0x0Fu) != WEBSOCKET_PONG ||
                 (clientFrame[1] & 0x80u) == 0u)
-                return 14; // a pong, masked, is required
+                return 14;
         }
     }
     close(peer);
@@ -350,24 +344,33 @@ static i32 peerRun(Scenario scenario, i32 readyWriteFd) {
     return 0;
 }
 
-// --- Scenario driver: fork the peer, open the client, assert ---
+/** --- Scenario driver: fork the peer, open the client, assert --- */
 
-typedef struct PeerContext {
-    pid_t pid;
-    i32 readFd;
-} PeerContext;
+
 
 ;;GETTER
-static inline pid_t PeerContext_pid(const PeerContext *s) { return (*s).pid; }
+static inline pid_t PeerContext_pid(const PeerContext *s)
+{
+    return (*s).pid;
+}
 ;;SETTER
-static inline fn PeerContext_setPid(PeerContext *s, pid_t v) { (*s).pid = v; }
+static inline fn PeerContext_setPid(PeerContext *s, pid_t v)
+{
+    (*s).pid = v;
+}
 ;;GETTER
-static inline i32 PeerContext_readFd(const PeerContext *s) { return (*s).readFd; }
+static inline i32 PeerContext_readFd(const PeerContext *s)
+{
+    return (*s).readFd;
+}
 ;;SETTER
-static inline fn PeerContext_setReadFd(PeerContext *s, i32 v) { (*s).readFd = v; }
+static inline fn PeerContext_setReadFd(PeerContext *s, i32 v)
+{
+    (*s).readFd = v;
+}
 
 
-static bool peerStart(PeerContext *context, Scenario scenario, char *url, bytes urlCap) {
+static bool peerStart(PeerContext *context, Scenario scenario, utf8 *url, bytes urlCap) {
     i32 fds[2];
     if (pipe(fds) != 0)
         return false;
@@ -381,8 +384,8 @@ static bool peerStart(PeerContext *context, Scenario scenario, char *url, bytes 
     if (PeerContext_pid(context) < 0)
         return false;
     i32 port = 0;
-    ssize_t got = read(fds[0], &port, sizeof(port));
-    if (got != (ssize_t) sizeof(port))
+    i64 got = read(fds[0], &port, sizeof(port));
+    if (got != (i64) sizeof(port))
         return false;
     snprintf(url, urlCap, "ws://127.0.0.1:%d/live", port);
     return true;
@@ -397,16 +400,18 @@ static i32 peerFinish(PeerContext *context) {
     return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
-static bool openClient(WebSocket *client, const char *url) {
-    WebSocketConfig config = { .timeoutMs = WS_TEST_TIMEOUT_MS,
-                              .maxMessageBytes = WS_TEST_MESSAGE_CAP };
+static bool openClient(WebSocket *client, const utf8 *url) {
+    WebSocketConfig config;
+    memset(&config, 0, sizeof config);
+    config.timeoutMs = WS_TEST_TIMEOUT_MS;
+    config.maxMessageBytes = WS_TEST_MESSAGE_CAP;
     return WebSocket_open(client, url, config);
 }
 
 /** The happy path: handshake, one text frame, then a clean close. */
 static fn testTextExchange() {
     printf("[1] handshake, masked client frame, text message\n");
-    char url[128];
+    utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_ECHO_TEXT, url, sizeof(url))) {
         CHECK(false);
@@ -437,7 +442,7 @@ static fn testTextExchange() {
 /** A ping is answered by the client itself and never surfaces as a message. */
 static fn testPingPong() {
     printf("[2] a ping is answered inline and the text still arrives\n");
-    char url[128];
+    utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_PING_THEN_TEXT, url, sizeof(url))) {
         CHECK(false);
@@ -456,7 +461,7 @@ static fn testPingPong() {
 /** Three frames must reassemble into one message. */
 static fn testFragments() {
     printf("[3] continuation frames reassemble into one message\n");
-    char url[128];
+    utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_FRAGMENTS, url, sizeof(url))) {
         CHECK(false);
@@ -476,7 +481,7 @@ static fn testFragments() {
 /** Binary payloads keep embedded NUL Bytes intact. */
 static fn testBinary() {
     printf("[4] binary message keeps embedded NUL Bytes\n");
-    char url[128];
+    utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_BINARY, url, sizeof(url))) {
         CHECK(false);
@@ -498,7 +503,7 @@ static fn testBinary() {
 /** A peer close reports its code and reason and ends the connection. */
 static fn testPeerClose() {
     printf("[5] peer close reports code and reason\n");
-    char url[128];
+    utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_CLOSE, url, sizeof(url))) {
         CHECK(false);
@@ -519,13 +524,13 @@ static fn testPeerClose() {
 /** Handshake refusals: a bad accept hash, a non-101, a missing Upgrade. */
 static fn testHandshakeRefusals() {
     printf("[6] handshake refusals\n");
-    struct { Scenario scenario; const char *label; } cases[] = {
+    struct { Scenario scenario; const utf8 *label; } cases[] = {
         { SCENARIO_BAD_ACCEPT, "bad accept hash" },
         { SCENARIO_NOT_101, "status 200" },
         { SCENARIO_NO_UPGRADE, "missing Upgrade" },
     };
     for (bytes i = 0u; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        char url[128];
+        utf8 url[128];
         PeerContext peer;
         if (!peerStart(&peer, cases[i].scenario, url, sizeof(url))) {
             CHECK(false);
@@ -567,30 +572,28 @@ static i32 closedPort() {
 static fn testUrlRefusals() {
     printf("[7] unsupported and malformed URLs\n");
     WebSocket client = WebSocket();
-    WebSocketConfig config = { .timeoutMs = 250u, .maxMessageBytes = WS_TEST_MESSAGE_CAP };
+    WebSocketConfig config;
+    memset(&config, 0, sizeof config);
+    config.timeoutMs = 250u;
+    config.maxMessageBytes = WS_TEST_MESSAGE_CAP;
     CHECK(!WebSocket_open(&client, "http://example.com/live", config));
     CHECK(WebSocket_state(&client) != WEBSOCKET_OPEN);
     CHECK(!WebSocket_open(&client, "ftp://example.com/live", config));
     CHECK(!WebSocket_open(&client, "ws://", config));
     CHECK(!WebSocket_open(nullptr, "ws://127.0.0.1:1/", config));
     CHECK(!WebSocket_open(&client, nullptr, config));
-    // A ws:// URL that cannot be reached fails as a CONNECT, not as a URL.
     CHECK(!WebSocket_open(&client, "ws://127.0.0.1:1/live", config));
     CHECK(strstr(WebSocket_lastError(&client), "connect failed") != nullptr);
 
-    // wss:// is a supported scheme now: it takes the TLS path, so an
-    // unreachable peer fails there rather than being rejected as a URL. That
-    // the error names TLS is the observable proof the routing happened.
     i32 closed = closedPort();
     CHECK(closed > 0);
     if (closed > 0) {
-        char secure[128];
+        utf8 secure[128];
         snprintf(secure, sizeof(secure), "wss://127.0.0.1:%d/live", closed);
         CHECK(!WebSocket_open(&client, secure, config));
         CHECK(strstr(WebSocket_lastError(&client), "TLS connect failed") != nullptr);
         CHECK(WebSocket_state(&client) != WEBSOCKET_OPEN);
     }
-    // Null-safety on every getter and projection of the empty instance.
     WebSocket empty = WebSocket();
     CHECK(WebSocket_state(nullptr) == WEBSOCKET_CLOSED);
     CHECK(!WebSocket_isOpen(nullptr));
@@ -601,7 +604,7 @@ static fn testUrlRefusals() {
     CHECK(WebSocket_maxMessageBytes(nullptr) == 0u);
     CHECK(!WebSocket_writeText(&empty, "x", 1u));
     CHECK(WebSocket_poll(&empty, 10u).kind == WS_MESSAGE_ERROR);
-    WebSocket_close(&empty); // idempotent on a zeroed instance
+    WebSocket_close(&empty);
     WebSocket_close(nullptr);
     CHECK(WebSocket_framesOut(&empty) == 0u);
 }
@@ -609,7 +612,7 @@ static fn testUrlRefusals() {
 /** Protocol violations must fail closed with their OWN refusal, not any error. */
 static fn testHostileFrames() {
     printf("[8] hostile frames fail closed on their own guard\n");
-    struct { Scenario scenario; const char *label; const char *expect; } cases[] = {
+    struct { Scenario scenario; const utf8 *label; const utf8 *expect; } cases[] = {
         { SCENARIO_MASKED_FRAME, "masked server frame",
           "server frames must not be masked" },
         { SCENARIO_CONTROL_TOO_LONG, "oversize control frame",
@@ -624,7 +627,7 @@ static fn testHostileFrames() {
           "frame length exceeds the configured cap" },
     };
     for (bytes i = 0u; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        char url[128];
+        utf8 url[128];
         PeerContext peer;
         if (!peerStart(&peer, cases[i].scenario, url, sizeof(url))) {
             CHECK(false);
@@ -638,9 +641,8 @@ static fn testHostileFrames() {
             printf("  case %s: kind=%d error=\"%s\"\n", cases[i].label,
                    (i32) message.kind, message.error);
         CHECK(message.kind == WS_MESSAGE_ERROR);
-        CHECK(strstr(message.error, cases[i].expect) != nullptr); // the right guard
+        CHECK(strstr(message.error, cases[i].expect) != nullptr);
         CHECK(WebSocket_state(&client) == WEBSOCKET_FAILED);
-        // A failed client stays failed: no later poll may invent a message.
         CHECK(WebSocket_poll(&client, 10u).kind == WS_MESSAGE_ERROR);
         WebSocket_close(&client);
         CHECK(WebSocket_state(&client) == WEBSOCKET_CLOSED);
@@ -651,7 +653,7 @@ static fn testHostileFrames() {
 /** Outbound text must be valid UTF-8 and control payloads stay in budget. */
 static fn testOutboundRefusals() {
     printf("[9] outbound refusals and projections\n");
-    char url[128];
+    utf8 url[128];
     PeerContext peer;
     if (!peerStart(&peer, SCENARIO_ECHO_TEXT, url, sizeof(url))) {
         CHECK(false);
@@ -659,14 +661,14 @@ static fn testOutboundRefusals() {
     }
     WebSocket client = WebSocket();
     CHECK(openClient(&client, url));
-    const char broken[2] = { (char) 0xC3u, (char) 0x28u };
-    CHECK(!WebSocket_writeText(&client, broken, 2u)); // not UTF-8
+    const utf8 broken[2] = { (utf8) 0xC3u, (utf8) 0x28u };
+    CHECK(!WebSocket_writeText(&client, broken, 2u));
     u8 big[126];
     memset(big, 0, sizeof(big));
-    CHECK(!WebSocket_writePing(&client, big, sizeof(big))); // over 125
+    CHECK(!WebSocket_writePing(&client, big, sizeof(big)));
     CHECK(WebSocket_writePing(&client, (const u8*) "abc", 3u));
 
-    char text[256];
+    utf8 text[256];
     bool truncated = true;
     WebSocket_toString(&client, text, sizeof(text), &truncated);
     CHECK(strstr(text, "WebSocket {") != nullptr && strstr(text, "state=OPEN") != nullptr);
@@ -675,9 +677,9 @@ static fn testOutboundRefusals() {
     truncated = true;
     WebSocket_toString(nullptr, text, sizeof(text), &truncated);
     CHECK(strcmp(text, "nullptr") == 0);
-    char tiny[8];
+    utf8 tiny[8];
     WebSocket_toString(&client, tiny, sizeof(tiny), &truncated);
-    CHECK(truncated); // a cut is reported, never silent
+    CHECK(truncated);
     WebSocket_close(&client);
     CHECK(peerFinish(&peer) == 0);
 }

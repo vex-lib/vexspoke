@@ -71,16 +71,16 @@ documentation is committed locally under the Git Workflow Law. Never auto-push.
 
 | Banned Pattern | Reason for Ban | Permitted Replacement |
 |:---|:---|:---|
-| Arrow member access (`p->field`) | Hidden indirection, against the doctrine. | `(*p).field` — always explicit. |
-| Casts with no space (`(int)p`) | Style rule. | `(int) p` — exactly one space after `)`. |
+| Arrow member access (`p->field`) | Hidden indirection, against the doctrine. | `(*p).field`, always explicit. |
+| Casts with no space (`(int)p`) | Style rule. | `(int) p`, exactly one space after `)`. |
 | Pointer declarator `Type* name` / `Type * name` / `any` in decl, or `(Type *)` with space inside cast | Breaks `T *name` in decls and `(T*)` in casts. | `Type *name`, `any data` in decls (space before `*`, `*` binds to name); `(Type*) ptr` in casts (no space before `*` inside `( )`, one space after `)`). |
-| `typedef struct _x { } x;` | Non-class naming. | `typedef struct Class { } Class;` — same tag and typedef. |
+| `typedef struct _x { } x;` | Non-class naming. | `typedef struct Class { } Class;`, same tag and typedef. |
 | Mixed-caps or snake-capital functions | Style rule. | Definition `functionName`, call site `Class_functionName(...)`. |
-| Braced single-statement `if` | Style rule. | `if(foo)` newline `(*coo).doo(params);` — no braces. |
-| Dest-first `Func(dest, a, b)` | Violates dest-last `(a, b, dest)`. | `Vec4_add(a, b, dest)` / `Mat4_multiply(left, right, dest)` — result last. |
+| Braced single-statement `if` | Style rule. | `if(foo)` newline `(*coo).doo(params);`, no braces. |
+| Dest-first `Func(dest, a, b)` | Violates dest-last `(a, b, dest)`. | `Vec4_add(a, b, dest)` / `Mat4_multiply(left, right, dest)`, result last. |
 | Deep member chain `(*(*ptr).f).g` / `a.b.c` (>2 layers) | Violates 2-layer cap, unreadable. | Hoist: `Field *f = &(*layout).items[i];` then `(*f).offset`. |
-| External GUI/windowing libs (GLFW, SDL) | Pulls in C++/extra dependencies, contradicts the native backend. | `window.Window` — AppKit directly via Objective-C shim. |
-| Annotation marker written bare (e.g. `DRAFT`) | Style rule. | `;;DRAFT` — two semicolons prefix, nothing after. |
+| External GUI/windowing libs (GLFW, SDL) | Pulls in C++/extra dependencies, contradicts the native backend. | `window.Window`, AppKit directly via Objective-C shim. |
+| Annotation marker written bare (e.g. `DRAFT`) | Style rule. | `;;DRAFT`, two semicolons prefix, nothing after. |
 | Rendering `contentPanel` into swapchain / d64-rendering IOSurface panels | Violates layer order & No d64-Render law; `contentPanel` is placeholder only. | Only `TYPE_SCENE*` to swapchain; IOSurface children via `CALayer` (`Window_resizePanelIOSurface`). |
 | `IOSurface` / Vulkan size in logical points | Blurry on Retina. | `px = (int)(points * scale + 0.5f)`, `CALayer` frame in points, `contentsScale = backingScaleFactor`. |
 | `IOSurface` panel without `contentsGravity`/`anchorPoint` from `selfAnchor` | Content drifts on live resize. | Set `contentsGravity`/`anchorPoint` per `selfAnchor` map + `geometryFlipped = YES`. |
@@ -106,5 +106,5 @@ documentation is committed locally under the Git Workflow Law. Never auto-push.
 | **2. Build (strict)** | `cmake --build .` | all targets, `-Werror`, zero warnings. |
 | **3. Engine Demo** | `./vexspoke_demo` | `received=100/100 ticks=N`. |
 
-Commit history is per-file and granular — "this is what I did" — even if
+Commit history is per-file and granular, "this is what I did", even if
 intermediate commits don't compile. Pushing happens only on my explicit say-so.

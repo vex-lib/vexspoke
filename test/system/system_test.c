@@ -6,16 +6,16 @@
 
 #include "system/system.h"
 
-// Runs system discovery and prints the host, graphics, and display snapshots.
-// Runs system discovery and reports hardware, graphics, and connected-display information.
-// Runs the host discovery probe and prints hardware, graphics, and display snapshots.
+/**
+ * Runs system discovery and prints the host, graphics, and display snapshots.
+ * Runs system discovery and reports hardware, graphics, and connected-display information.
+ * Runs the host discovery probe and prints hardware, graphics, and display snapshots.
+ */
 i32 main() {
     printf("=== Vex System Discovery Probe ===\n\n");
 
-    // Force discovery or query lazily
     SystemDiscovery_bootstrap();
 
-    // 1. Hardware Info
     printf("[Hardware Information]\n");
     printf("  Device Model : %s\n", HardwareInfo_getDeviceModel());
     printf("  CPU Brand    : %s\n", HardwareInfo_getCpuBrand());
@@ -34,7 +34,6 @@ i32 main() {
     printf("  OS / Arch    : %s (%s)\n\n",
            HardwareInfo_getOperatingSystem(), HardwareInfo_getSystemArchitecture());
 
-    // 2. Graphics Info
     printf("[Graphics Information]\n");
     printf("  GPU Name     : %s\n", GraphicsInfo_getGpuName());
     printf("  Graphics API : %s\n", GraphicsInfo_getPrimaryGraphicsApi());
@@ -43,7 +42,6 @@ i32 main() {
            (d64)GraphicsInfo_getVramTotal() / (1024.0 * 1024.0 * 1024.0),
            GraphicsInfo_getVramTotal());
 
-    // 3. Display Subsystem (Points vs Physical Pixels vs Native Panel Grid)
     printf("[Display Subsystem]\n");
     i32 count = DisplayInfo_getMonitorCount();
     printf("  Connected Monitors : %d\n", count);
@@ -59,12 +57,12 @@ i32 main() {
     printf("    Refresh Rate     : %d Hz\n", DisplayInfo_getCurrentRefreshRate());
     printf("    HDR Supported    : %s\n\n", DisplayInfo_getHdrSupported() ? "Yes" : "No");
 
-    // List all monitors
     bytes monitorCount = 0;
     DisplayMonitor **monitors = DisplayInfo_getMonitors(&monitorCount);
     for (bytes i = 0; i < monitorCount; i++) {
         DisplayMonitor *m = monitors[i];
-        if (!m) continue;
+        if (!m)
+            continue;
         printf("  [Monitor #%zu] %s (ID: %u)\n", i, DisplayMonitor_getName(m), DisplayMonitor_getId(m));
         printf("    Logical Points : %d x %d pt\n",
                DisplayMonitor_getPointWidth(m), DisplayMonitor_getPointHeight(m));
@@ -79,22 +77,29 @@ i32 main() {
 
     printf("\n=== System Discovery Complete ===\n");
 
-    // Environment surface self-check: the ONE env handler on System.
     i32 failures = 0;
     setenv("VEX_SYSTEM_ENV_TEST", "value-42", 1);
-    if (!System_getEnvironment("/debug/session", "/manifest/export")) failures++;
-    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") == nullptr) failures++;
-    if (strcmp(System_getEnvValue("VEX_SYSTEM_ENV_TEST"), "value-42") != 0) failures++;
-    if (!System_hasEnv("VEX_SYSTEM_ENV_TEST")) failures++;
-    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST_ABSENT") != nullptr) failures++;
-    if (!System_hasEnv("VEX_SYSTEM_ENV_TEST")) failures++;
-    if (System_getEnvValue(nullptr) != nullptr) failures++;
-    // Bad paths reject WITHOUT disturbing the live capture.
-    if (System_getEnvironment(nullptr, "/x")) failures++;
-    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") == nullptr) failures++;
-    // Release is explicit and idempotent.
+    if (!System_getEnvironment("/debug/session", "/manifest/export"))
+        failures++;
+    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") == nullptr)
+        failures++;
+    if (strcmp(System_getEnvValue("VEX_SYSTEM_ENV_TEST"), "value-42") != 0)
+        failures++;
+    if (!System_hasEnv("VEX_SYSTEM_ENV_TEST"))
+        failures++;
+    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST_ABSENT") != nullptr)
+        failures++;
+    if (!System_hasEnv("VEX_SYSTEM_ENV_TEST"))
+        failures++;
+    if (System_getEnvValue(nullptr) != nullptr)
+        failures++;
+    if (System_getEnvironment(nullptr, "/x"))
+        failures++;
+    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") == nullptr)
+        failures++;
     System_freeEnvironment();
-    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") != nullptr) failures++;
+    if (System_getEnvValue("VEX_SYSTEM_ENV_TEST") != nullptr)
+        failures++;
     System_freeEnvironment();
     printf("System env owner: %s\n", failures == 0 ? "all checks passed" : "FAILED");
     return failures == 0 ? 0 : 1;

@@ -1,8 +1,10 @@
-// vexspoke/test/objects/choice_test.c — the Choice class _test.
-//
-// Immutable branch dispatcher: option objects + callbacks; trigger routes to the
-// option's callback. Proves length/getObject bounds, trigger dispatch, hostile
-// index, and null-safety.
+/**
+ * vexspoke/test/objects/choice_test.c, the Choice class _test.
+ *
+ * Immutable branch dispatcher: option objects + callbacks; trigger routes to the
+ * option's callback. Proves length/getObject bounds, trigger dispatch, hostile
+ * index, and null-safety.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -23,14 +25,14 @@ static u64 g_lastObject = 0;
 static any g_lastUserdata = (any) 0;
 static i32 g_fired = 0;
 
-// Captures the object and caller context delivered by Choice_trigger.
+/** Captures the object and caller context delivered by Choice_trigger. */
 static fn cb(u64 objectPtr, any userdata) {
     g_lastObject = objectPtr;
     g_lastUserdata = userdata;
     g_fired++;
 }
 
-// Checks Choice indexing, callback dispatch, invalid indices, and null safety.
+/** Checks Choice indexing, callback dispatch, invalid indices, and null safety. */
 i32 main() {
     u64 objects[3] = { 100, 200, 300 };
     ChoiceCallback callbacks[3] = { cb, cb, cb };
@@ -40,7 +42,7 @@ i32 main() {
     CHECK(Choice_length(c) == 3);
     CHECK(Choice_getObject(c, 0) == 100);
     CHECK(Choice_getObject(c, 2) == 300);
-    CHECK(Choice_getObject(c, 3) == 0);   // out of range
+    CHECK(Choice_getObject(c, 3) == 0);
     CHECK(Choice_getObject(c, SIZE_MAX) == 0);
 
     i32 token = 7;
@@ -49,11 +51,10 @@ i32 main() {
     CHECK(g_lastObject == 200);
     CHECK(g_lastUserdata == &token);
 
-    Choice_trigger(c, 9, nullptr);        // out of range: no fire
+    Choice_trigger(c, 9, nullptr);
     Choice_trigger(c, SIZE_MAX, nullptr);
     CHECK(g_fired == 1);
 
-    // Null-safety.
     CHECK(Choice_length(nullptr) == 0);
     CHECK(Choice_getObject(nullptr, 0) == 0);
     Choice_trigger(nullptr, 0, nullptr);

@@ -1,21 +1,24 @@
-// vexspoke/test/algo/tree_sit_test.c — owner test for algo/tree_sit.
-//
-// Proves the flat AST graph:
-//   - init clamps a small capacity up to 16, refuses nullptr; destroy is
-//     null-safe and repeatable; add_node grows the array past capacity;
-//   - parent/child/sibling linking: first_child chain, next/prev siblings,
-//     child_count, and the root;
-//   - a second root request (parent < 0 when a root exists) does not steal the
-//     root, and an out-of-range parent index leaves the node unlinked;
-//   - pre-order and post-order walks visit in the exact documented order with
-//     correct depths; a visitor returning false stops the walk and the walk
-//     returns false;
-//   - find_by_byte drills to the finest containing node, and returns -1 when
-//     no span contains the offset;
-//   - count_kind counts matches across the whole flat array;
-//   - walk/find/count are safe on an empty or destroyed tree and on nullptr.
+/**
+ * vexspoke/test/algo/tree_sit_test.c, owner test for algo/tree_sit.
+ *
+ * Proves the flat AST graph:
+ * - init clamps a small capacity up to 16, refuses nullptr; destroy is
+ * null-safe and repeatable; add_node grows the array past capacity;
+ * - parent/child/sibling linking: first_child chain, next/prev siblings,
+ * child_count, and the root;
+ * - a second root request (parent < 0 when a root exists) does not steal the
+ * root, and an out-of-range parent index leaves the node unlinked;
+ * - pre-order and post-order walks visit in the exact documented order with
+ * correct depths; a visitor returning false stops the walk and the walk
+ * returns false;
+ * - find_by_byte drills to the finest containing node, and returns -1 when
+ * no span contains the offset;
+ * - count_kind counts matches across the whole flat array;
+ * - walk/find/count are safe on an empty or destroyed tree and on nullptr.
+ */
 
 #include "vex.h"
+#include "test/test_types.h"
 #include <stdio.h>
 
 #include "algo/tree_sit.h"
@@ -23,15 +26,30 @@
 static i32 g_failures = 0;
 
 ;;GETTER
-static inline u32 TreeSitNode_child_count(const TreeSitNode *s) { return (*s).child_count; }
+static inline u32 TreeSitNode_child_count(const TreeSitNode *s)
+{
+    return (*s).child_count;
+}
 ;;GETTER
-static inline i32 TreeSitNode_first_child(const TreeSitNode *s) { return (*s).first_child; }
+static inline i32 TreeSitNode_first_child(const TreeSitNode *s)
+{
+    return (*s).first_child;
+}
 ;;GETTER
-static inline i32 TreeSitNode_next_sibling(const TreeSitNode *s) { return (*s).next_sibling; }
+static inline i32 TreeSitNode_next_sibling(const TreeSitNode *s)
+{
+    return (*s).next_sibling;
+}
 ;;GETTER
-static inline i32 TreeSitNode_parent(const TreeSitNode *s) { return (*s).parent; }
+static inline i32 TreeSitNode_parent(const TreeSitNode *s)
+{
+    return (*s).parent;
+}
 ;;GETTER
-static inline i32 TreeSitNode_prev_sibling(const TreeSitNode *s) { return (*s).prev_sibling; }
+static inline i32 TreeSitNode_prev_sibling(const TreeSitNode *s)
+{
+    return (*s).prev_sibling;
+}
 
 #define CHECK(cond)                                                        \
     do {                                                                   \
@@ -41,23 +59,33 @@ static inline i32 TreeSitNode_prev_sibling(const TreeSitNode *s) { return (*s).p
         }                                                                  \
     } while (0)
 
-typedef struct Trace {
-    i32 ids[64];
-    i32     depths[64];
-    bytes  count;
-    i32     stop_after;
-} Trace;
+
 
 ;;GETTER
-static inline bytes Trace_count(const Trace *s) { return (*s).count; }
+static inline bytes Trace_count(const Trace *s)
+{
+    return (*s).count;
+}
 ;;SETTER
-static inline fn Trace_setCount(Trace *s, bytes v) { (*s).count = v; }
+static inline fn Trace_setCount(Trace *s, bytes v)
+{
+    (*s).count = v;
+}
 ;;GETTER
-static inline i32 *Trace_depthsMut(Trace *s) { return (*s).depths; }
+static inline i32 *Trace_depthsMut(Trace *s)
+{
+    return (*s).depths;
+}
 ;;GETTER
-static inline i32 *Trace_idsMut(Trace *s) { return (*s).ids; }
+static inline i32 *Trace_idsMut(Trace *s)
+{
+    return (*s).ids;
+}
 ;;GETTER
-static inline i32 Trace_stop_after(const Trace *s) { return (*s).stop_after; }
+static inline i32 Trace_stop_after(const Trace *s)
+{
+    return (*s).stop_after;
+}
 
 
 /** Records visited node indices and depths into the test's bounded observation buffer. */
@@ -80,8 +108,10 @@ static TreeSitSpan span(u32 s, u32 e) {
     return sp;
 }
 
-// Builds: root(0)->A(1)->g(4); root->B(2); root->C(3).
-// Returns the tree root index via the tree struct held by the caller.
+/**
+ * Builds: root(0)->A(1)->g(4); root->B(2); root->C(3).
+ * Returns the tree root index via the tree struct held by the caller.
+ */
 /** Populates a small deterministic tree used by the traversal and lookup cases. */
 static fn build(TreeSitTree *tree) {
     CHECK(TreeSitTree_add_node(-1, 1, "root", span(0, 100), tree) == 0);
@@ -97,17 +127,16 @@ static fn test_lifecycle() {
     CHECK(defaultTree.nodes != nullptr);
     CHECK(defaultTree.node_capacity == 16u);
     TreeSitTree_destroy(&defaultTree);
-    TreeSitTree t = TreeSitTree(0u);                // clamped to 16
+    TreeSitTree t = TreeSitTree(0u);
     CHECK(t.nodes != nullptr);
     CHECK(t.node_capacity == 16);
     CHECK(t.node_count == 0);
     CHECK(t.root == -1);
     CHECK(TreeSitTree_add_node(-1, 1, "r", span(0, 0), nullptr) == -1);
     TreeSitTree_destroy(&t);
-    TreeSitTree_destroy(&t);                        // safe twice
-    TreeSitTree_destroy(nullptr);                   // safe
+    TreeSitTree_destroy(&t);
+    TreeSitTree_destroy(nullptr);
 
-    // Grow past the initial capacity.
     t = TreeSitTree(16u); CHECK(t.nodes != nullptr);
     for (i32 i = 0; i < 100; i++)
         CHECK(TreeSitTree_add_node(i == 0 ? -1 : (i - 1), 7, "n", span(0, 1), &t) == i);
@@ -142,19 +171,15 @@ static fn test_linking() {
     CHECK(TreeSitNode_parent(g) == 1);
     CHECK(TreeSitNode_child_count(g) == 0);
 
-    // A second root request does not replace the root or link anything.
     CHECK(TreeSitTree_add_node(-1, 9, "orphan", span(200, 210), &t) == 5);
     CHECK(t.root == 0);
     CHECK(TreeSitNode_child_count(root) == 3);
     CHECK(TreeSitTree_count_kind(&t, 9) == 1);
 
-    // An out-of-range parent (>= new index) leaves the node unlinked; walking
-    // never reaches it.
     CHECK(TreeSitTree_add_node(99, 8, "floating", span(0, 5), &t) == 6);
 
     Trace tr = { 0 };
     CHECK(TreeSitTree_walk_preorder(&t, record, &tr));
-    // 0 1 4 2 3  (the orphan/unlinked nodes are outside the root subtree)
     CHECK(tr.count == 5);
     CHECK(tr.ids[0] == 0 && tr.ids[1] == 1 && tr.ids[2] == 4 &&
           tr.ids[3] == 2 && tr.ids[4] == 3);
@@ -182,7 +207,6 @@ static fn test_walks() {
     CHECK(post.ids[0] == 4 && post.ids[1] == 1 && post.ids[2] == 2 &&
           post.ids[3] == 3 && post.ids[4] == 0);
 
-    // Visitor early-stop propagates false.
     Trace halt = { 0 };
     halt.stop_after = 2;
     CHECK(!TreeSitTree_walk_preorder(&t, record, &halt));
@@ -193,7 +217,6 @@ static fn test_walks() {
     CHECK(!TreeSitTree_walk_postorder(&t, record, &haltPost));
     CHECK(haltPost.count == 2 && haltPost.ids[0] == 4 && haltPost.ids[1] == 1);
 
-    // Null / empty refusals.
     CHECK(!TreeSitTree_walk_preorder(nullptr, record, &pre));
     CHECK(!TreeSitTree_walk_preorder(&t, nullptr, &pre));
     CHECK(!TreeSitTree_walk_postorder(nullptr, record, &pre));
@@ -202,7 +225,7 @@ static fn test_walks() {
     TreeSitTree empty;
     empty = TreeSitTree(16u); CHECK(empty.nodes != nullptr);
     Trace e = { 0 };
-    CHECK(!TreeSitTree_walk_preorder(&empty, record, &e));   // no root
+    CHECK(!TreeSitTree_walk_preorder(&empty, record, &e));
     CHECK(!TreeSitTree_walk_postorder(&empty, record, &e));
     TreeSitTree_destroy(&empty);
 
@@ -215,12 +238,12 @@ static fn test_find_and_count() {
     t = TreeSitTree(16u); CHECK(t.nodes != nullptr);
     build(&t);
 
-    CHECK(TreeSitTree_find_by_byte(&t, 7) == 4);    // finest span 5..10
-    CHECK(TreeSitTree_find_by_byte(&t, 45) == 2);   // inside B 40..60
-    CHECK(TreeSitTree_find_by_byte(&t, 90) == 3);   // inside C 70..100
-    CHECK(TreeSitTree_find_by_byte(&t, 0) == 1);    // root->A contains 0; g does not
-    CHECK(TreeSitTree_find_by_byte(&t, 35) == 0);   // gap between A and B -> root
-    CHECK(TreeSitTree_find_by_byte(&t, 200) == -1); // outside root
+    CHECK(TreeSitTree_find_by_byte(&t, 7) == 4);
+    CHECK(TreeSitTree_find_by_byte(&t, 45) == 2);
+    CHECK(TreeSitTree_find_by_byte(&t, 90) == 3);
+    CHECK(TreeSitTree_find_by_byte(&t, 0) == 1);
+    CHECK(TreeSitTree_find_by_byte(&t, 35) == 0);
+    CHECK(TreeSitTree_find_by_byte(&t, 200) == -1);
 
     CHECK(TreeSitTree_count_kind(&t, 1) == 1);
     CHECK(TreeSitTree_count_kind(&t, 2) == 3);

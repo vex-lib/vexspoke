@@ -1,4 +1,5 @@
 #include "vex.h"
+#include "test/test_types.h"
 #include <stdio.h>
 
 #include "nio/mem.h"
@@ -13,7 +14,7 @@
 /**
  * ============================================================================
  * MODULE: ReflectionTest (reflection_test/test.c)
- * LEVEL: L3 — Module Code (headless verification harness)
+ * LEVEL: L3, Module Code (headless verification harness)
  * ============================================================================
  * Headless suite for the reflection hierarchy: Variable (base) -> Field
  * (embeds a Variable + setter) -> Struct (a list of Fields) -> Class (a Struct
@@ -21,7 +22,7 @@
  * grammar, callables (read/write/call/construct), the embedded-Variable
  * relationship, string projections, and null-safety.
  *
- * STRUCT FIELDS: none — procedural test harness.
+ * STRUCT FIELDS: none, procedural test harness.
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -42,36 +43,34 @@ static i32 g_checks = 0;
         }                                                                 \
     } while (0)
 
-// Test callable that f64s the pointer-encoded argument.
+/** Test callable that f64s the pointer-encoded argument. */
 static any f64It(any arg) {
     return (any) (pointer) (((pointer) arg) * 2u);
 }
 
-typedef struct Holder {
-    pointer value;
-} Holder;
 
-// Reads the test Holder's value through the reflection getter signature.
+
+/** Reads the test Holder's value through the reflection getter signature. */
 static any holderGet(any receiver) {
     return (any) (pointer) ((*(Holder*) receiver).value);
 }
 
-// Writes the test Holder's value through the reflection setter signature.
+/** Writes the test Holder's value through the reflection setter signature. */
 static fn holderSet(any receiver, any value) {
     (*(Holder*) receiver).value = (pointer) value;
 }
 
-// Pins the byte sizes of each reflection record, including embedded fields.
+/** Pins the byte sizes of each reflection record, including embedded fields. */
 static fn testLayouts() {
     printf("[1] per-kind layouts stay fixed\n");
     CHECK(sizeof(Variable) == 40u);
-    CHECK(sizeof(Field) == 72u);   // embedded Variable (40) + setter + physical layout
+    CHECK(sizeof(Field) == 72u);
     CHECK(sizeof(Method) == 40u);
     CHECK(sizeof(Struct) == 40u);
-    CHECK(sizeof(Class) == 56u);   // name + construct + layout + methods + count + pad
+    CHECK(sizeof(Class) == 56u);
 }
 
-// Verifies each reflective class carries and checks its own type identity.
+/** Verifies each reflective class carries and checks its own type identity. */
 static fn testKinds() {
     printf("[2] kind == the header typeId\n");
 
@@ -85,7 +84,6 @@ static fn testKinds() {
     CHECK(m && Method_check(m, TYPE_REFLECT_METHOD));
     CHECK(v && Variable_check(v, TYPE_REFLECT_VARIABLE));
 
-    // Exactly one kind each.
     CHECK(!Class_check(c, TYPE_REFLECT_METHOD));
     CHECK(!Method_check(m, TYPE_REFLECT_STRUCT));
     CHECK(!Struct_check(s, TYPE_REFLECT_VARIABLE));
@@ -96,7 +94,7 @@ static fn testKinds() {
     Variable_free(v);
 }
 
-// Checks folded dotted names and rejects malformed, overlong, and spaced names.
+/** Checks folded dotted names and rejects malformed, overlong, and spaced names. */
 static fn testNames() {
     printf("[3] names use the atom grammar (fold + dotted)\n");
 
@@ -106,16 +104,16 @@ static fn testNames() {
         CHECK(strcmp(Method_getName(m), "update.physics") == 0);
         CHECK(Method_setName(m, "step") == true);
         CHECK(strcmp(Method_getName(m), "step") == 0);
-        CHECK(Method_setName(m, "bad name") == false); // space rejected
+        CHECK(Method_setName(m, "bad name") == false);
         CHECK(strcmp(Method_getName(m), "step") == 0);
         Method_free(m);
     }
     CHECK(Method("a..b.sh") == nullptr);
     CHECK(Field(".x") == nullptr);
-    CHECK(Variable("abcdefghijklmnopqrstuvwx") == nullptr); // 24
+    CHECK(Variable("abcdefghijklmnopqrstuvwx") == nullptr);
 }
 
-// Checks Field's first-member Variable layout and delegated read/write accessors.
+/** Checks Field's first-member Variable layout and delegated read/write accessors. */
 static fn testFieldEmbedsVariable() {
     printf("[4] field embeds variable: name/read/target delegate, write is the setter\n");
 
@@ -125,7 +123,6 @@ static fn testFieldEmbedsVariable() {
     if (!f)
         return;
 
-    // The embedded Variable is the field's first member.
     Variable *inner = Field_getVariable(f);
     CHECK(inner != nullptr);
     CHECK((pointer) inner == (pointer) f);
@@ -144,7 +141,7 @@ static fn testFieldEmbedsVariable() {
     Field_free(f);
 }
 
-// Checks Field physical metadata, derived stride, explicit size, flags, and null defaults.
+/** Checks Field physical metadata, derived stride, explicit size, flags, and null defaults. */
 static fn testFieldLayout() {
     printf("[8] field physical layout: typeId derives size, offset/flags round-trip\n");
 
@@ -158,7 +155,6 @@ static fn testFieldLayout() {
     CHECK(Field_getSize(f) == 0u);
     CHECK(Field_getFlags(f) == REFLECT_FIELD_NONE);
 
-    // typeId derives the byte width from Stride for a known class id.
     Field_setTypeId(f, TYPE_INT_SINGLETON);
     CHECK(Field_getTypeId(f) == TYPE_INT_SINGLETON);
     CHECK(Field_getSize(f) == 4u);
@@ -166,7 +162,6 @@ static fn testFieldLayout() {
     Field_setOffset(f, 16u);
     CHECK(Field_getOffset(f) == 16u);
 
-    // An explicit size overrides the derived width.
     Field_setSize(f, 8u);
     CHECK(Field_getSize(f) == 8u);
 
@@ -175,22 +170,21 @@ static fn testFieldLayout() {
     CHECK(Field_getFlags(f) == (REFLECT_FIELD_KEY | REFLECT_FIELD_NULLABLE | REFLECT_FIELD_INDEXED));
 
     bool truncated = true;
-    char buf[220];
+    utf8 buf[220];
     Field_toStringStruct(f, buf, sizeof(buf), &truncated);
     CHECK(truncated == false && strstr(buf, "offset=16") != nullptr && strstr(buf, "size=8") != nullptr);
 
-    // Null-safety across the physical accessors.
     CHECK(Field_getTypeId(nullptr) == 0u);
     CHECK(Field_getOffset(nullptr) == 0u);
     CHECK(Field_getSize(nullptr) == 0u);
     CHECK(Field_getFlags(nullptr) == REFLECT_FIELD_NONE);
     CHECK(!Field_isKey(nullptr) && !Field_isNullable(nullptr) && !Field_isIndexed(nullptr));
-    Field_setOffset(nullptr, 5u); // no crash
+    Field_setOffset(nullptr, 5u);
 
     Field_free(f);
 }
 
-// Checks Struct field admission, indexed access, growth, and row address stability.
+/** Checks Struct field admission, indexed access, growth, and row address stability. */
 static fn testStruct() {
     printf("[5] struct: a growable list of field rows\n");
 
@@ -210,13 +204,11 @@ static fn testStruct() {
     CHECK(Struct_count(s) == 100u);
     CHECK(Struct_isEmpty(s) == false);
 
-    // Rows are stable + readable.
     Field *row = Struct_get(s, 37u);
     CHECK(row != nullptr);
     CHECK(strcmp(Field_getName(row), "position.x") == 0);
     CHECK(Struct_get(s, 100u) == nullptr);
 
-    // Stable across growth: row 0's address never moves.
     Field *row0 = Struct_get(s, 0u);
     for (u32 i = 100u; i < 300u; i++)
         Struct_add(s, f);
@@ -227,7 +219,7 @@ static fn testStruct() {
     Struct_free(s);
 }
 
-// Checks Class layout/constructor dispatch, method registration, and callable access.
+/** Checks Class layout/constructor dispatch, method registration, and callable access. */
 static fn testClass() {
     printf("[6] class: struct layout + methods + construct\n");
 
@@ -264,7 +256,6 @@ static fn testClass() {
     CHECK(strcmp(Method_getName(got), "render") == 0);
     CHECK(Method_call(got, (any) (pointer) 3u) == (any) (pointer) 6u);
 
-    // The layout's fields are reachable through the class.
     Struct *viaClass = Class_getLayout(c);
     Field *fieldRow = Struct_get(viaClass, 0u);
     CHECK(strcmp(Field_getName(fieldRow), "position.x") == 0);
@@ -277,13 +268,13 @@ static fn testClass() {
     Struct_free(layout);
 }
 
-// Checks bounded value/structure projections, truncation, hierarchy null safety, and freeing.
+/** Checks bounded value/structure projections, truncation, hierarchy null safety, and freeing. */
 static fn testStringsAndNull() {
     printf("[7] string projections + null-safety\n");
 
     Variable *v = Variable("health", f64It, nullptr);
     Method *m = Method("step", f64It, nullptr);
-    char buf[160];
+    utf8 buf[160];
     bool truncated = true;
     Variable_toString(v, buf, sizeof(buf), &truncated);
     CHECK(truncated == false && strcmp(buf, "Variable(health)") == 0);
@@ -292,14 +283,13 @@ static fn testStringsAndNull() {
     Method_toString(m, buf, sizeof(buf), &truncated);
     CHECK(truncated == false && strcmp(buf, "Method(step)") == 0);
 
-    char tiny[4];
+    utf8 tiny[4];
     Variable_toString(v, tiny, sizeof(tiny), &truncated);
     CHECK(truncated == true);
     truncated = true;
     Variable_toString(nullptr, buf, sizeof(buf), &truncated);
     CHECK(truncated == false && strcmp(buf, "nullptr") == 0);
 
-    // Null-safety across the hierarchy.
     CHECK(Class_kind(nullptr) == 0u && Class_check(nullptr, TYPE_REFLECT_CLASS) == false);
     CHECK(Struct_count(nullptr) == 0u && Struct_get(nullptr, 0u) == nullptr);
     CHECK(Field_getName(nullptr) == nullptr);
@@ -316,7 +306,7 @@ static fn testStringsAndNull() {
     Method_free(m);
 }
 
-// Runs layout, identity, name, field, struct, class, and projection contract cases.
+/** Runs layout, identity, name, field, struct, class, and projection contract cases. */
 i32 main() {
     printf("=== Reflection (hierarchy) Test Suite ===\n\n");
 

@@ -1,4 +1,4 @@
-// vexspoke/test/algo/spatial_test.c — owner tests for Spatial indexing helpers.
+/** vexspoke/test/algo/spatial_test.c, owner tests for Spatial indexing helpers. */
 
 #include "vex.h"
 #include <stdio.h>

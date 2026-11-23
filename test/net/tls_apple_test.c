@@ -1,17 +1,19 @@
-// MODULE: net/tls.h Apple backend (Network.framework) owner.
-//
-// Scope: the REFUSAL paths a seam can prove without a trusted peer. A successful
-// handshake needs an endpoint whose chain validates against the system trust
-// anchors, so this owner contacts no live host and the positive path is recorded
-// as an explicit gap rather than a pass. Verification is deliberately NOT
-// relaxable, so a self-signed loopback server cannot stand in for real proof
-// without shipping a trust override -- which is exactly what a TLS adapter must
-// not have.
-//
-// It proves: every malformed argument is refused with a null output; a refused
-// connection fails fast rather than burning the deadline, so the bounded wait is
-// real; the seam reports no backend until a handshake actually completes; and
-// every null-safety path on send/recv/close holds.
+/**
+ * MODULE: net/tls.h Apple backend (Network.framework) owner.
+ *
+ * Scope: the REFUSAL paths a seam can prove without a trusted peer. A successful
+ * handshake needs an endpoint whose chain validates against the system trust
+ * anchors, so this owner contacts no live host and the positive path is recorded
+ * as an explicit gap rather than a pass. Verification is deliberately NOT
+ * relaxable, so a self-signed loopback server cannot stand in for real proof
+ * without shipping a trust override -- which is exactly what a TLS adapter must
+ * not have.
+ *
+ * It proves: every malformed argument is refused with a null output; a refused
+ * connection fails fast rather than burning the deadline, so the bounded wait is
+ * real; the seam reports no backend until a handshake actually completes; and
+ * every null-safety path on send/recv/close holds.
+ */
 
 #include "vex.h"
 #include "net/tls.h"
@@ -69,10 +71,9 @@ static i32 closedPort() {
 i32 main() {
     printf("=== TLS Apple backend owner (refusal paths) ===\n");
 
-    // No backend has answered yet: the seam says so instead of guessing.
     CHECK(Tls_backend() == TLS_BACKEND_NONE);
 
-    TlsConn *conn = (TlsConn*) (pointer) 0x1; // must be cleared before any use
+    TlsConn *conn = (TlsConn*) (pointer) 0x1;
     CHECK(!Tls_connect(nullptr, 443, &conn));
     CHECK(conn == nullptr);
     conn = nullptr;
@@ -86,11 +87,6 @@ i32 main() {
     CHECK(!Tls_connect("127.0.0.1", 70000, &conn));
     CHECK(conn == nullptr);
 
-    // A refused connection stays BOUNDED: the seam must return, never park. It
-    // is reported at the connect budget (Network.framework holds a refused or
-    // unresolvable peer in `waiting` rather than `failed`), so this asserts
-    // boundedness and prints the observed cost instead of assuming a fast
-    // refusal -- a silent 10s stall was the first thing this owner caught.
     i32 port = closedPort();
     CHECK(port > 0);
     if (port > 0) {
@@ -100,18 +96,15 @@ i32 main() {
         printf("  refused connect returned in %llu ms\n", (u64) elapsed);
         CHECK(!connected);
         CHECK(conn == nullptr);
-        CHECK(elapsed < 6000u); // the 5s connect budget, plus scheduling slack
+        CHECK(elapsed < 6000u);
     }
 
-    // A name that cannot resolve is refused the same way.
     CHECK(!Tls_connect("no-such-host.invalid", 443, &conn));
     CHECK(conn == nullptr);
 
-    // Still no backend: nothing has completed a handshake.
     CHECK(Tls_backend() == TLS_BACKEND_NONE);
 
-    // Null-safety across the rest of the seam.
-    char buffer[8];
+    utf8 buffer[8];
     bytes got = 99u;
     CHECK(!Tls_send(nullptr, "x", 1u));
     CHECK(!Tls_send(nullptr, nullptr, 0u));
@@ -124,12 +117,17 @@ i32 main() {
     CHECK(!Tls_recv(nullptr, buffer, sizeof(buffer), nullptr));
     Tls_close(nullptr);
 
-    // A handle with no session behind it is refused, not dereferenced.
-    TlsConn forged = { .backend = (i32) TLS_BACKEND_APPLE, .opaque = nullptr };
+    TlsConn forged;
+    memset(&forged, 0, sizeof forged);
+    forged.backend = (i32) TLS_BACKEND_APPLE;
+    forged.opaque = nullptr;
     CHECK(!Tls_send(&forged, "x", 1u));
     CHECK(!Tls_recv(&forged, buffer, sizeof(buffer), &got));
-    TlsConn mislabelled = { .backend = (i32) TLS_BACKEND_CURL, .opaque = (any) &forged };
-    CHECK(!Tls_send(&mislabelled, "x", 1u)); // wrong backend tag is refused
+    TlsConn mislabelled;
+    memset(&mislabelled, 0, sizeof mislabelled);
+    mislabelled.backend = (i32) TLS_BACKEND_CURL;
+    mislabelled.opaque = (any) &forged;
+    CHECK(!Tls_send(&mislabelled, "x", 1u));
 
     printf("%d checks, %d failed\n", g_checks, g_failures);
     if (g_failures == 0)

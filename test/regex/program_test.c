@@ -1,11 +1,13 @@
-// vexspoke/test/regex/program_test.c — owner test for regex/program.
-//
-// Proves the Thompson emitter at its own seam by hand-building tiny ASTs and
-// inspecting the emitted instruction stream: the SAVE 0 / body / SAVE 1 / MATCH
-// frame, concatenation order, the SPLIT+JUMP alternation and STAR/PLUS/QUEST
-// back-edges with their patch targets, capture SAVE slots around a group,
-// repetition expansion, out-of-range roots, the instruction ceiling, and the
-// borrow/free lifecycle.
+/**
+ * vexspoke/test/regex/program_test.c, owner test for regex/program.
+ *
+ * Proves the Thompson emitter at its own seam by hand-building tiny ASTs and
+ * inspecting the emitted instruction stream: the SAVE 0 / body / SAVE 1 / MATCH
+ * frame, concatenation order, the SPLIT+JUMP alternation and STAR/PLUS/QUEST
+ * back-edges with their patch targets, capture SAVE slots around a group,
+ * repetition expansion, out-of-range roots, the instruction ceiling, and the
+ * borrow/free lifecycle.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -15,26 +17,56 @@
 static i32 g_failures = 0;
 
 ;;SETTER
-static inline fn RegexNode_setA(RegexNode *s, u32 v) { (*s).a = v; }
+static inline fn RegexNode_setA(RegexNode *s, u32 v)
+{
+    (*s).a = v;
+}
 ;;SETTER
-static inline fn RegexNode_setB(RegexNode *s, u32 v) { (*s).b = v; }
+static inline fn RegexNode_setB(RegexNode *s, u32 v)
+{
+    (*s).b = v;
+}
 ;;SETTER
-static inline fn RegexNode_setByte(RegexNode *s, u8 v) { (*s).byte = v; }
+static inline fn RegexNode_setByte(RegexNode *s, u8 v)
+{
+    (*s).byte = v;
+}
 ;;SETTER
-static inline fn RegexNode_setGroup(RegexNode *s, u32 v) { (*s).group = v; }
+static inline fn RegexNode_setGroup(RegexNode *s, u32 v)
+{
+    (*s).group = v;
+}
 ;;SETTER
-static inline fn RegexNode_setRepMax(RegexNode *s, u32 v) { (*s).repMax = v; }
+static inline fn RegexNode_setRepMax(RegexNode *s, u32 v)
+{
+    (*s).repMax = v;
+}
 ;;SETTER
-static inline fn RegexNode_setRepMin(RegexNode *s, u32 v) { (*s).repMin = v; }
+static inline fn RegexNode_setRepMin(RegexNode *s, u32 v)
+{
+    (*s).repMin = v;
+}
 
 ;;GETTER
-static inline u32 RegexInst_a(const RegexInst *s) { return (*s).a; }
+static inline u32 RegexInst_a(const RegexInst *s)
+{
+    return (*s).a;
+}
 ;;GETTER
-static inline u32 RegexInst_b(const RegexInst *s) { return (*s).b; }
+static inline u32 RegexInst_b(const RegexInst *s)
+{
+    return (*s).b;
+}
 ;;GETTER
-static inline u8 RegexInst_byte(const RegexInst *s) { return (*s).byte; }
+static inline u8 RegexInst_byte(const RegexInst *s)
+{
+    return (*s).byte;
+}
 ;;GETTER
-static inline u8 RegexInst_op(const RegexInst *s) { return (*s).op; }
+static inline u8 RegexInst_op(const RegexInst *s)
+{
+    return (*s).op;
+}
 
 #define CHECK(cond)                                                        \
     do {                                                                   \
@@ -44,12 +76,12 @@ static inline u8 RegexInst_op(const RegexInst *s) { return (*s).op; }
         }                                                                  \
     } while (0)
 
-// Adds a node and returns its index.
+/** Adds a node and returns its index. */
 static u32 addNode(RegexNodeList *nodes, u8 kind) {
     return RegexNodeList_add(nodes, kind);
 }
 
-// Builds a two-child node (concat or alternation).
+/** Builds a two-child node (concat or alternation). */
 static u32 addPair(RegexNodeList *nodes, u8 kind, u32 a, u32 b) {
     u32 index = addNode(nodes, kind);
     RegexNode *node = RegexNodeList_get(nodes, index);
@@ -58,7 +90,7 @@ static u32 addPair(RegexNodeList *nodes, u8 kind, u32 a, u32 b) {
     return index;
 }
 
-// Checks the outer frame and a single literal.
+/** Checks the outer frame and a single literal. */
 static fn testFrame() {
     RegexNodeList nodes;
     nodes = RegexNodeList();
@@ -85,7 +117,7 @@ static fn testFrame() {
     RegexNodeList_free(&nodes);
 }
 
-// Checks that concatenation emits left operand first.
+/** Checks that concatenation emits left operand first. */
 static fn testConcat() {
     RegexNodeList nodes;
     nodes = RegexNodeList();
@@ -108,7 +140,7 @@ static fn testConcat() {
     RegexNodeList_free(&nodes);
 }
 
-// Checks the alternation SPLIT/JUMP wiring and its patch targets.
+/** Checks the alternation SPLIT/JUMP wiring and its patch targets. */
 static fn testAlternation() {
     RegexNodeList nodes;
     nodes = RegexNodeList();
@@ -126,21 +158,20 @@ static fn testAlternation() {
     const RegexInst *split = RegexProgram_at(&program, 1);
     const RegexInst *jump = RegexProgram_at(&program, 3);
     CHECK(split && RegexInst_op(split) == REGEX_OP_SPLIT);
-    CHECK(RegexInst_a(split) == 2);          // the first branch body
-    CHECK(RegexInst_b(split) == 4);          // the second branch body
+    CHECK(RegexInst_a(split) == 2);
+    CHECK(RegexInst_b(split) == 4);
     CHECK(jump && RegexInst_op(jump) == REGEX_OP_JUMP);
-    CHECK(RegexInst_a(jump) == 5);           // past the second branch, to SAVE 1
+    CHECK(RegexInst_a(jump) == 5);
     CHECK(RegexInst_op(RegexProgram_at(&program, 5)) == REGEX_OP_SAVE);
 
     RegexProgram_free(&program);
     RegexNodeList_free(&nodes);
 }
 
-// Checks STAR/PLUS/QUEST back-edges and their exits.
+/** Checks STAR/PLUS/QUEST back-edges and their exits. */
 static fn testQuantifiers() {
     RegexNodeList nodes;
 
-    // a* -> SAVE0, SPLIT(1->2, else 4), CHAR, JUMP->1, SAVE1, MATCH
     nodes = RegexNodeList();
     u32 a = addNode(&nodes, REGEX_NODE_CHAR);
     RegexNode_setByte(RegexNodeList_get(&nodes, a), (u8) 'a');
@@ -158,7 +189,6 @@ static fn testQuantifiers() {
     RegexProgram_free(&program);
     RegexNodeList_free(&nodes);
 
-    // a+ -> SAVE0, CHAR, SPLIT(->body, else), SAVE1, MATCH
     nodes = RegexNodeList();
     a = addNode(&nodes, REGEX_NODE_CHAR);
     RegexNode_setByte(RegexNodeList_get(&nodes, a), (u8) 'a');
@@ -169,12 +199,11 @@ static fn testQuantifiers() {
     CHECK(RegexProgram_count(&program) == 5);
     const RegexInst *plusSplit = RegexProgram_at(&program, 2);
     CHECK(plusSplit && RegexInst_op(plusSplit) == REGEX_OP_SPLIT);
-    CHECK(RegexInst_a(plusSplit) == 1);   // back to the body
-    CHECK(RegexInst_b(plusSplit) == 3);   // exit to SAVE 1
+    CHECK(RegexInst_a(plusSplit) == 1);
+    CHECK(RegexInst_b(plusSplit) == 3);
     RegexProgram_free(&program);
     RegexNodeList_free(&nodes);
 
-    // a? -> SAVE0, SPLIT(body, else), CHAR, SAVE1, MATCH
     nodes = RegexNodeList();
     a = addNode(&nodes, REGEX_NODE_CHAR);
     RegexNode_setByte(RegexNodeList_get(&nodes, a), (u8) 'a');
@@ -190,7 +219,7 @@ static fn testQuantifiers() {
     RegexNodeList_free(&nodes);
 }
 
-// Checks capture SAVE slots and repetition expansion.
+/** Checks capture SAVE slots and repetition expansion. */
 static fn testGroupAndRepeat() {
     RegexNodeList nodes;
     nodes = RegexNodeList();
@@ -204,7 +233,6 @@ static fn testGroupAndRepeat() {
     RegexProgram program;
     program = RegexProgram();
     CHECK(RegexProgram_build(&program, &nodes, group));
-    // SAVE0, SAVE2, CHAR, SAVE3, SAVE1, MATCH
     CHECK(RegexProgram_count(&program) == 6);
     const RegexInst *open = RegexProgram_at(&program, 1);
     const RegexInst *close = RegexProgram_at(&program, 3);
@@ -213,7 +241,6 @@ static fn testGroupAndRepeat() {
     RegexProgram_free(&program);
     RegexNodeList_free(&nodes);
 
-    // a{2,3} -> two mandatory copies then one optional copy (three CHARs).
     nodes = RegexNodeList();
     a = addNode(&nodes, REGEX_NODE_CHAR);
     RegexNode_setByte(RegexNodeList_get(&nodes, a), (u8) 'a');
@@ -224,7 +251,6 @@ static fn testGroupAndRepeat() {
     RegexNode_setRepMax(repeatNode, 3);
     program = RegexProgram();
     CHECK(RegexProgram_build(&program, &nodes, repeat));
-    // SAVE0, CHAR, CHAR, SPLIT, CHAR, SAVE1, MATCH
     CHECK(RegexProgram_count(&program) == 7);
     i32 chars = 0;
     for (u32 i = 0; i < RegexProgram_count(&program); i++) {
@@ -236,7 +262,6 @@ static fn testGroupAndRepeat() {
     RegexProgram_free(&program);
     RegexNodeList_free(&nodes);
 
-    // {2,} -> two mandatory copies then a star of the body.
     nodes = RegexNodeList();
     a = addNode(&nodes, REGEX_NODE_CHAR);
     RegexNode_setByte(RegexNodeList_get(&nodes, a), (u8) 'a');
@@ -247,7 +272,6 @@ static fn testGroupAndRepeat() {
     RegexNode_setRepMax(repeatNode, REGEX_REP_INF);
     program = RegexProgram();
     CHECK(RegexProgram_build(&program, &nodes, repeat));
-    // SAVE0, CHAR, CHAR, SPLIT, CHAR, JUMP, SAVE1, MATCH
     CHECK(RegexProgram_count(&program) == 8);
     const RegexInst *starJump = RegexProgram_at(&program, 5);
     CHECK(starJump && RegexInst_op(starJump) == REGEX_OP_JUMP && RegexInst_a(starJump) == 3);
@@ -255,7 +279,7 @@ static fn testGroupAndRepeat() {
     RegexNodeList_free(&nodes);
 }
 
-// Checks refusal paths: a bad root and the instruction ceiling.
+/** Checks refusal paths: a bad root and the instruction ceiling. */
 static fn testRefusal() {
     RegexNodeList nodes;
     nodes = RegexNodeList();
@@ -263,13 +287,9 @@ static fn testRefusal() {
 
     RegexProgram program;
     program = RegexProgram();
-    // An out-of-range root is not emittable.
     CHECK(!RegexProgram_build(&program, &nodes, 999));
     RegexProgram_free(&program);
 
-    // A repetition bound far past the instruction ceiling refuses cleanly. The
-    // parser caps {m,n} at 1000; the program ceiling is the second line of
-    // defence, so it is driven directly here.
     nodes = RegexNodeList();
     character = addNode(&nodes, REGEX_NODE_CHAR);
     RegexNode_setByte(RegexNodeList_get(&nodes, character), (u8) 'a');
@@ -283,14 +303,13 @@ static fn testRefusal() {
     RegexProgram_free(&program);
     CHECK(program.insts == nullptr && program.count == 0);
 
-    // The unit is reusable after a refusal.
     nodes = RegexNodeList();
     character = addNode(&nodes, REGEX_NODE_CHAR);
     program = RegexProgram();
     CHECK(RegexProgram_build(&program, &nodes, character));
     CHECK(RegexProgram_count(&program) == 4);
     RegexProgram_free(&program);
-    RegexProgram_free(&program); // d64 free is a no-op
+    RegexProgram_free(&program);
     CHECK(program.insts == nullptr);
 
     RegexNodeList_free(&nodes);

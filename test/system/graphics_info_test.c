@@ -1,10 +1,12 @@
-// vexspoke/test/system/graphics_info_test.c — owner test for
-// system/graphics_info.
-//
-// Proves the GPU capability snapshot: lazy bootstrap yields a non-empty GPU
-// name and a non-negative max texture size, and every setter/getter round
-// trips (name, vendor/device ids, API string, capability flags, max texture
-// size, VRAM totals). A nullptr string setter is a no-op.
+/**
+ * vexspoke/test/system/graphics_info_test.c, owner test for
+ * system/graphics_info.
+ *
+ * Proves the GPU capability snapshot: lazy bootstrap yields a non-empty GPU
+ * name and a non-negative max texture size, and every setter/getter round
+ * trips (name, vendor/device ids, API string, capability flags, max texture
+ * size, VRAM totals). A nullptr string setter is a no-op.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -22,12 +24,14 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Verifies graphics capability getters/setters and preserves strings on null updates.
-// Exercises graphics-adapter information queries and returned metadata.
-// Checks graphics capability snapshot accessors and setter/getter behavior.
+/**
+ * Verifies graphics capability getters/setters and preserves strings on null updates.
+ * Exercises graphics-adapter information queries and returned metadata.
+ * Checks graphics capability snapshot accessors and setter/getter behavior.
+ */
 i32 main() {
-    const char *name = GraphicsInfo_getGpuName();
-    const char *api = GraphicsInfo_getPrimaryGraphicsApi();
+    const utf8 *name = GraphicsInfo_getGpuName();
+    const utf8 *api = GraphicsInfo_getPrimaryGraphicsApi();
     CHECK(name != nullptr && name[0] != '\0');
     CHECK(api != nullptr);
     CHECK(GraphicsInfo_getMaxTextureSize() >= 0);

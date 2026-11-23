@@ -1,6 +1,8 @@
-// vexspoke/test/objects/global_test.c — the Global class _test.
-//
-// Atomic global pointer/value: get/set round trip + compare-and-set.
+/**
+ * vexspoke/test/objects/global_test.c, the Global class _test.
+ *
+ * Atomic global pointer/value: get/set round trip + compare-and-set.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -17,7 +19,7 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Checks Global get/set, compare-and-set, and null-safe operations.
+/** Checks Global get/set, compare-and-set, and null-safe operations. */
 i32 main() {
     Global *g = Global_1(10);
     CHECK(g != nullptr);
@@ -28,12 +30,11 @@ i32 main() {
 
     CHECK(Global_compareAndSet(g, 20, 30));
     CHECK(Global_get(g) == 30);
-    CHECK(!Global_compareAndSet(g, 20, 40)); // stale expected
+    CHECK(!Global_compareAndSet(g, 20, 40));
     CHECK(Global_get(g) == 30);
 
     Global_free(g);
 
-    // Null-safety.
     CHECK(Global_get(nullptr) == 0);
     Global_set(nullptr, 1);
     CHECK(!Global_compareAndSet(nullptr, 0, 1));

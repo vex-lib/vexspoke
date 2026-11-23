@@ -1,10 +1,12 @@
-// vexspoke/test/regex/vm_test.c — owner test for regex/vm.
-//
-// Proves the Pike-VM simulator at its own seam: it allocates all scratch up
-// front, matches a hand-built program over a subject, reports capture spans
-// through RegexVm_span, honours anchored and the three options independently,
-// refuses to match past a full consumption, stays linear on the classic
-// backtracking blow-up shape, and frees cleanly.
+/**
+ * vexspoke/test/regex/vm_test.c, owner test for regex/vm.
+ *
+ * Proves the Pike-VM simulator at its own seam: it allocates all scratch up
+ * front, matches a hand-built program over a subject, reports capture spans
+ * through RegexVm_span, honours anchored and the three options independently,
+ * refuses to match past a full consumption, stays linear on the classic
+ * backtracking blow-up shape, and frees cleanly.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -25,9 +27,11 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Compiles a pattern with the real parser and program builder so the VM is
-// driven by an honest instruction stream rather than a hand-written one.
-static bool compile(const char *pattern, bool ignoreCase, RegexProgram *program,
+/**
+ * Compiles a pattern with the real parser and program builder so the VM is
+ * driven by an honest instruction stream rather than a hand-written one.
+ */
+static bool compile(const utf8 *pattern, bool ignoreCase, RegexProgram *program,
                     RegexCharClass **classes, u32 *classCount, u32 *groupCount) {
     RegexParser parser = RegexParser(pattern, strlen(pattern), ignoreCase);
     u32 root = RegexParser_parse(&parser);
@@ -42,10 +46,12 @@ static bool compile(const char *pattern, bool ignoreCase, RegexProgram *program,
     return ok;
 }
 
-// Runs one search and reports the whole-match span. The pattern is folded with
-// the same option the VM uses, so the two halves of case-insensitivity are
-// always consistent.
-static bool search(const char *pattern, const char *subject, bool anchored,
+/**
+ * Runs one search and reports the whole-match span. The pattern is folded with
+ * the same option the VM uses, so the two halves of case-insensitivity are
+ * always consistent.
+ */
+static bool search(const utf8 *pattern, const utf8 *subject, bool anchored,
                    RegexOptions options, RegexSpan *outWhole) {
     RegexProgram program = RegexProgram();
     RegexCharClass *classes = nullptr;
@@ -71,13 +77,13 @@ static bool search(const char *pattern, const char *subject, bool anchored,
     return hit;
 }
 
-// A neutral options value (case sensitive, dot excludes newline, single line).
+/** A neutral options value (case sensitive, dot excludes newline, single line). */
 static RegexOptions plain() {
     RegexOptions options = RegexOptions(false, false, false);
     return options;
 }
 
-// Checks unanchored search, leftmost offsets, and a full consumption.
+/** Checks unanchored search, leftmost offsets, and a full consumption. */
 static fn testSearch() {
     RegexSpan whole = RegexSpan_none();
     CHECK(search("hello", "say hello", false, plain(), &whole));
@@ -87,19 +93,17 @@ static fn testSearch() {
     CHECK(search("a+", "baaab", false, plain(), &whole));
     CHECK(whole.start == 1 && whole.end == 4);
 
-    // Anchored: only a match at offset 0 counts.
     CHECK(search("abc", "abcdef", true, plain(), &whole));
     CHECK(whole.start == 0 && whole.end == 3);
     CHECK(!search("bcd", "abcdef", true, plain(), nullptr));
     CHECK(search("bcd", "abcdef", false, plain(), &whole));
     CHECK(whole.start == 1 && whole.end == 4);
 
-    // The empty pattern matches the empty string.
     CHECK(search("", "", false, plain(), &whole));
     CHECK(whole.start == 0 && whole.end == 0);
 }
 
-// Checks the three options independently.
+/** Checks the three options independently. */
 static fn testOptions() {
     RegexOptions options = plain();
     CHECK(!search("HELLO", "hello", false, options, nullptr));
@@ -119,7 +123,7 @@ static fn testOptions() {
     CHECK(search("a$", "a\nb.sh", false, options, nullptr));
 }
 
-// Checks capture spans: the whole match plus each group.
+/** Checks capture spans: the whole match plus each group. */
 static fn testCaptures() {
     RegexProgram program = RegexProgram();
     RegexCharClass *classes = nullptr;
@@ -138,14 +142,12 @@ static fn testCaptures() {
     CHECK(first.start == 0 && first.end == 1);
     CHECK(second.start == 1 && second.end == 2);
 
-    // An out-of-range group yields the "did not participate" span.
     CHECK(!RegexSpan_isSet(RegexVm_span(&vm, 9)));
     RegexVm_free(&vm);
     RegexProgram_free(&program);
     if (classes)
         Memory_free(classes);
 
-    // An unmatched optional group reports no participation.
     program = RegexProgram();
     classes = nullptr;
     CHECK(compile("(a)?b.sh", false, &program, &classes, &classCount, &groupCount));
@@ -159,15 +161,13 @@ static fn testCaptures() {
         Memory_free(classes);
 }
 
-// Checks bounded progress on the classic catastrophic-backtracking shape.
+/** Checks bounded progress on the classic catastrophic-backtracking shape. */
 static fn testBoundedProgress() {
     RegexSpan whole = RegexSpan_none();
-    const char *hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    // (a+)+b.sh cannot match a run of bare a's; a backtracking engine explodes.
+    const utf8 *hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     CHECK(!search("(a+)+b.sh", hostile, false, plain(), &whole));
 
-    // A i64 subject with a real match stays linear.
-    char longSubject[4097];
+    utf8 longSubject[4097];
     for (bytes i = 0; i < 4000; i++)
         longSubject[i] = 'a';
     longSubject[4000] = 'b';
@@ -175,13 +175,12 @@ static fn testBoundedProgress() {
     CHECK(search("a+b.sh", longSubject, true, plain(), &whole));
     CHECK(whole.start == 0 && whole.end == 4001);
 
-    // Determinism: the same input yields the same span.
     RegexSpan again = RegexSpan_none();
     CHECK(search("a+b.sh", longSubject, true, plain(), &again));
     CHECK(again.start == whole.start && again.end == whole.end);
 }
 
-// Checks the init/free lifecycle across repeated runs and a null-safe free.
+/** Checks the init/free lifecycle across repeated runs and a null-safe free. */
 static fn testLifecycle() {
     RegexProgram program = RegexProgram();
     RegexCharClass *classes = nullptr;
@@ -197,16 +196,16 @@ static fn testLifecycle() {
     }
     RegexVm_free(&vm);
     CHECK(vm.caps == nullptr && vm.program == nullptr);
-    RegexVm_free(&vm); // d64 free is a no-op
+    RegexVm_free(&vm);
 
     RegexProgram_free(&program);
     if (classes)
         Memory_free(classes);
 }
 
-// Full admission must keep alternatives alive after a premature MATCH.
+/** Full admission must keep alternatives alive after a premature MATCH. */
 static fn testFullAdmission() {
-    const char *patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
+    const utf8 *patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
     for (bytes i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {
         RegexProgram program = RegexProgram();
         RegexCharClass *classes = nullptr;

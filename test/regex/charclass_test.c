@@ -1,8 +1,10 @@
-// vexspoke/test/regex/charclass_test.c — owner test for regex/charclass.
-//
-// Proves the 256-bit byte-membership bitmap: clear, single bytes, inclusive
-// ranges, ASCII case folding at insert time, the backslash-d/w/s families and
-// their complements, negation, and the boundary bytes 0x00 and 0xFF.
+/**
+ * vexspoke/test/regex/charclass_test.c, owner test for regex/charclass.
+ *
+ * Proves the 256-bit byte-membership bitmap: clear, single bytes, inclusive
+ * ranges, ASCII case folding at insert time, the backslash-d/w/s families and
+ * their complements, negation, and the boundary bytes 0x00 and 0xFF.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -19,7 +21,7 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Checks an empty class, then single-byte membership.
+/** Checks an empty class, then single-byte membership. */
 static fn testBytes() {
     RegexCharClass cls;
     RegexCharClass_clear(&cls);
@@ -30,9 +32,8 @@ static fn testBytes() {
     RegexCharClass_addByte(&cls, (u8) 'a', false);
     CHECK(RegexCharClass_test(&cls, (u8) 'a'));
     CHECK(!RegexCharClass_test(&cls, (u8) 'b'));
-    CHECK(!RegexCharClass_test(&cls, (u8) 'A')); // case folding is opt-in
+    CHECK(!RegexCharClass_test(&cls, (u8) 'A'));
 
-    // Boundary bytes live at both ends of the bitmap.
     RegexCharClass edge;
     RegexCharClass_clear(&edge);
     RegexCharClass_addByte(&edge, 0, false);
@@ -43,7 +44,7 @@ static fn testBytes() {
     CHECK(!RegexCharClass_test(&edge, 254));
 }
 
-// Checks inclusive ranges and their folding.
+/** Checks inclusive ranges and their folding. */
 static fn testRanges() {
     RegexCharClass cls;
     RegexCharClass_clear(&cls);
@@ -54,14 +55,12 @@ static fn testRanges() {
     CHECK(!RegexCharClass_test(&cls, (u8) 'A'));
     CHECK(!RegexCharClass_test(&cls, (u8) '{'));
 
-    // An inverted range adds nothing rather than looping.
     RegexCharClass inverted;
     RegexCharClass_clear(&inverted);
     RegexCharClass_addRange(&inverted, (u8) 'z', (u8) 'a', false);
     CHECK(!RegexCharClass_test(&inverted, (u8) 'z'));
     CHECK(!RegexCharClass_test(&inverted, (u8) 'a'));
 
-    // Folding brings the opposite case in for letters only.
     RegexCharClass folded;
     RegexCharClass_clear(&folded);
     RegexCharClass_addByte(&folded, (u8) 'A', true);
@@ -70,12 +69,12 @@ static fn testRanges() {
 
     RegexCharClass digit;
     RegexCharClass_clear(&digit);
-    RegexCharClass_addByte(&digit, (u8) '5', true); // not a letter: no fold
+    RegexCharClass_addByte(&digit, (u8) '5', true);
     CHECK(RegexCharClass_test(&digit, (u8) '5'));
     CHECK(!RegexCharClass_test(&digit, (u8) 'a'));
 }
 
-// Checks the \d \D \w \W \s \S families and the letter predicate.
+/** Checks the \d \D \w \W \s \S families and the letter predicate. */
 static fn testPredefined() {
     CHECK(RegexCharClass_isPredefined('d'));
     CHECK(RegexCharClass_isPredefined('W'));
@@ -125,14 +124,13 @@ static fn testPredefined() {
     CHECK(!RegexCharClass_test(&notSpace, (u8) ' '));
     CHECK(RegexCharClass_test(&notSpace, (u8) 'x'));
 
-    // An unknown letter is a no-op, not a wildcard.
     RegexCharClass unknown;
     RegexCharClass_clear(&unknown);
     RegexCharClass_addPredefined(&unknown, 'q');
     CHECK(!RegexCharClass_test(&unknown, (u8) 'q'));
 }
 
-// Checks negation over the whole 256-bit space.
+/** Checks negation over the whole 256-bit space. */
 static fn testNegate() {
     RegexCharClass cls;
     RegexCharClass_clear(&cls);

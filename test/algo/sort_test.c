@@ -1,6 +1,7 @@
-// vexspoke/test/algo/sort_test.c — owner tests for the Sort algorithms.
+/** vexspoke/test/algo/sort_test.c, owner tests for the Sort algorithms. */
 
 #include "vex.h"
+#include "test/test_types.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -29,13 +30,13 @@ static i32 compareInt32(const_any left, const_any right) {
     return (a > b) - (a < b);
 }
 
-typedef struct StableItem {
-    u32 key;
-    u32 sequence;
-} StableItem;
+
 
 ;;GETTER
-static inline u32 StableItem_key(const StableItem *s) { return (*s).key; }
+static inline u32 StableItem_key(const StableItem *s)
+{
+    return (*s).key;
+}
 
 
 static i32 compareStableItem(const_any left, const_any right) {

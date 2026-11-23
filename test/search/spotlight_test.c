@@ -1,15 +1,17 @@
-// vexspoke/test/search/spotlight_test.c — owner test for search/spotlight.
-//
-// Proves the ranked search + calculator seam:
-//   - ranking tiers: exact beats prefix beats word-boundary beats substring
-//     beats fuzzy subsequence, and results are sorted descending;
-//   - candidate ranks are case-insensitive, and non-matches score 0 (excluded);
-//   - caller-supplied ids are echoed, otherwise the candidate index is used;
-//   - the return value is capped at maxCount (RECORDED defect: the header
-//     promises the total match count, but the implementation stops counting);
-//   - nullptr / zero-capacity refusals;
-//   - tryCalculate delegates to Calc_eval: a real expression computes, a
-//     non-expression returns false, and nullptr is refused.
+/**
+ * vexspoke/test/search/spotlight_test.c, owner test for search/spotlight.
+ *
+ * Proves the ranked search + calculator seam:
+ * - ranking tiers: exact beats prefix beats word-boundary beats substring
+ * beats fuzzy subsequence, and results are sorted descending;
+ * - candidate ranks are case-insensitive, and non-matches score 0 (excluded);
+ * - caller-supplied ids are echoed, otherwise the candidate index is used;
+ * - the return value is capped at maxCount (RECORDED defect: the header
+ * promises the total match count, but the implementation stops counting);
+ * - nullptr / zero-capacity refusals;
+ * - tryCalculate delegates to Calc_eval: a real expression computes, a
+ * non-expression returns false, and nullptr is refused.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -33,89 +35,83 @@ static i32 g_failures = 0;
             printf("KNOWN GAP (unproved): %s\n", msg);                     \
     } while (0)
 
-// Checks exact/prefix/subsequence ranking order and default candidate-index IDs.
+/** Checks exact/prefix/subsequence ranking order and default candidate-index IDs. */
 static fn test_exact_and_prefix() {
-    const char *cands[] = { "app", "apple", "apple pie", "banana", "pineapple" };
+    const utf8 *cands[] = { "app", "apple", "apple pie", "banana", "pineapple" };
     u32 ids[] = { 10, 20, 30, 40, 50 };
     SpotlightMatch out[8];
 
     bytes n = Spotlight_rank("apple", cands, ids, 5, out, 8);
-    CHECK(n == 3);                              // app excluded (no match), banana excluded
-    // Exact match "apple" ranks first.
+    CHECK(n == 3);
     CHECK(out[0].score == 1000);
     CHECK(out[0].id == 20);
-    // Prefix "apple pie" next; "pineapple" is a substring.
     CHECK(out[1].score < 1000 && out[1].score > out[2].score);
     CHECK(out[2].score > 0);
-    // Descending order throughout.
     for (bytes i = 1; i < n; i++)
         CHECK(out[i - 1].score >= out[i].score);
 
-    // ids==nullptr maps to candidate index.
     n = Spotlight_rank("apple", cands, nullptr, 5, out, 8);
     CHECK(n == 3);
     for (bytes i = 0; i < n; i++)
         CHECK(out[i].id < 5);
 }
 
-// Pins ordering across exact, prefix, word-boundary, substring, and fuzzy match tiers.
+/** Pins ordering across exact, prefix, word-boundary, substring, and fuzzy match tiers. */
 static fn test_tiers() {
-    // One candidate per tier for a single query.
-    const char *cands[] = {
-        "bar",          // exact
-        "barista",      // prefix
-        "foo_bar",      // word-boundary prefix
-        "sandbar",      // substring
-        "b_a_r",        // fuzzy subsequence only
-        "zzz",          // no match
+    const utf8 *cands[] = {
+        "bar",
+        "barista",
+        "foo_bar",
+        "sandbar",
+        "b_a_r",
+        "zzz",
     };
     u32 ids[] = { 1, 2, 3, 4, 5, 6 };
     SpotlightMatch out[8];
     bytes n = Spotlight_rank("bar", cands, ids, 6, out, 8);
     CHECK(n == 5);
-    CHECK(out[0].id == 1);                      // exact
-    CHECK(out[1].id == 2);                      // prefix
-    CHECK(out[2].id == 3);                      // word boundary
-    CHECK(out[3].id == 4);                      // substring
-    CHECK(out[4].id == 5);                      // fuzzy
+    CHECK(out[0].id == 1);
+    CHECK(out[1].id == 2);
+    CHECK(out[2].id == 3);
+    CHECK(out[3].id == 4);
+    CHECK(out[4].id == 5);
     CHECK(out[0].score > out[1].score);
     CHECK(out[1].score > out[2].score);
     CHECK(out[2].score > out[3].score);
     CHECK(out[3].score > out[4].score);
 }
 
-// Checks candidate matching is case-insensitive for differently cased exact strings.
+/** Checks candidate matching is case-insensitive for differently cased exact strings. */
 static fn test_case_and_boundaries() {
-    const char *cands[] = { "APPLE", "Apple", "apple" };
+    const utf8 *cands[] = { "APPLE", "Apple", "apple" };
     SpotlightMatch out[4];
     bytes n = Spotlight_rank("apple", cands, nullptr, 3, out, 4);
     CHECK(n == 3);
     CHECK(out[0].score == 1000 && out[1].score == 1000 && out[2].score == 1000);
 }
 
-// Checks rank output capacity and the reported total count, including zero capacity.
+/** Checks rank output capacity and the reported total count, including zero capacity. */
 static fn test_max_count() {
-    const char *cands[] = { "aa", "ab", "ac", "ad" };
+    const utf8 *cands[] = { "aa", "ab", "ac", "ad" };
     SpotlightMatch out[2];
     bytes n = Spotlight_rank("a", cands, nullptr, 4, out, 2);
-    CHECK(n == 4);                              // documented TOTAL match count
-    CHECK(out[0].score > 0 && out[1].score > 0); // only maxCount written
+    CHECK(n == 4);
+    CHECK(out[0].score > 0 && out[1].score > 0);
 
-    // Zero maxCount refuses.
     CHECK(Spotlight_rank("a", cands, nullptr, 4, out, 0) == 0);
 }
 
-// Checks null and empty query inputs return no ranked matches.
+/** Checks null and empty query inputs return no ranked matches. */
 static fn test_nulls() {
-    const char *cands[] = { "a" };
+    const utf8 *cands[] = { "a" };
     SpotlightMatch out[1];
     CHECK(Spotlight_rank(nullptr, cands, nullptr, 1, out, 1) == 0);
     CHECK(Spotlight_rank("a", nullptr, nullptr, 1, out, 1) == 0);
     CHECK(Spotlight_rank("a", cands, nullptr, 1, nullptr, 1) == 0);
-    CHECK(Spotlight_rank("", cands, nullptr, 1, out, 1) == 0);   // empty query
+    CHECK(Spotlight_rank("", cands, nullptr, 1, out, 1) == 0);
 }
 
-// Checks Spotlight calculation forwarding for valid, non-expression, and null inputs.
+/** Checks Spotlight calculation forwarding for valid, non-expression, and null inputs. */
 static fn test_calculate() {
     d64 r = 0.0;
     CHECK(Spotlight_tryCalculate("2 + 3 * 4", &r));
@@ -127,7 +123,7 @@ static fn test_calculate() {
     CHECK(!Spotlight_tryCalculate("1+1", nullptr));
 }
 
-// Runs ranking tiers, candidate boundaries, capacity behavior, and calculation checks.
+/** Runs ranking tiers, candidate boundaries, capacity behavior, and calculation checks. */
 i32 main() {
     test_exact_and_prefix();
     test_tiers();

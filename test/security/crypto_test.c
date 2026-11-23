@@ -1,18 +1,20 @@
-// vexspoke/test/security/crypto_test.c — owner test for security/crypto.
-//
-// Proves the zero-allocation crypto core against published vectors and
-// invariants:
-//   - SHA-256 NIST vectors ("", "abc", the 448-bit two-block string, and the
-//     one-million-'a' message), streaming == one-shot, and lower-case hex;
-//   - constant-time equality: equal, mismatch at first/last byte, zero length,
-//     and nullptr;
-//   - relational hash determinism, the 32-bit fold of the 64-bit hash, and the
-//     null/empty zero mapping;
-//   - XorShift128+ reproducibility: same seed -> same stream, different seed
-//     -> different stream, byte output matches the word stream;
-//   - the seeded global PRNG reproduces its stream;
-//   - hex encode/decode round trips, truncation, and invalid-char stopping;
-//   - nullptr safety throughout.
+/**
+ * vexspoke/test/security/crypto_test.c, owner test for security/crypto.
+ *
+ * Proves the zero-allocation crypto core against published vectors and
+ * invariants:
+ * - SHA-256 NIST vectors ("", "abc", the 448-bit two-block string, and the
+ * one-million-'a' message), streaming == one-shot, and lower-case hex;
+ * - constant-time equality: equal, mismatch at first/last byte, zero length,
+ * and nullptr;
+ * - relational hash determinism, the 32-bit fold of the 64-bit hash, and the
+ * null/empty zero mapping;
+ * - XorShift128+ reproducibility: same seed -> same stream, different seed
+ * -> different stream, byte output matches the word stream;
+ * - the seeded global PRNG reproduces its stream;
+ * - hex encode/decode round trips, truncation, and invalid-utf8 stopping;
+ * - nullptr safety throughout.
+ */
 
 #include "vex.h"
 #include "security/crypto.h"
@@ -27,28 +29,28 @@ static i32 g_failures = 0;
         }                                                                  \
     } while (0)
 
-// Hashes a byte span and compares its hex digest with the supplied expectation.
-static fn expect_hex(const_any data, bytes len, const char *want) {
-    char got[CRYPTO_SHA256_HEX_SIZE];
+/** Hashes a byte span and compares its hex digest with the supplied expectation. */
+static fn expect_hex(const_any data, bytes len, const utf8 *want) {
+    utf8 got[CRYPTO_SHA256_HEX_SIZE];
     Crypto_sha256Hex(data, len, got);
     CHECK(strcmp(got, want) == 0);
     if (strcmp(got, want) != 0)
         printf("  sha256 got %s\n", got);
 }
 
-// Checks empty, i16, and multi-block SHA-256 results against known digests.
+/** Checks empty, i16, and multi-block SHA-256 results against known digests. */
 static fn test_sha256_vectors() {
     expect_hex("", 0,
                "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
     expect_hex("abc", 3,
                "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
-    const char *two =
+    const utf8 *two =
         "abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
     expect_hex(two, strlen(two),
                "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
 }
 
-// Checks streaming SHA-256 of one million repeated bytes against its reference digest.
+/** Checks streaming SHA-256 of one million repeated bytes against its reference digest. */
 static fn test_sha256_million_a() {
     u8 block[1000];
     memset(block, 'a', sizeof(block));
@@ -56,7 +58,7 @@ static fn test_sha256_million_a() {
     Crypto_sha256Init(&ctx);
     for (i32 i = 0; i < 1000; i++)
         Crypto_sha256Update(&ctx, block, sizeof(block));
-    char hex[CRYPTO_SHA256_HEX_SIZE];
+    utf8 hex[CRYPTO_SHA256_HEX_SIZE];
     u8 digest[CRYPTO_SHA256_DIGEST_SIZE];
     Crypto_sha256Final(&ctx, digest);
     Crypto_toHex(digest, sizeof(digest), hex);
@@ -64,7 +66,7 @@ static fn test_sha256_million_a() {
                  "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0") == 0);
 }
 
-// Compares one-shot hashing with varied streaming chunk sizes and zero-length update.
+/** Compares one-shot hashing with varied streaming chunk sizes and zero-length update. */
 static fn test_streaming_equivalence() {
     u8 buf[205];
     for (i32 i = 0; i < 205; i++)
@@ -73,7 +75,6 @@ static fn test_streaming_equivalence() {
     u8 oneShot[CRYPTO_SHA256_DIGEST_SIZE];
     Crypto_sha256(buf, sizeof(buf), oneShot);
 
-    // Odd update chunk sizes that straddle the 64-byte block boundary.
     const bytes chunks[] = { 1, 3, 63, 64, 65, 7 };
     for (bytes c = 0; c < sizeof(chunks) / sizeof(chunks[0]); c++) {
         CryptoSha256 ctx;
@@ -88,16 +89,15 @@ static fn test_streaming_equivalence() {
         Crypto_sha256Final(&ctx, dig);
         CHECK(memcmp(dig, oneShot, sizeof(oneShot)) == 0);
     }
-    // Update with zero length is a no-op.
     CryptoSha256 ctx;
     Crypto_sha256Init(&ctx);
     Crypto_sha256Update(&ctx, buf, 0);
     u8 dig[CRYPTO_SHA256_DIGEST_SIZE];
     Crypto_sha256Final(&ctx, dig);
-    CHECK(memcmp(dig, oneShot, 0) == 0);       // just proves it returned
+    CHECK(memcmp(dig, oneShot, 0) == 0);
 }
 
-// Checks equality and mismatch outcomes at first/last bytes, zero length, and null pointers.
+/** Checks equality and mismatch outcomes at first/last bytes, zero length, and null pointers. */
 static fn test_constant_time() {
     u8 a[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
     u8 b[8] = { 1, 2, 3, 4, 5, 6, 7, 8 };
@@ -108,23 +108,23 @@ static fn test_constant_time() {
     b[7] = 9;
     CHECK(!Crypto_constantTimeEquals(a, b, 8));
     b[7] = 8;
-    CHECK(Crypto_constantTimeEquals(a, b, 0));     // zero length compares equal
+    CHECK(Crypto_constantTimeEquals(a, b, 0));
     CHECK(!Crypto_constantTimeEquals(nullptr, b, 8));
     CHECK(!Crypto_constantTimeEquals(a, nullptr, 8));
 }
 
-// Checks hash determinism, input distinction, 32-bit folding, and null/empty results.
+/** Checks hash determinism, input distinction, 32-bit folding, and null/empty results. */
 static fn test_hash() {
     CHECK(Crypto_hash64(nullptr, 4) == 0);
     CHECK(Crypto_hash64("abc", 0) == 0);
     u64 h = Crypto_hash64("abc", 3);
-    CHECK(h == Crypto_hash64("abc", 3));           // deterministic
+    CHECK(h == Crypto_hash64("abc", 3));
     CHECK(h != Crypto_hash64("abd", 3));
     CHECK(Crypto_hash32("abc", 3) == (u32) (h ^ (h >> 32)));
     CHECK(Crypto_hash32(nullptr, 3) == 0);
 }
 
-// Checks seeded generator repeatability, byte order, zero seed, and null arguments.
+/** Checks seeded generator repeatability, byte order, zero seed, and null arguments. */
 static fn test_rng() {
     CryptoRng r1, r2;
     Crypto_rngInit(&r1, 12345);
@@ -136,7 +136,6 @@ static fn test_rng() {
     Crypto_rngInit(&r3, 67890);
     CHECK(Crypto_rngNextU64(&r3) != Crypto_rngNextU64(&r2));
 
-    // Byte output must equal the word stream, little-endian, for full words.
     CryptoRng rb;
     Crypto_rngInit(&rb, 999);
     u8 Bytes[16];
@@ -150,7 +149,6 @@ static fn test_rng() {
         CHECK(memcmp(Bytes + i * 8, wb, 8) == 0);
     }
 
-    // Seed 0 is remapped but deterministic; nullptr is safe.
     CryptoRng z1, z2;
     Crypto_rngInit(&z1, 0);
     Crypto_rngInit(&z2, 0);
@@ -161,7 +159,7 @@ static fn test_rng() {
     Crypto_rngBytes(&rb, nullptr, sizeof(Bytes));
 }
 
-// Checks reseeding reproduces global scalar and byte streams and changes with seed.
+/** Checks reseeding reproduces global scalar and byte streams and changes with seed. */
 static fn test_global_rng() {
     Crypto_prngSeed(42);
     u64 a = Crypto_prngU64();
@@ -179,10 +177,10 @@ static fn test_global_rng() {
     CHECK(memcmp(x, y, sizeof(x)) == 0);
 }
 
-// Checks hexadecimal encoding/decoding, capacity limits, invalid characters, and null cases.
+/** Checks hexadecimal encoding/decoding, capacity limits, invalid characters, and null cases. */
 static fn test_hex() {
     u8 Bytes[4] = { 0x00, 0x0f, 0xa5, 0xff };
-    char hex[9];
+    utf8 hex[9];
     Crypto_toHex(Bytes, 4, hex);
     CHECK(strcmp(hex, "000fa5ff") == 0);
 
@@ -190,43 +188,39 @@ static fn test_hex() {
     CHECK(Crypto_fromHex(hex, back, sizeof(back)) == 4);
     CHECK(memcmp(back, Bytes, 4) == 0);
 
-    // Uppercase decodes too.
     CHECK(Crypto_fromHex("A5", back, sizeof(back)) == 1);
     CHECK(back[0] == 0xa5);
 
-    // Invalid char stops the decode at the previous byte.
     CHECK(Crypto_fromHex("0fzz", back, sizeof(back)) == 1);
     CHECK(back[0] == 0x0f);
 
-    // maxBytes truncates.
     u8 two[2];
     CHECK(Crypto_fromHex("000fa5", two, sizeof(two)) == 2);
 
-    // Empty/null edges.
-    char empty[4] = { 'x', 'x', 'x', 'x' };
+    utf8 empty[4] = { 'x', 'x', 'x', 'x' };
     Crypto_toHex(nullptr, 3, empty);
     CHECK(empty[0] == '\0');
     Crypto_toHex(Bytes, 0, empty);
     CHECK(empty[0] == '\0');
-    Crypto_toHex(Bytes, 4, nullptr);               // safe
+    Crypto_toHex(Bytes, 4, nullptr);
     CHECK(Crypto_fromHex(nullptr, back, 4) == 0);
     CHECK(Crypto_fromHex("00", nullptr, 4) == 0);
     CHECK(Crypto_fromHex("00", back, 0) == 0);
 }
 
-// Exercises null context, input, and digest pointers across SHA-256 entry points.
+/** Exercises null context, input, and digest pointers across SHA-256 entry points. */
 static fn test_null_safety() {
     u8 digest[CRYPTO_SHA256_DIGEST_SIZE];
     Crypto_sha256Init(nullptr);
     Crypto_sha256Update(nullptr, "x", 1);
     Crypto_sha256Final(nullptr, digest);
-    Crypto_sha256(nullptr, 5, digest);             // null data: empty digest
+    Crypto_sha256(nullptr, 5, digest);
     CryptoSha256 ctx;
     Crypto_sha256Init(&ctx);
     Crypto_sha256Final(&ctx, nullptr);
 }
 
-// Runs hash vectors, streaming, equality, PRNG, conversion, and null-safety checks.
+/** Runs hash vectors, streaming, equality, PRNG, conversion, and null-safety checks. */
 i32 main() {
     test_sha256_vectors();
     test_sha256_million_a();

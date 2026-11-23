@@ -1,7 +1,9 @@
-// vexspoke/test/objects/passive_test.c — the Passive class _test.
-//
-// Lazy getter/setter hooks: reads and writes route through the injected hooks,
-// and a null hook degrades to 0 / no-op.
+/**
+ * vexspoke/test/objects/passive_test.c, the Passive class _test.
+ *
+ * Lazy getter/setter hooks: reads and writes route through the injected hooks,
+ * and a null hook degrades to 0 / no-op.
+ */
 
 #include "vex.h"
 #include <stdio.h>
@@ -19,18 +21,18 @@ static i32 g_failures = 0;
     } while (0)
 
 static u64 g_store = 0;
-// Supplies the external value used by the Passive getter hook.
+/** Supplies the external value used by the Passive getter hook. */
 static u64 storeGet(any userdata) {
     (discard) userdata;
     return g_store;
 }
-// Updates the external value used by the Passive setter hook.
+/** Updates the external value used by the Passive setter hook. */
 static fn storeSet(u64 value, any userdata) {
     (discard) userdata;
     g_store = value;
 }
 
-// Checks hooked and cached Passive access, including absent hooks and nulls.
+/** Checks hooked and cached Passive access, including absent hooks and nulls. */
 i32 main() {
     i32 token = 1;
     Passive *p = Passive_3(storeGet, storeSet, &token);
@@ -44,7 +46,6 @@ i32 main() {
 
     Passive_free(p);
 
-    // Null hooks: get returns the cache; set caches (Passive always caches).
     Passive *q = Passive_3(nullptr, nullptr, nullptr);
     CHECK(q != nullptr);
     CHECK(Passive_get(q) == 0);
@@ -52,7 +53,6 @@ i32 main() {
     CHECK(Passive_get(q) == 5);
     Passive_free(q);
 
-    // Null-safety.
     CHECK(Passive_get(nullptr) == 0);
     Passive_set(nullptr, 1);
     Passive_free(nullptr);
