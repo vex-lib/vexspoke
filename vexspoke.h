@@ -38,7 +38,7 @@
 #include "security/security.h"
 #include "struct/struct.h"
 #include "system/system.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 #include "time/time.h"
 #include "util/util.h"
 
