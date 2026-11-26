@@ -2,7 +2,7 @@
 #define THREAD_EVENT_H
 
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 
 /**
  * thread/event.h, the event dispatcher worker (Legacy: EventThread.java).

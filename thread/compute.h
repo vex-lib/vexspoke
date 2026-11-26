@@ -2,7 +2,7 @@
 #define THREAD_COMPUTE_H
 
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 
 /**
  * thread/compute.h, the heavy-work job system (the parking lot).

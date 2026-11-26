@@ -2,7 +2,7 @@
 #define THREAD_NETWORKING_H
 
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 
 /**
  * thread/networking.h, the networking worker (Legacy: NetworkingThread.java).

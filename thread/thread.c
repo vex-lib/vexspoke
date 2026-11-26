@@ -1,5 +1,5 @@
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 
 #include <pthread.h>
 #include <time.h>

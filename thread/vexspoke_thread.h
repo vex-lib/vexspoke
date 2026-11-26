@@ -5,7 +5,7 @@
 #include "struct/ring.h"
 
 /**
- * thread/thread.h, the worker-thread engine (Legacy: the six *Thread.java
+ * thread/vexspoke_thread.h, the worker-thread engine (Legacy: the six *Thread.java
  * managers that each re-implemented the same 200 lines).
  *
  * A thread handle is a self-describing block: [typeId][len][state|queue|job…].
@@ -22,7 +22,7 @@
 
 /**
  * ThreadRole, the host's thread roles. Policy, not mechanism: re's thread
- * table stores the value as an opaque u32 tag (re/thread/thread.h).
+ * table stores the value as an opaque u32 tag (re/thread/re_thread.h).
  */
 
 /**

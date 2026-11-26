@@ -2,7 +2,7 @@
 #define THREAD_SCRIPTING_H
 
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 
 /**
  * thread/scripting.h, the scripting worker (Legacy: ScriptingThread.java).

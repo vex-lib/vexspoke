@@ -2,7 +2,7 @@
 #define THREAD_UI_H
 
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 
 /**
  * thread/ui.h, the UI worker (Legacy: UIThread.java).

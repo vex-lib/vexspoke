@@ -2,7 +2,7 @@
 #define THREAD_INTERNAL_H
 
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 #include "struct/array.h"
 
 /** Worker-thread instance state with atomic lifecycle flag, platform handle, and task ring. */

@@ -2,7 +2,7 @@
 #define THREAD_REACTIVE_H
 
 #include "vex.h"
-#include "thread/thread.h"
+#include "thread/vexspoke_thread.h"
 #include "reactive/reactive.h"
 
 /**
