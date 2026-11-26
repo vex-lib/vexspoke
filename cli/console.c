@@ -39,11 +39,14 @@ fn Console_log(string message) {
         THROW("Console log: null message");
         return;
     }
+    static string hexDigits = "0123456789ABCDEF";
     bool ok = true;
     for (const u8 *p = (const u8*) message; *p != 0; ++p) {
         u8 ch = *p;
         if (ch < 32 || ch == 127) {
-            if (fprint(stdout, "\\x", ch) < 0)
+            if (fputc('\\', stdout) == EOF || fputc('x', stdout) == EOF ||
+                fputc(hexDigits[(ch >> 4u) & 0x0Fu], stdout) == EOF ||
+                fputc(hexDigits[ch & 0x0Fu], stdout) == EOF)
                 ok = false;
         } else if (fputc(ch, stdout) == EOF)
             ok = false;
