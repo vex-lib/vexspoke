@@ -3,43 +3,48 @@
 
 #include "vex.h"
 #include "generic/generic_cat.h"
-#include "generic/list_family.h"
-#include "generic/list_tmpl.h"
-#include "generic/list_stamps.h"
-#include "generic/classgeneric_repo.h"
 #include "generic/reactive_vexspoke.h"
+#include "struct/struct.h"
 
 /**
  * generic/generic.h, THE generic surface of vexspoke, one include.
  *
  * #include "generic/generic.h"
  *
- * Two families live here, both stamped rather than hand-written:
+ * Polymorphic Collections and Typed Arrays (re-exported via struct/struct.h
+ * from re/struct/ plus vexspoke spatial DOD arrays):
  *
- * List(T)   the typed list facade over the type-erased List engine:
- * List(u32) *l = List(u32)(23);
- * List_add(u32)(l, 7);
- * u32 v = List_get(u32)(l, 0);
- * List_free(u32)(l);
+ *   Raw arena arrays & 1D/2D/3D flat DOD arrays:
+ *     u32 *xs = arrayOf(u32, 64);
+ *     Array *a1 = Array(Class, 16);
+ *     Array2D *a2 = Array2D(f32, 64, 64);
+ *     Array3D *a3 = Array3D(u16, 16, 16, 16);
  *
- * The element registry is generic/list_family.h: every registered
- * class plus the floor value types, and List(List(T)) at depth 2
- * for each entry.
+ *   Lists:
+ *     List *x = ArrayList(Class);
+ *     List *y = LinkedList(Class);
+ *     List *z = ChunkedList(Class);
+ *     List *r = RadixList(Class, RADIX_LIST_TWO_LAYER_DEFAULT);
+ *
+ *   Maps & Sets (array-backed open addressing by default, plus linked forms):
+ *     Map *m = HashMap(string, Class);
+ *     Map *o = LinkedHashMap(u32, Class);
+ *     Set *s = HashSet(string);
+ *     Set *t = LinkedHashSet(u32);
+ *
+ *   Queues, Deques, Stacks, Graphs (array-backed default + linked forms):
+ *     Queue *q = ArrayQueue(Class);       Queue *lq = LinkedQueue(Class);
+ *     Deque *d = ArrayDeque(Class);       Deque *ld = LinkedDeque(Class);
+ *     Stack *k = ArrayStack(Class);       Stack *lk = LinkedStack(Class);
+ *     Graph *g = ArrayGraph(Node, f32);   Graph *lg = LinkedGraph(Node, Edge);
+ *
+ *   2D/3D Spatial DOD arrays (array-backed):
+ *     CircleArray *c = CircleArray_of(f32, 8);
+ *     SphereArray *v = SphereArray_of(u16, 4);
+ *     SparseSet   *e = SparseSet_of(Transform, 64, 1024);
  *
  * Reactive(T)   re-exported from reactive/ (see reactive_vexspoke.h):
- * Reactive(Vec4) *p = Reactive(Vec4)(initial);
- *
- * Layering, in the order a consumer should read it:
- * generic_cat.h          the two-level paste and stringize
- * list_family.h          the List element registry (X-lists)
- * list_tmpl.h            the value/object/nested stamp macros
- * list_stamps.h          the instantiated classes and their constructors
- * classgeneric_repo.h    the method-first macros
- * reactive_vexspoke.h    the reactive re-export
- *
- * The value stamps reach algo/segment_index.h for the two segment slot records
- * because a by-value parameter needs a complete type; everything else comes
- * from the floor and struct/list.h.
+ *   Reactive(Vec4) *p = Reactive(Vec4)(initial);
  */
 
-#endif /** GENERIC_GENERIC_H */
+#endif
