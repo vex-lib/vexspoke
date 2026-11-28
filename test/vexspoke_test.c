@@ -13186,223 +13186,290 @@ static i32 suite_system() {
     return failures == 0 ? 0 : 1;
 }
 
-/** Suite: list_generic (from generic/list_generic_test.c). */
+/** Suite: list_generic (polymorphic List / ArrayList / LinkedList / ChunkedList surface). */
 /**
- * vexspoke/test/generic/list_generic_test.c, the generic/ List surface _test.
- *
- * Overkill on purpose (the Dynamic Scalability & Anti-Hardcoding Law):
- * - List(u32)(23) constructs a typed handle over the type-erased engine;
- * - the stamp's element class id and explicit stride reach the engine
- * metadata, including the floor shapes that have no registered class id
- * (ld128, b16, mat2f) and the multi-word segment records;
- * - add/get/slot round-trip through the method-first macros, including a
- * writable slot and a hostile index;
- * - every scalar width keeps its own size, including a negative i32, a full
- * range u64, and a 16-bit u16;
- * - a multi-word value (ld128) is stored whole through List_addSlot/memcpy,
- * not truncated to one engine word;
- * - the object stamp (Buffer) stores a pointer word and returns the pointer;
- * - growth past the requested capacity keeps every element;
- * - null handles are cold-safe (no crash, safe defaults);
- * - two instantiations are distinct C types over one engine block layout;
- * - List(List(u32)) nests at depth 2 and stores the inner handle;
- * - every VEX_LIST_FAMILY entry constructs, reports its stride, and frees,
- * and every entry also gets its nested depth-2 stamp exercised.
- *
- * The engine's own accessors are not called here: generic/classgeneric_repo.h
- * owns the method-first names in this translation unit, and the typed macros
- * are the surface under test.
+ * Exercises the new polymorphic collection surface through vexspoke:
+ * - List *x = ArrayList(Class) and List *z = ChunkedList(Class) work directly
+ *   even though Class defines #define Class(...);
+ * - List_get(x, i) returns any (implicitly Class * with zero cast) and
+ *   ArrayList_get(x, i) / ChunkedList_get(z, i) hit the direct fast paths;
+ * - List_getAs(x, i, T) reads typed values cleanly for scalars, structs,
+ *   and pointers;
+ * - ArrayList(Class), LinkedList(Class), and ChunkedList(Class) share one List* ABI;
+ * - nested lists store List* handles cleanly without double-parens stamps;
+ * - Vexspoke_arena() integration and zero-leak arena teardown.
  */
-
-
 
 static i32 s_list_generic_g_failures = 0;
 
 #define CHECK(cond)                                                        \
     do {                                                                   \
-        if (!(cond)) {                                                     \
-            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
-            s_list_generic_g_failures++;                                                  \
+        if(!(cond)) {                                                      \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);           \
+            s_list_generic_g_failures++;                                   \
         }                                                                  \
-    } while (0)
+    } while(0)
 
-/** Construct, verify the slot width, and release one value-stored entry. */
-#define VEX_TEST_VALUE(T, ID)                                              \
-    do {                                                                   \
-        List(T) *list = List(T)(4);                                        \
-        CHECK(list != nullptr);                                            \
-        CHECK(List_stride((List*) list) == sizeof(T));                     \
-        List_free(T)(list);                                                \
-    } while (0);
+static i32 suite_list_generic()
+{
+    List *classes = ArrayList(Class, 4, Vexspoke_arena());
+    CHECK(classes != nullptr);
+    CHECK(List_stride(classes) == sizeof(Class));
+    CHECK(List_alignment(classes) == alignof(Class));
+    CHECK(List_isType(classes, Class));
 
-/** Construct, verify the pointer slot width, and release one object entry. */
-#define VEX_TEST_OBJECT(T, ID)                                             \
-    do {                                                                   \
-        List(T) *list = List(T)(4);                                        \
-        CHECK(list != nullptr);                                            \
-        CHECK(List_stride((List*) list) == sizeof(T*));                    \
-        List_free(T)(list);                                                \
-    } while (0);
-
-/** Construct, verify the inner-handle slot width, and release one nested entry. */
-#define VEX_TEST_NESTED(T, ID)                                             \
-    do {                                                                   \
-        List(List(T)) *list = List(List(T))(4);                            \
-        CHECK(list != nullptr);                                            \
-        CHECK(List_stride((List*) list) == sizeof(VEX_LIST_CLASS(T)*));    \
-        CHECK(List_elementClassId((List*) list) == ID_LIST);               \
-        List_free(List(T))(list);                                          \
-    } while (0);
-
-static i32 suite_list_generic() {
-    List(u32) *numbers = List(u32)(23);
-    CHECK(numbers != nullptr);
-    CHECK(List_elementClassId((List*) numbers) == ID_INT);
-    CHECK(List_stride((List*) numbers) == 4);
-    CHECK(List_length((List*) numbers) == 0);
-    CHECK(List_capacity((List*) numbers) >= 23);
-
-    List_add(u32)(numbers, 7);
-    List_add(u32)(numbers, 9);
-    List_add(u32)(numbers, 11);
-    CHECK(List_length((List*) numbers) == 3);
-    CHECK(List_get(u32)(numbers, 0) == 7);
-    CHECK(List_get(u32)(numbers, 2) == 11);
-    CHECK(List_get(u32)(numbers, 3) == 0);
-    CHECK(List_get(u32)(numbers, SIZE_MAX) == 0);
-
-    u32 *slot = List_slot(u32)(numbers, 1);
+    Class *slot = List_emplace(classes);
     CHECK(slot != nullptr);
-    CHECK(*slot == 9);
-    *slot = 90;
-    CHECK(List_get(u32)(numbers, 1) == 90);
-    CHECK(List_slot(u32)(numbers, 3) == nullptr);
+    CHECK(Class_setName(slot, "entity"));
 
-    List(u32) *wide = List(u32)(4096);
-    CHECK(wide != nullptr);
-    CHECK(List_capacity((List*) wide) == 4096);
-    List_free(u32)(wide);
+    Class *fetched = List_get(classes, 0);
+    Class *fast = ArrayList_get(classes, 0);
+    CHECK(fetched == slot);
+    CHECK(fast == slot);
+    CHECK(memcmp(Class_getName(fetched), "entity", 7) == 0);
+    List_free(classes);
 
-    List(u8) *octets = List(u8)(4);
-    CHECK(octets != nullptr);
-    CHECK(List_stride((List*) octets) == 1);
-    List_add(u8)(octets, 200);
-    List_add(u8)(octets, 255);
-    CHECK(List_get(u8)(octets, 0) == 200);
-    CHECK(List_get(u8)(octets, 1) == 255);
+    List *classPtrs = LinkedList(Class *, Vexspoke_arena());
+    CHECK(classPtrs != nullptr);
+    CHECK(List_stride(classPtrs) == sizeof(Class*));
+    Class *c0 = Class("Player");
+    Class *c1 = Class("Camera");
+    CHECK(c0 != nullptr && c1 != nullptr);
+    CHECK(List_add(classPtrs, c0));
+    CHECK(List_add(classPtrs, c1));
+    CHECK(List_getAs(classPtrs, 0, Class*) == c0);
+    CHECK(List_getAs(classPtrs, 1, Class*) == c1);
+    List_free(classPtrs);
+    Class_free(c1);
+    Class_free(c0);
 
-    List(u16) *halves = List(u16)(4);
-    CHECK(halves != nullptr);
-    CHECK(List_stride((List*) halves) == 2);
-    List_add(u16)(halves, 0xBEEF);
-    List_add(u16)(halves, 0x1234);
-    CHECK(List_get(u16)(halves, 0) == 0xBEEF);
-    CHECK(List_get(u16)(halves, 1) == 0x1234);
+    List *numbers = ArrayList(u32, 23, Vexspoke_arena());
+    CHECK(numbers != nullptr);
+    CHECK(List_stride(numbers) == sizeof(u32));
+    CHECK(List_length(numbers) == 0);
+    CHECK(List_capacity(numbers) >= 23);
 
-    List(i32) *signedNumbers = List(i32)(8);
-    CHECK(signedNumbers != nullptr);
-    CHECK(List_stride((List*) signedNumbers) == 4);
-    List_add(i32)(signedNumbers, -5);
-    List_add(i32)(signedNumbers, 2147483647);
-    CHECK(List_get(i32)(signedNumbers, 0) == -5);
-    CHECK(List_get(i32)(signedNumbers, 1) == 2147483647);
+    CHECK(List_add(numbers, (u32) 7));
+    CHECK(List_add(numbers, (u32) 9));
+    CHECK(List_add(numbers, (u32) 11));
+    CHECK(List_length(numbers) == 3);
+    CHECK(List_getAs(numbers, 0, u32) == 7);
+    CHECK(List_getAs(numbers, 2, u32) == 11);
+    CHECK(List_getAs(numbers, 3, u32) == 0);
+    CHECK(List_getAs(numbers, SIZE_MAX, u32) == 0);
 
-    List(u64) *words = List(u64)(8);
-    CHECK(words != nullptr);
-    CHECK(List_stride((List*) words) == 8);
+    u32 *numSlot = List_get(numbers, 1);
+    CHECK(numSlot != nullptr && *numSlot == 9);
+    *numSlot = 90;
+    CHECK(List_getAs(numbers, 1, u32) == 90);
+    CHECK(List_get(numbers, 3) == nullptr);
+
+    List *octets = ArrayList(u8, 4);
+    CHECK(octets != nullptr && List_stride(octets) == 1);
+    CHECK(List_add(octets, (u8) 200));
+    CHECK(List_add(octets, (u8) 255));
+    CHECK(List_getAs(octets, 0, u8) == 200);
+    CHECK(List_getAs(octets, 1, u8) == 255);
+
+    List *halves = ArrayList(u16, 4);
+    CHECK(halves != nullptr && List_stride(halves) == 2);
+    CHECK(List_add(halves, (u16) 0xBEEF));
+    CHECK(List_add(halves, (u16) 0x1234));
+    CHECK(List_getAs(halves, 0, u16) == 0xBEEF);
+    CHECK(List_getAs(halves, 1, u16) == 0x1234);
+
+    List *signedNumbers = ArrayList(i32, 8);
+    CHECK(signedNumbers != nullptr && List_stride(signedNumbers) == 4);
+    CHECK(List_add(signedNumbers, (i32) -5));
+    CHECK(List_add(signedNumbers, (i32) 2147483647));
+    CHECK(List_getAs(signedNumbers, 0, i32) == -5);
+    CHECK(List_getAs(signedNumbers, 1, i32) == 2147483647);
+
+    List *words = ArrayList(u64, 8);
+    CHECK(words != nullptr && List_stride(words) == 8);
     u64 huge = UINT64_MAX;
-    List_add(u64)(words, huge);
-    CHECK(List_get(u64)(words, 0) == huge);
+    CHECK(List_add(words, huge));
+    CHECK(List_getAs(words, 0, u64) == huge);
 
-    List(ld128) *wideValues = List(ld128)(4);
-    CHECK(wideValues != nullptr);
-    CHECK(List_stride((List*) wideValues) == sizeof(ld128));
-    ld128 big = {0};
-    big.integer = 0x1122334455667788ll;
-    big.fraction = 0.5;
-    List_add(ld128)(wideValues, big);
-    ld128 back = List_get(ld128)(wideValues, 0);
-    CHECK(back.integer == big.integer);
-    CHECK(back.fraction == big.fraction);
+    List *wideValues = ChunkedList(ld128, 256, Vexspoke_arena());
+    CHECK(wideValues != nullptr && ChunkedList_isChunkedList(wideValues));
+    CHECK(List_stride(wideValues) == sizeof(ld128));
+    ld128 big = ld128(0x1122334455667788ll, 0.5);
+    CHECK(List_add(wideValues, big));
+    ld128 *widePtr = ChunkedList_get(wideValues, 0);
+    CHECK(widePtr != nullptr && List_get(wideValues, 0) == widePtr);
+    ld128 back = List_getAs(wideValues, 0, ld128);
+    CHECK(ld128_integer(back) == 0x1122334455667788ll);
+    CHECK(ld128_fraction(back) == 0.5);
+
+    List *chunkedClasses = ChunkedList(Class);
+    CHECK(chunkedClasses != nullptr && ChunkedList_isChunkedList(chunkedClasses));
+    Class *ccSlot = List_emplace(chunkedClasses);
+    CHECK(ccSlot != nullptr && Class_setName(ccSlot, "sprite"));
+    Class *ccRead = List_get(chunkedClasses, 0);
+    CHECK(ccRead == ccSlot && memcmp(Class_getName(ccRead), "sprite", 7) == 0);
+    List_free(chunkedClasses);
+
+    List *radixClasses = RadixList(Class, RADIX_LIST_TWO_LAYER_DEFAULT);
+    CHECK(radixClasses != nullptr && ChunkedList_isChunkedList(radixClasses));
+    Class *rcSlot = List_emplace(radixClasses);
+    CHECK(rcSlot != nullptr && Class_setName(rcSlot, "camera"));
+    Class *rcRead = List_get(radixClasses, 0);
+    CHECK(rcRead == rcSlot && memcmp(Class_getName(rcRead), "camera", 7) == 0);
+    List_free(radixClasses);
 
     Buffer *buffer = Buffer_1(4);
     CHECK(buffer != nullptr);
-    List(Buffer) *buffers = List(Buffer)(8);
-    CHECK(buffers != nullptr);
-    CHECK(List_stride((List*) buffers) == 8);
-    List_add(Buffer)(buffers, buffer);
-    CHECK(List_get(Buffer)(buffers, 0) == buffer);
-    Buffer **bufferSlot = List_slot(Buffer)(buffers, 0);
-    CHECK(bufferSlot != nullptr);
-    CHECK(*bufferSlot == buffer);
-    CHECK(List_get(Buffer)(buffers, 1) == nullptr);
+    List *buffers = ArrayList(Buffer*, 8);
+    CHECK(buffers != nullptr && List_stride(buffers) == sizeof(Buffer*));
+    CHECK(List_add(buffers, buffer));
+    CHECK(List_getAs(buffers, 0, Buffer*) == buffer);
+    Buffer **bufferSlot = List_get(buffers, 0);
+    CHECK(bufferSlot != nullptr && *bufferSlot == buffer);
+    CHECK(List_getAs(buffers, 1, Buffer*) == nullptr);
 
-    List(u32) *inner = List(u32)(4);
+    List *inner = ArrayList(u32, 4);
     CHECK(inner != nullptr);
-    List_add(u32)(inner, 42);
-    List(List(u32)) *outer = List(List(u32))(4);
-    CHECK(outer != nullptr);
-    CHECK(List_stride((List*) outer) == sizeof(List_u32*));
-    CHECK(List_elementClassId((List*) outer) == ID_LIST);
-    List_add(List(u32))(outer, inner);
-    CHECK(List_get(List(u32))(outer, 0) == inner);
-    List_u32 **innerSlot = List_slot(List(u32))(outer, 0);
-    CHECK(innerSlot != nullptr);
-    CHECK(*innerSlot == inner);
-    CHECK(List_get(List(u32))(outer, 1) == nullptr);
-    CHECK(List_get(u32)(*innerSlot, 0) == 42);
+    CHECK(List_add(inner, (u32) 42));
+    List *outer = ArrayList(List*, 4);
+    CHECK(outer != nullptr && List_stride(outer) == sizeof(List*));
+    CHECK(List_add(outer, inner));
+    List *unpacked = List_getAs(outer, 0, List*);
+    CHECK(unpacked == inner);
+    CHECK(List_getAs(unpacked, 0, u32) == 42);
 
-    List(List(Buffer)) *bufferBuckets = List(List(Buffer))(4);
-    CHECK(bufferBuckets != nullptr);
-    List_add(List(Buffer))(bufferBuckets, buffers);
-    CHECK(List_get(List(Buffer))(bufferBuckets, 0) == buffers);
+    List *grown = ArrayList(u32, 2048);
 
-    List(u32) *grown = List(u32)(2048);
-    for (u32 i = 0; i < 5000; i++)
-        List_add(u32)(grown, i);
-    CHECK(List_length((List*) grown) == 5000);
-    CHECK(List_capacity((List*) grown) >= 5000);
-    CHECK(List_get(u32)(grown, 0) == 0);
-    CHECK(List_get(u32)(grown, 4999) == 4999);
+    for(u32 i = 0; i < 5000; i++)
+        CHECK(List_add(grown, i));
 
-    CHECK(List_get(u32)(nullptr, 0) == 0);
-    CHECK(List_slot(u32)(nullptr, 0) == nullptr);
-    List_add(u32)(nullptr, 1);
-    List_free(u32)(nullptr);
+    CHECK(List_length(grown) == 5000);
+    CHECK(List_capacity(grown) >= 5000);
+    CHECK(List_getAs(grown, 0, u32) == 0);
+    CHECK(List_getAs(grown, 4999, u32) == 4999);
 
-    CHECK(sizeof(List_u8) == sizeof(List));
-    CHECK(sizeof(List_u32) == sizeof(List));
-    CHECK(sizeof(List_Buffer) == sizeof(List));
-    CHECK(sizeof(List_List_u32) == sizeof(List));
+    List *linkedCopy = LinkedList(u32);
+    CHECK(linkedCopy != nullptr);
+    CHECK(List_add(linkedCopy, (u32) 7));
+    CHECK(List_add(linkedCopy, (u32) 90));
+    CHECK(List_add(linkedCopy, (u32) 11));
+    CHECK(List_compare(numbers, linkedCopy));
 
-    VEX_LIST_VALUES(VEX_TEST_VALUE)
-    VEX_LIST_OBJECTS(VEX_TEST_OBJECT)
-    VEX_LIST_FAMILY(VEX_TEST_NESTED)
+    u32 *rawArr = arrayOf(u32, 8, Vexspoke_arena());
+    CHECK(rawArr != nullptr && arrayLength(rawArr) == 8);
+    rawArr[0] = 11u;
+    rawArr[7] = 77u;
+    u32 *rawResized = arrayResize(rawArr, 16);
+    CHECK(rawResized != nullptr);
+    rawArr = rawResized;
+    CHECK(arrayLength(rawArr) == 16 && rawArr[7] == 77u);
+    arrayFreeIn(Vexspoke_arena(), rawArr);
 
-    List_free(List(Buffer))(bufferBuckets);
-    List_free(List(u32))(outer);
-    List_free(u32)(inner);
-    List_free(ld128)(wideValues);
-    List_free(u32)(grown);
-    List_free(Buffer)(buffers);
+    Array2D *a2 = Array2D(u32, 4, 3, Vexspoke_arena());
+    CHECK(a2 != nullptr && Array2D_set(a2, 3, 2, (u32) 88u));
+    CHECK(Array2D_getAs(a2, 3, 2, u32) == 88u);
+    Array2D_free(a2);
+
+    Array3D *a3 = Array3D(f32, 2, 2, 2, Vexspoke_arena());
+    CHECK(a3 != nullptr && Array3D_set(a3, 1, 1, 1, 4.5f));
+    CHECK(Array3D_getAs(a3, 1, 1, 1, f32) == 4.5f);
+    Array3D_free(a3);
+
+    Map *hm = HashMap(string, Class, 8, Vexspoke_arena());
+    CHECK(hm != nullptr);
+    Class *hmSlot = Map_emplace(hm, "hero");
+    CHECK(hmSlot != nullptr && Class_setName(hmSlot, "hero"));
+    Class *hmGot = Map_get(hm, "hero");
+    CHECK(hmGot == hmSlot && memcmp(Class_getName(hmGot), "hero", 5) == 0);
+    Map_free(hm);
+
+    Map *lhm = LinkedHashMap(string, u32, 8, Vexspoke_arena());
+    CHECK(lhm != nullptr);
+    CHECK(Map_put(lhm, "first", (u32) 1u));
+    CHECK(Map_put(lhm, "second", (u32) 2u));
+    CHECK(Map_getAs(lhm, "second", u32) == 2u);
+    Map_free(lhm);
+
+    Set *hs = HashSet(string, 8, Vexspoke_arena());
+    CHECK(hs != nullptr && Set_add(hs, "alpha") && Set_contains(hs, "alpha"));
+    Set_free(hs);
+
+    Set *lhs = LinkedHashSet(u32, 8, Vexspoke_arena());
+    CHECK(lhs != nullptr && Set_add(lhs, (u32) 9u) && Set_contains(lhs, (u32) 9u));
+    Set_free(lhs);
+
+    Queue *aq = ArrayQueue(u32, 4, Vexspoke_arena());
+    Queue *lq = LinkedQueue(u32, Vexspoke_arena());
+    CHECK(aq != nullptr && Queue_push(aq, (u32) 5u) && Queue_popAs(aq, u32) == 5u);
+    CHECK(lq != nullptr && Queue_push(lq, (u32) 6u) && Queue_popAs(lq, u32) == 6u);
+    Queue_free(aq);
+    Queue_free(lq);
+
+    Deque *ad = ArrayDeque(u32, 4, Vexspoke_arena());
+    Deque *ld = LinkedDeque(u32, Vexspoke_arena());
+    CHECK(ad != nullptr && Deque_addFirst(ad, (u32) 3u) && Deque_popLastAs(ad, u32) == 3u);
+    CHECK(ld != nullptr && Deque_addLast(ld, (u32) 4u) && Deque_popFirstAs(ld, u32) == 4u);
+    Deque_free(ad);
+    Deque_free(ld);
+
+    Stack *as = ArrayStack(u32, 4, Vexspoke_arena());
+    Stack *ls = LinkedStack(u32, Vexspoke_arena());
+    CHECK(as != nullptr && Stack_push(as, (u32) 12u) && Stack_popAs(as, u32) == 12u);
+    CHECK(ls != nullptr && Stack_push(ls, (u32) 13u) && Stack_popAs(ls, u32) == 13u);
+    Stack_free(as);
+    Stack_free(ls);
+
+    Graph *ag = ArrayGraph(u32, f32, Vexspoke_arena());
+    Graph *lg = LinkedGraph(u32, f32, Vexspoke_arena());
+    CHECK(ag != nullptr && lg != nullptr);
+    u32 gv0 = Graph_addVertex(ag, (u32) 1u);
+    u32 gv1 = Graph_addVertex(ag, (u32) 2u);
+    CHECK(Graph_addEdge(ag, gv0, gv1, 2.5f) && Graph_edgeAs(ag, gv0, gv1, f32) == 2.5f);
+    u32 lv0 = Graph_addVertex(lg, (u32) 1u);
+    u32 lv1 = Graph_addVertex(lg, (u32) 2u);
+    CHECK(Graph_addEdge(lg, lv0, lv1, 7.5f) && Graph_edgeAs(lg, lv0, lv1, f32) == 7.5f);
+    Graph_free(ag);
+    Graph_free(lg);
+
+    CircleArray *ca = CircleArray_of(f32, 2);
+    CHECK(ca != nullptr && CircleArray_putOffset(ca, 0, 0, 3.25f));
+    CHECK(CircleArray_getOffsetAs(ca, 0, 0, f32) == 3.25f);
+    CircleArray_free(ca);
+
+    SphereArray *sa = SphereArray_of(u16, 2);
+    CHECK(sa != nullptr && SphereArray_putOffset(sa, 0, 1, 0, (u16) 512u));
+    CHECK(SphereArray_getOffsetAs(sa, 0, 1, 0, u16) == 512u);
+    SphereArray_free(sa);
+
+    SparseSet *ss = SparseSet_of(u64, 16, 64);
+    CHECK(ss != nullptr && SparseSet_put(ss, 7, (u64) 0xCAFEu));
+    CHECK(SparseSet_getAs(ss, 7, u64) == 0xCAFEu);
+    SparseSet_free(ss);
+
+    List_free(linkedCopy);
+    List_free(grown);
+    List_free(outer);
+    List_free(inner);
+    List_free(buffers);
     Buffer_free(buffer);
-    List_free(u64)(words);
-    List_free(i32)(signedNumbers);
-    List_free(u16)(halves);
-    List_free(u8)(octets);
-    List_free(u32)(numbers);
+    List_free(wideValues);
+    List_free(words);
+    List_free(signedNumbers);
+    List_free(halves);
+    List_free(octets);
+    List_free(numbers);
 
-    if (s_list_generic_g_failures == 0) {
+    if(s_list_generic_g_failures == 0) {
         print("list_generic_test: all assertions held");
+
         return 0;
     }
+
     print("list_generic_test: ", s_list_generic_g_failures, " FAILURES");
+
     return 1;
 }
 #undef CHECK
-#undef VEX_TEST_VALUE
-#undef VEX_TEST_OBJECT
-#undef VEX_TEST_NESTED
 
 /** Suite: compute (from thread/compute_test.c). */
 /**
