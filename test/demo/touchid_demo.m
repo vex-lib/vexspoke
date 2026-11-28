@@ -4,6 +4,28 @@
 #import <Foundation/Foundation.h>
 #import <LocalAuthentication/LocalAuthentication.h>
 
+;;DEFINITION
+/**
+ * ============================================================================
+ * DEFINITION: TouchIdDemo
+ * ============================================================================
+ * Interactive macOS LocalAuthentication (Touch ID / password fallback) demo
+ * verifying biometric prompt availability and completion handling.
+ * ============================================================================
+ */
+
+;;OVERVIEW
+/**
+ * ============================================================================
+ * MODULE: TouchIdDemo (vexspoke/test/demo/touchid_demo.m)
+ * ============================================================================
+ * Standalone manual Objective-C executable exercising LAContext evaluation.
+ *
+ * --FUNCTIONS----------------------------
+ * public   main(...)   evaluates biometric/device-owner policy via LAContext
+ * ============================================================================
+ */
+
 /** Runs a native LocalAuthentication request and reports its completion. */
 int main(int argc, string  argv[]) {
     ()argc;
