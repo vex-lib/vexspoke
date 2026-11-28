@@ -3,8 +3,9 @@
 
 #include "re/atomic/atomic.h"
 #include "nio/mem.h"
+#include "nio/vexspoke_memory.h"
 #include "oop/vexspoke_type.h"
-#include "struct/map.h"
+#include "struct/hash_map.h"
 
 ;;DEFINITION
 /**
@@ -28,11 +29,10 @@
  * ============================================================================
  * the reactive delivery worker (the generic R2 owner).
  *
- * STRUCT FIELDS (local to this file):
- * ----------------------------------------------------------------------------
- *   Thread *s_core;          // shared default worker (lazy singleton)
- *   SpinLock s_lock;         // guards s_queued
- *   Map *s_queued;           // box pointer => 1 (queued, not yet drained)
+ * --FIELDS-------------------------------
+ *   Thread   *s_core         shared default worker (lazy singleton)
+ *   SpinLock  s_lock         guards s_queued
+ *   Map      *s_queued       box pointer => 1 (queued, not yet drained)
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -54,9 +54,11 @@ static Map *s_queued = nullptr;
 
 static fn deliverToReactiveThread(Reactive *box); /** the default delivery hook */
 
-static Map *queued() {
-    if (s_queued == nullptr)
-        s_queued = Map_3(ID_LONG, ID_LONG, 64);
+static Map *queued()
+{
+    if(!s_queued)
+        s_queued = HashMap(u64, u8, 64, Vexspoke_arena());
+
     return s_queued;
 }
 
@@ -125,8 +127,8 @@ static bool queueBox(Thread *worker, Reactive *box) {
     SpinLock_lock(&s_lock);
     Map *q = queued();
     bool already = (q != nullptr) && Map_containsKey(q, key);
-    if (!already && q != nullptr)
-        Map_put(q, key, 1);
+    if(!already && q)
+        Map_put(q, key, (u8) 1u);
     SpinLock_unlock(&s_lock);
     if (already)
         return true;

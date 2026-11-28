@@ -6,8 +6,8 @@
 
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
-#include "struct/array.h"
-#include "struct/map.h"
+#include "struct/hash_map.h"
+#include "struct/list.h"
 #include "nio/vexspoke_memory.h"
 #include "thread/thread_internal.h"
 
@@ -34,18 +34,15 @@
  * ============================================================================
  * the worker-thread engine (Legacy: the six *Thread.java
  *
- * STRUCT FIELDS (local to this file):
- * ----------------------------------------------------------------------------
- *   Thread {
- *     _Atomic i32 state;         // 0 = STOPPED, 1 = RUNNING
- *     u64 typeId;           // block-header type (TYPE_THREAD_*)
- *     thread platform;        // native platform thread handle
- *     bool platformStarted;      // platform thread spawned flag
- *     RingBuffer queue;          // any task slot ring
- *     Thread_Job job;            // per-pass task body callback
- *     bool tickWhenIdle;         // run job with nullptr task when idle
- *     bool core;                 // core handle: immune to stop/free
- *   }
+ * --FIELDS-------------------------------
+ *   _Atomic i32 state        0 = STOPPED, 1 = RUNNING
+ *   u64 typeId               block-header type (TYPE_THREAD_*)
+ *   thread platform          native platform thread handle
+ *   bool platformStarted     platform thread spawned flag
+ *   RingBuffer queue         any task slot ring
+ *   Thread_Job job           per-pass task body callback
+ *   bool tickWhenIdle        run job with nullptr task when idle
+ *   bool core                core handle: immune to stop/free
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -126,7 +123,10 @@ static inline fn Thread_setQueue(Thread *s, RingBuffer v)
     (*s).queue = v;
 }
 ;;GETTER
-static inline _Atomic i32 *Thread_stateMut(Thread *s) { return &(*s).state; }
+static inline _Atomic i32 *Thread_stateMut(Thread *s)
+{
+    return &(*s).state;
+}
 ;;GETTER
 static inline bool Thread_tickWhenIdle(const Thread *s)
 {
@@ -161,9 +161,11 @@ static u8 *RingBuffer_slots(const RingBuffer *ring) {
     return (*ring).slots;
 }
 
-static Map *workers() {
-    if (!s_workers)
-        s_workers = Map(ID_LONG, ID_LONG, 16);
+static Map *workers()
+{
+    if(!s_workers)
+        s_workers = HashMap(u64, u8, 16, Vexspoke_arena());
+
     return s_workers;
 }
 
@@ -185,7 +187,7 @@ Thread *Thread_5(u64 typeId, Thread_Job job, bytes queueCapacity,
         Memory_free(t);
         return nullptr;
     }
-    Map_put(workers(), (u64)(pointer)t, 1);
+    Map_put(workers(), (u64) (pointer) t, (u8) 1u);
     return t;
 }
 
@@ -236,7 +238,7 @@ static fn freeInternal(Thread *self, bool force) {
     atomic_store(Thread_stateMut(self), 0);
     joinPlatform(self);
     RingBuffer_shutdown(Thread_queueMut(self));
-    Map_remove(workers(), (u64)(pointer)self);
+    Map_remove(workers(), (u64) (pointer) self);
     Memory_free(self);
 }
 
@@ -272,19 +274,26 @@ static any platform_main(any arg) {
     return nullptr;
 }
 
-static fn walkPool(fn (*visit)(Thread *self, bool system), bool system) {
+static fn walkPool(fn (*visit)(Thread *self, bool system), bool system)
+{
     Map *pool = workers();
-    if (!pool)
+
+    if(!pool)
         return;
-    Array *keys = Map_keys(pool);
-    if (!keys)
+
+    List *keys = Map_keys(pool);
+
+    if(!keys)
         return;
-    bytes count = Array_length(keys);
-    for (bytes i = 0; i < count; i++) {
-        Thread *t = (Thread*) (pointer)Array_get(keys, i);
+
+    bytes count = List_count(keys);
+
+    for(bytes i = 0; i < count; i++) {
+        Thread *t = (Thread*) (pointer) List_getAs(keys, i, u64);
         visit(t, system);
     }
-    Array_free(keys);
+
+    List_free(keys);
 }
 
 static fn visitRun(Thread *self, bool system) {
