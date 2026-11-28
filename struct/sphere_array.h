@@ -54,4 +54,51 @@ u8 *SphereArray_slotOffset(SphereArray *self, i32 dx, i32 dy, i32 dz);
 typedef fn (*SphereArrayVoxelFn)(i32 gx, i32 gy, i32 gz, i32 dx, i32 dy, i32 dz, const_any voxel, any userData);
 fn SphereArray_forEach(const SphereArray *self, SphereArrayVoxelFn callback, any userData);
 
+/** Typed C23 array-backed construction and voxel access helpers. */
+#define SphereArray_of(T, radius) SphereArray_3((radius), 0u, sizeof(T))
+#define SphereArray_at(self, gx, gy, gz) ((any) SphereArray_slotGrid((self), (gx), (gy), (gz)))
+#define SphereArray_atOffset(self, dx, dy, dz) ((any) SphereArray_slotOffset((self), (dx), (dy), (dz)))
+
+#define SphereArray_putGrid(self, gx, gy, gz, val)                              \
+    ({                                                                          \
+        auto _vex_sa_pg_v = (val);                                              \
+        SphereArray *_vex_sa_pg_s = (self);                                     \
+        (_vex_sa_pg_s                                                           \
+         && sizeof(_vex_sa_pg_v) == Collection_stride((Collection*) _vex_sa_pg_s)) \
+            ? SphereArray_setGrid(_vex_sa_pg_s, (gx), (gy), (gz), &_vex_sa_pg_v) \
+            : false;                                                            \
+    })
+
+#define SphereArray_putOffset(self, dx, dy, dz, val)                            \
+    ({                                                                          \
+        auto _vex_sa_po_v = (val);                                              \
+        SphereArray *_vex_sa_po_s = (self);                                     \
+        (_vex_sa_po_s                                                           \
+         && sizeof(_vex_sa_po_v) == Collection_stride((Collection*) _vex_sa_po_s)) \
+            ? SphereArray_setOffset(_vex_sa_po_s, (dx), (dy), (dz), &_vex_sa_po_v) \
+            : false;                                                            \
+    })
+
+#define SphereArray_getGridAs(self, gx, gy, gz, T)                              \
+    ({                                                                          \
+        typeof_unqual(T) _vex_sa_gg_out;                                        \
+        memset(&_vex_sa_gg_out, 0, sizeof(_vex_sa_gg_out));                     \
+        const SphereArray *_vex_sa_gg_s = (self);                               \
+        if(_vex_sa_gg_s                                                         \
+           && sizeof(_vex_sa_gg_out) == Collection_stride((Collection*) _vex_sa_gg_s)) \
+            (discard) SphereArray_getGrid(&_vex_sa_gg_out, _vex_sa_gg_s, (gx), (gy), (gz)); \
+        _vex_sa_gg_out;                                                         \
+    })
+
+#define SphereArray_getOffsetAs(self, dx, dy, dz, T)                            \
+    ({                                                                          \
+        typeof_unqual(T) _vex_sa_go_out;                                        \
+        memset(&_vex_sa_go_out, 0, sizeof(_vex_sa_go_out));                     \
+        const SphereArray *_vex_sa_go_s = (self);                               \
+        if(_vex_sa_go_s                                                         \
+           && sizeof(_vex_sa_go_out) == Collection_stride((Collection*) _vex_sa_go_s)) \
+            (discard) SphereArray_getOffset(&_vex_sa_go_out, _vex_sa_go_s, (dx), (dy), (dz)); \
+        _vex_sa_go_out;                                                         \
+    })
+
 #endif

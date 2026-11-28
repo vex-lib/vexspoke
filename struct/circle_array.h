@@ -55,4 +55,51 @@ u8 *CircleArray_slotOffset(CircleArray *self, i32 dx, i32 dy);
 typedef fn (*CircleArrayCellFn)(i32 gridX, i32 gridY, i32 dx, i32 dy, const_any element, any userData);
 fn CircleArray_forEach(const CircleArray *self, CircleArrayCellFn callback, any userData);
 
+/** Typed C23 array-backed construction and slot access helpers. */
+#define CircleArray_of(T, radius) CircleArray_3((radius), 0u, sizeof(T))
+#define CircleArray_at(self, gx, gy) ((any) CircleArray_slotGrid((self), (gx), (gy)))
+#define CircleArray_atOffset(self, dx, dy) ((any) CircleArray_slotOffset((self), (dx), (dy)))
+
+#define CircleArray_putGrid(self, gx, gy, val)                                  \
+    ({                                                                          \
+        auto _vex_ca_pg_v = (val);                                              \
+        CircleArray *_vex_ca_pg_s = (self);                                     \
+        (_vex_ca_pg_s                                                           \
+         && sizeof(_vex_ca_pg_v) == Collection_stride((Collection*) _vex_ca_pg_s)) \
+            ? CircleArray_setGrid(_vex_ca_pg_s, (gx), (gy), &_vex_ca_pg_v)      \
+            : false;                                                            \
+    })
+
+#define CircleArray_putOffset(self, dx, dy, val)                                \
+    ({                                                                          \
+        auto _vex_ca_po_v = (val);                                              \
+        CircleArray *_vex_ca_po_s = (self);                                     \
+        (_vex_ca_po_s                                                           \
+         && sizeof(_vex_ca_po_v) == Collection_stride((Collection*) _vex_ca_po_s)) \
+            ? CircleArray_setOffset(_vex_ca_po_s, (dx), (dy), &_vex_ca_po_v)    \
+            : false;                                                            \
+    })
+
+#define CircleArray_getGridAs(self, gx, gy, T)                                  \
+    ({                                                                          \
+        typeof_unqual(T) _vex_ca_gg_out;                                        \
+        memset(&_vex_ca_gg_out, 0, sizeof(_vex_ca_gg_out));                     \
+        const CircleArray *_vex_ca_gg_s = (self);                               \
+        if(_vex_ca_gg_s                                                         \
+           && sizeof(_vex_ca_gg_out) == Collection_stride((Collection*) _vex_ca_gg_s)) \
+            (discard) CircleArray_getGrid(&_vex_ca_gg_out, _vex_ca_gg_s, (gx), (gy)); \
+        _vex_ca_gg_out;                                                         \
+    })
+
+#define CircleArray_getOffsetAs(self, dx, dy, T)                                \
+    ({                                                                          \
+        typeof_unqual(T) _vex_ca_go_out;                                        \
+        memset(&_vex_ca_go_out, 0, sizeof(_vex_ca_go_out));                     \
+        const CircleArray *_vex_ca_go_s = (self);                               \
+        if(_vex_ca_go_s                                                         \
+           && sizeof(_vex_ca_go_out) == Collection_stride((Collection*) _vex_ca_go_s)) \
+            (discard) CircleArray_getOffset(&_vex_ca_go_out, _vex_ca_go_s, (dx), (dy)); \
+        _vex_ca_go_out;                                                         \
+    })
+
 #endif

@@ -46,6 +46,7 @@ bytes SparseSet_count(SparseSet *set);
 u64 SparseSet_exhaustionCount(const SparseSet *set);
 bytes SparseSet_capacity(SparseSet *set);
 bytes SparseSet_maxEntities(SparseSet *set);
+bytes SparseSet_elementStride(const SparseSet *set);
 
 bool SparseSet_contains(SparseSet *set, i32 entityId);
 
@@ -72,5 +73,39 @@ const u8 *SparseSet_denseData(SparseSet *set);
 
 
 #define SparseSet(...) CONSTRUCTOR_DISPATCH(SparseSet, __VA_ARGS__)
+
+/** Typed C23 array-backed construction and component helpers. */
+#define SparseSet_of(T, capacity, maxEntities) SparseSet_3((capacity), (maxEntities), sizeof(T))
+#define SparseSet_at(set, entityId) ((any) SparseSet_get((set), (entityId)))
+
+#define SparseSet_put(set, entityId, val)                                       \
+    ({                                                                          \
+        auto _vex_ss_put_v = (val);                                             \
+        SparseSet *_vex_ss_put_s = (set);                                       \
+        bool _vex_ss_put_ok = false;                                            \
+        if(_vex_ss_put_s                                                        \
+           && sizeof(_vex_ss_put_v) == SparseSet_elementStride(_vex_ss_put_s)) { \
+            u8 *_vex_ss_slot = SparseSet_add(_vex_ss_put_s, (entityId));        \
+            if(_vex_ss_slot) {                                                  \
+                memcpy(_vex_ss_slot, &_vex_ss_put_v, sizeof(_vex_ss_put_v));    \
+                _vex_ss_put_ok = true;                                          \
+            }                                                                   \
+        }                                                                       \
+        _vex_ss_put_ok;                                                         \
+    })
+
+#define SparseSet_getAs(set, entityId, T)                                       \
+    ({                                                                          \
+        typeof_unqual(T) _vex_ss_ga_out;                                        \
+        memset(&_vex_ss_ga_out, 0, sizeof(_vex_ss_ga_out));                     \
+        SparseSet *_vex_ss_ga_s = (set);                                        \
+        if(_vex_ss_ga_s                                                         \
+           && sizeof(_vex_ss_ga_out) == SparseSet_elementStride(_vex_ss_ga_s)) { \
+            u8 *_vex_ss_slot = SparseSet_get(_vex_ss_ga_s, (entityId));         \
+            if(_vex_ss_slot)                                                    \
+                memcpy(&_vex_ss_ga_out, _vex_ss_slot, sizeof(_vex_ss_ga_out));  \
+        }                                                                       \
+        _vex_ss_ga_out;                                                         \
+    })
 
 #endif

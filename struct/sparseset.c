@@ -28,17 +28,14 @@
  * ============================================================================
  * the SparseSet class, ported from struct/SparseSet.java.
  *
- * STRUCT FIELDS (Mirroring struct/sparseset.h):
- * ----------------------------------------------------------------------------
- *   SparseSet {
- *     i32 capacity; // dense/data capacity
- *     i32 maxEntities; // sparse array length
- *     i32 count; // live entries
- *     i32 stride; // component stride (0 = set only)
- *     i32 *dense; // dense[i] = entity id
- *     i32 *sparse; // sparse[entity] = dense index, -1 = absent
- *     u8 *data; // component data, capacity * stride Bytes
- *   }
+ * --FIELDS-------------------------------
+ *   i32 capacity        dense/data capacity
+ *   i32 maxEntities     sparse array length
+ *   i32 count           live entries
+ *   i32 stride          component stride (0 = set only)
+ *   i32 *dense          dense[i] = entity id
+ *   i32 *sparse         sparse[entity] = dense index, -1 = absent
+ *   u8 *data            component data, capacity * stride Bytes
  *
  * FUNCTION REGISTRY:
  * ----------------------------------------------------------------------------
@@ -239,10 +236,20 @@ bytes SparseSet_capacity(SparseSet *set) {
     return (bytes)SparseSet_capacityRaw(set);
 }
 
-bytes SparseSet_maxEntities(SparseSet *set) {
-    if (!set)
+bytes SparseSet_maxEntities(SparseSet *set)
+{
+    if(!set)
         return 0;
-    return (bytes)SparseSet_maxEntitiesRaw(set);
+
+    return (bytes) SparseSet_maxEntitiesRaw(set);
+}
+
+bytes SparseSet_elementStride(const SparseSet *set)
+{
+    if(!set)
+        return 0;
+
+    return (bytes) SparseSet_stride(set);
 }
 
 bool SparseSet_contains(SparseSet *set, i32 entityId) {
