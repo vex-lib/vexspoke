@@ -110,7 +110,7 @@ static inline string Class_name(const Class *s)
 static bool ensureMethods(Class *self) {
     if (Class_methods(self))
         return true;
-    ChunkedList *methods = ChunkedList(ID_REFLECT_METHOD, (u32) sizeof(Method), CHUNKED_LIST_TWO_LAYER_DEFAULT);
+    ChunkedList *methods = (ChunkedList*) RadixList(Method, RADIX_LIST_TWO_LAYER_DEFAULT);
     if (!methods)
         return false;
     Class_setMethods(self, methods);

@@ -96,7 +96,7 @@ static inline fn Struct_setSizeRaw(Struct *s, u32 v)
 static bool ensureFields(Struct *self) {
     if (Struct_fields(self))
         return true;
-    ChunkedList *fields = ChunkedList(ID_REFLECT_FIELD, (u32) sizeof(Field), CHUNKED_LIST_TWO_LAYER_DEFAULT);
+    ChunkedList *fields = (ChunkedList*) RadixList(Field, RADIX_LIST_TWO_LAYER_DEFAULT);
     if (!fields)
         return false;
     Struct_setFields(self, fields);
