@@ -104,6 +104,7 @@
 #include "time/calendar.h"
 #include "time/datetime.h"
 #include "time/clock.h"
+#include "time/timer.h"
 #include "search/find.h"
 #include "search/calc.h"
 #include "search/spotlight.h"
@@ -11058,6 +11059,110 @@ static i32 suite_time() {
 }
 #undef CHECK
 
+/** Suite: timer (nanosecond Clock seqlock, NanoTime unix/elapsed, threaded Timer). */
+static i32 s_timer_g_failures = 0;
+static au64 s_timer_ticks = 0ULL;
+static atomic_bool s_timer_park_after_three = false;
+
+#define CHECK(cond)                                                        \
+    do {                                                                   \
+        if (!(cond)) {                                                     \
+            print("FAIL ", __FILE__, ":", __LINE__, " ", #cond);          \
+            s_timer_g_failures++;                                          \
+        }                                                                  \
+    } while (0)
+
+static bool timerTestTick(Timer *timer, d64 dtSeconds, u64 tickIndex, any userdata)
+{
+    (discard) timer;
+    (discard) dtSeconds;
+    (discard) userdata;
+    atomic_store_explicit(&s_timer_ticks, tickIndex, memory_order_release);
+    if (atomic_load_explicit(&s_timer_park_after_three, memory_order_acquire) && tickIndex >= 3ULL)
+        return false;
+
+    return true;
+}
+
+static i32 suite_timer()
+{
+    s_timer_g_failures = 0;
+    atomic_store_explicit(&s_timer_ticks, 0ULL, memory_order_release);
+    atomic_store_explicit(&s_timer_park_after_three, false, memory_order_release);
+
+    NanoTime_init();
+    CHECK(NanoTime_unixMillis() > 1700000000000ULL);
+    CHECK(NanoTime_elapsedNanos() > 0ULL);
+    CHECK(NanoTime_elapsedSeconds() >= 0.0);
+
+    Clock clk = Clock();
+    Clock_setTimeScale(&clk, NAN);
+    CHECK(Clock_timeScale(&clk) == 1.0);
+    Clock_setTimeScale(&clk, INFINITY);
+    CHECK(Clock_timeScale(&clk) == 1.0);
+    Clock_setTimeScale(&clk, -2.0);
+    CHECK(Clock_timeScale(&clk) == 1.0);
+
+    Clock_setTimeScale(&clk, 0.25);
+    struct timespec shortWait = { 0, 2000000 };
+    u64 v0 = Clock_virtualNanos(&clk);
+    nanosleep(&shortWait, nullptr);
+    u64 v1 = Clock_virtualNanos(&clk);
+    CHECK(v1 > v0);
+    CHECK(Clock_virtualSeconds(&clk) > 0.0);
+    CHECK(Clock_stepNanos(&clk) > 0ULL);
+
+    Timer *t = Timer(200.0, timerTestTick, nullptr);
+    CHECK(t != nullptr);
+    CHECK(!Timer_isRunning(t));
+    CHECK(Timer_rateHz(t) == 200.0);
+    CHECK(Timer_clock(t) != nullptr);
+    CHECK(Timer_start(t));
+    CHECK(Timer_isRunning(t));
+
+    struct timespec wait30ms = { 0, 30000000 };
+    nanosleep(&wait30ms, nullptr);
+    u64 ticksRunning = atomic_load_explicit(&s_timer_ticks, memory_order_acquire);
+    CHECK(ticksRunning >= 2ULL);
+    CHECK(Timer_tickCount(t) >= 2ULL);
+    CHECK(Clock_virtualNanos(Timer_clockConst(t)) > 0ULL);
+
+    Timer_setPaused(t, true);
+    CHECK(Timer_isPaused(t));
+    nanosleep(&wait30ms, nullptr);
+    u64 ticksPaused = atomic_load_explicit(&s_timer_ticks, memory_order_acquire);
+    nanosleep(&wait30ms, nullptr);
+    CHECK(atomic_load_explicit(&s_timer_ticks, memory_order_acquire) == ticksPaused);
+
+    Timer_setPaused(t, false);
+    nanosleep(&wait30ms, nullptr);
+    CHECK(atomic_load_explicit(&s_timer_ticks, memory_order_acquire) > ticksPaused);
+
+    Timer_stop(t);
+    CHECK(!Timer_isRunning(t));
+    Timer_destroy(t);
+
+    atomic_store_explicit(&s_timer_ticks, 0ULL, memory_order_release);
+    atomic_store_explicit(&s_timer_park_after_three, true, memory_order_release);
+    Timer *park = Timer(250.0, timerTestTick, nullptr);
+    CHECK(park != nullptr && Timer_start(park));
+    nanosleep(&wait30ms, nullptr);
+    CHECK(atomic_load_explicit(&s_timer_ticks, memory_order_acquire) == 3ULL);
+    nanosleep(&wait30ms, nullptr);
+    CHECK(atomic_load_explicit(&s_timer_ticks, memory_order_acquire) == 3ULL);
+    Timer_wake(park);
+    nanosleep(&wait30ms, nullptr);
+    CHECK(atomic_load_explicit(&s_timer_ticks, memory_order_acquire) >= 4ULL);
+    Timer_destroy(park);
+
+    if (s_timer_g_failures == 0)
+        print("timer_test: all checks passed");
+    else
+        print("timer_test: ", s_timer_g_failures, " FAILURES");
+    return s_timer_g_failures == 0 ? 0 : 1;
+}
+#undef CHECK
+
 /** Suite: find (from search/find_test.c). */
 /**
  * vexspoke/test/search/find_test.c, owner test for search/find.
@@ -14345,6 +14450,7 @@ i32 main(i32 argc, utf8 **argv) {
         { "datetime", suite_datetime },
         { "nanotime", suite_nanotime },
         { "time", suite_time },
+        { "timer", suite_timer },
         { "find", suite_find },
         { "search_calc", suite_search_calc },
         { "spotlight", suite_spotlight },
