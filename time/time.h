@@ -2,9 +2,9 @@
 #define TIME_TIME_H
 
 /**
- * time/time.h, THE time directory header.
+ * time/time.h -- THE time directory header.
  * One include for the time/clock surface: calendar, clock, datetime,
- * nanotime.
+ * nanotime, and timer.
  * Sub-headers stay includable individually; this header is the door engine
  * code uses.
  */
@@ -14,5 +14,6 @@
 #include "time/calendar.h"
 #include "time/datetime.h"
 #include "time/nanotime.h"
+#include "time/timer.h"
 
-#endif /** TIME_TIME_H */
+#endif

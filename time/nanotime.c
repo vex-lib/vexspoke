@@ -1,12 +1,3 @@
-/**
- * time/nanotime.c, the monotonic clock (Legacy: time/NanoTime.java).
- *
- * CLOCK_MONOTONIC_RAW is the raw hardware counter, unslewed by NTP, the
- * closest thing to System.nanoTime(). The epoch is captured once; every
- * consumer derives "time since engine start" from the same anchor so
- * timestamps from different threads stay comparable.
- */
-
 #include "vex.h"
 #include "time/nanotime.h"
 
@@ -15,145 +6,214 @@
 ;;DEFINITION
 /**
  * ============================================================================
- * DEFINITION: Nanotime
+ * DEFINITION: NanoTime
  * ============================================================================
- * The monotonic clock (Legacy: time/NanoTime.java). CLOCK_MONOTONIC_RAW is
- * the raw hardware counter, unslewed by NTP, the closest thing to
- * System.nanoTime(). The epoch is captured once by NanoTime_init; every
- * consumer derives "time since engine start" from the same anchor so
- * timestamps from different threads stay comparable. NanoTimer is a
- * caller-owned tickable timer accumulating scaled delta and total time.
+ * Monotonic hardware time, Unix wall-clock milliseconds, and process-wide
+ * atomic application-start epoch for vexspoke. CLOCK_MONOTONIC_RAW backs all
+ * delta and elapsed measurements so NTP slew never moves time backwards.
+ * NanoTimer is a caller-owned synchronous tickable accumulator that can apply
+ * a Clock's pause and timeScale state.
  * ============================================================================
  */
 
 ;;OVERVIEW
 /**
  * ============================================================================
- * CLASS: Nanotime (time/nanotime.c)
+ * CLASS: NanoTime (time/nanotime.c)
  * ============================================================================
- * the monotonic clock (Legacy: time/NanoTime.java).
+ * Monotonic and wall-clock time readers plus synchronous NanoTimer.
  *
- * STRUCT FIELDS (Mirroring time/nanotime.h):
- * ----------------------------------------------------------------------------
- *   NanoTimer {
- *     u64 startNanos; // nanosecond timestamp
- *     u64 lastNanos; // nanosecond timestamp
- *     u64 currentNanos; // nanosecond timestamp
- *     d64 deltaTime; // seconds, Clock-scaled
- *     d64 totalTime; // seconds, accumulated scaled
- *   }
+ * --FIELDS-------------------------------
+ * private  _Atomic u64 s_startNanos       process-wide monotonic start epoch
+ * private  _Atomic u32 s_started          0 = uninitialized, 1 = initializing, 2 = ready
  *
- * FUNCTION REGISTRY:
- * ----------------------------------------------------------------------------
- * Constructors:
- *   - NanoTime_init()
+ * --FUNCTIONS----------------------------
+ * public   NanoTime_init()                captures engine epoch atomically
+ * public   NanoTime_now()                 raw monotonic nanoseconds
+ * public   NanoTime_unixMillis()          Unix wall-clock milliseconds
+ * public   NanoTime_startNanos()          captured monotonic start epoch
+ * public   NanoTime_elapsedNanos()        nanos since NanoTime_init
+ * public   NanoTime_elapsedMillis()       millis since NanoTime_init
+ * public   NanoTime_elapsedSeconds()      seconds since NanoTime_init
+ * public   NanoTimer_reset(...)           anchors NanoTimer at now
+ * public   NanoTimer_tick(...)            rolls unscaled delta
+ * public   NanoTimer_tickWithClock(...)   rolls Clock-scaled delta
  *
- * Core Functions:
- *   - NanoTime_now()
- *   - NanoTime_startNanos()
- *   - NanoTime_elapsedNanos()
- *   - NanoTimer_reset(timer)
- *   - NanoTimer_tick(timer)
- *   - NanoTimer_tickWithClock(timer, clock)
- *   - NanoTimer_deltaTime(timer)
- *   - NanoTimer_totalTime(timer)
- *   - NanoTimer_deltaNanos(timer)
- *   - NanoTimer_elapsedNanosOf(timer)
+ * --GETTERS------------------------------
+ * public   NanoTimer_deltaTime(...)       last scaled delta seconds
+ * public   NanoTimer_totalTime(...)       cumulative scaled seconds
+ * public   NanoTimer_deltaNanos(...)      last raw monotonic delta nanos
+ * public   NanoTimer_elapsedNanosOf(...)  raw monotonic nanos since reset
  * ============================================================================
  */
 
-
-
 ;;GETTER
-static inline u64 NanoTimer_currentNanos(const NanoTimer *s)
+static u64 NanoTimer_currentNanos(const NanoTimer *s)
 {
+    if (!s)
+        return 0ULL;
+
     return (*s).currentNanos;
 }
+
 ;;SETTER
-static inline fn NanoTimer_setCurrentNanos(NanoTimer *s, u64 v)
+static fn NanoTimer_setCurrentNanos(NanoTimer *s, u64 v)
 {
+    if (!s)
+        return;
+
     (*s).currentNanos = v;
 }
+
 ;;GETTER
-static inline d64 NanoTimer_deltaTimeRaw(const NanoTimer *s)
+static d64 NanoTimer_deltaTimeRaw(const NanoTimer *s)
 {
+    if (!s)
+        return 0.0;
+
     return (*s).deltaTime;
 }
+
 ;;SETTER
-static inline fn NanoTimer_setDeltaTime(NanoTimer *s, d64 v)
+static fn NanoTimer_setDeltaTime(NanoTimer *s, d64 v)
 {
+    if (!s)
+        return;
+
     (*s).deltaTime = v;
 }
+
 ;;GETTER
-static inline u64 NanoTimer_lastNanos(const NanoTimer *s)
+static u64 NanoTimer_lastNanos(const NanoTimer *s)
 {
+    if (!s)
+        return 0ULL;
+
     return (*s).lastNanos;
 }
+
 ;;SETTER
-static inline fn NanoTimer_setLastNanos(NanoTimer *s, u64 v)
+static fn NanoTimer_setLastNanos(NanoTimer *s, u64 v)
 {
+    if (!s)
+        return;
+
     (*s).lastNanos = v;
 }
+
 ;;GETTER
-static inline u64 NanoTimer_startNanos(const NanoTimer *s)
+static u64 NanoTimer_startNanos(const NanoTimer *s)
 {
+    if (!s)
+        return 0ULL;
+
     return (*s).startNanos;
 }
+
 ;;SETTER
-static inline fn NanoTimer_setStartNanos(NanoTimer *s, u64 v)
+static fn NanoTimer_setStartNanos(NanoTimer *s, u64 v)
 {
+    if (!s)
+        return;
+
     (*s).startNanos = v;
 }
+
 ;;GETTER
-static inline d64 NanoTimer_totalTimeRaw(const NanoTimer *s)
+static d64 NanoTimer_totalTimeRaw(const NanoTimer *s)
 {
+    if (!s)
+        return 0.0;
+
     return (*s).totalTime;
 }
+
 ;;SETTER
-static inline fn NanoTimer_setTotalTime(NanoTimer *s, d64 v)
+static fn NanoTimer_setTotalTime(NanoTimer *s, d64 v)
 {
+    if (!s)
+        return;
+
     (*s).totalTime = v;
 }
 
-/** little conflicted.. would need this to be localthread variable to ensure thread safety */
-static u64 s_startNanos = 0;
-static i32 s_started = 0;
+static _Atomic u64 s_startNanos = 0ULL;
+static _Atomic u32 s_started = 0u;
 
-static u64 nanoTime() {
+static u64 nanoTimeRead()
+{
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
-    return (u64)ts.tv_sec * 1000000000ULL + (u64)ts.tv_nsec;
+    return (u64) ts.tv_sec * 1000000000ULL + (u64) ts.tv_nsec;
 }
 
-fn NanoTime_init() {
-    if (s_started)
+fn NanoTime_init()
+{
+    u32 state = atomic_load_explicit(&s_started, memory_order_acquire);
+    if (state == 2u)
         return;
-    s_startNanos = nanoTime();
-    s_started = 1;
+
+    u32 expected = 0u;
+    if (atomic_compare_exchange_strong_explicit(
+            &s_started, &expected, 1u, memory_order_acq_rel, memory_order_acquire)) {
+        atomic_store_explicit(&s_startNanos, nanoTimeRead(), memory_order_release);
+        atomic_store_explicit(&s_started, 2u, memory_order_release);
+        return;
+    }
+
+    while (atomic_load_explicit(&s_started, memory_order_acquire) != 2u) {
+    }
 }
 
-u64 NanoTime_startNanos() {
-    return s_startNanos;
+u64 NanoTime_startNanos()
+{
+    if (atomic_load_explicit(&s_started, memory_order_acquire) != 2u)
+        return 0ULL;
+
+    return atomic_load_explicit(&s_startNanos, memory_order_acquire);
 }
 
-/**
- * Raw reading only, pure function of the clock, no shared state involved
- * (the init-race concern lives in the epoch accessors below, not here).
- */
-u64 NanoTime_now() {
-    return nanoTime();
+u64 NanoTime_now()
+{
+    return nanoTimeRead();
 }
 
-u64 NanoTime_elapsedNanos() {
-    if (!s_started)
-        return 0;
-    return nanoTime() - s_startNanos;
+u64 NanoTime_unixMillis()
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    return (u64) ts.tv_sec * 1000ULL + (u64) ts.tv_nsec / 1000000ULL;
 }
 
-/** --- Tickable timer (Legacy: NanoTime.allocate/tick) --- */
+u64 NanoTime_elapsedNanos()
+{
+    if (atomic_load_explicit(&s_started, memory_order_acquire) != 2u)
+        return 0ULL;
 
-fn NanoTimer_reset(NanoTimer *timer) {
-    u64 now = nanoTime();
+    u64 now = nanoTimeRead();
+    u64 start = atomic_load_explicit(&s_startNanos, memory_order_acquire);
+    if (now <= start)
+        return 0ULL;
+
+    return now - start;
+}
+
+u64 NanoTime_elapsedMillis()
+{
+    return NanoTime_elapsedNanos() / 1000000ULL;
+}
+
+d64 NanoTime_elapsedSeconds()
+{
+    return (d64) NanoTime_elapsedNanos() / 1000000000.0;
+}
+
+fn NanoTimer_reset(NanoTimer *timer)
+{
+    if (!timer)
+        return;
+
+    u64 now = nanoTimeRead();
     NanoTimer_setStartNanos(timer, now);
     NanoTimer_setLastNanos(timer, now);
     NanoTimer_setCurrentNanos(timer, now);
@@ -161,14 +221,19 @@ fn NanoTimer_reset(NanoTimer *timer) {
     NanoTimer_setTotalTime(timer, 0.0);
 }
 
-fn NanoTimer_tickWithClock(NanoTimer *timer, const Clock *clock) {
-    u64 now = nanoTime();
+fn NanoTimer_tickWithClock(NanoTimer *timer, const Clock *clock)
+{
+    if (!timer)
+        return;
+
+    u64 now = nanoTimeRead();
     u64 current = NanoTimer_currentNanos(timer);
 
     NanoTimer_setLastNanos(timer, current);
     NanoTimer_setCurrentNanos(timer, now);
 
-    d64 realDeltaSec = (d64)(now - current) / 1000000000.0;
+    u64 rawDelta = now > current ? (now - current) : 0ULL;
+    d64 realDeltaSec = (d64) rawDelta / 1000000000.0;
 
     d64 scale = 1.0;
     if (clock) {
@@ -180,25 +245,40 @@ fn NanoTimer_tickWithClock(NanoTimer *timer, const Clock *clock) {
 
     d64 scaledDeltaSec = realDeltaSec * scale;
     NanoTimer_setDeltaTime(timer, scaledDeltaSec);
-    NanoTimer_setTotalTime(timer, NanoTimer_totalTimeRaw(timer) + (scaledDeltaSec));
+    NanoTimer_setTotalTime(timer, NanoTimer_totalTimeRaw(timer) + scaledDeltaSec);
 }
 
-fn NanoTimer_tick(NanoTimer *timer) {
+fn NanoTimer_tick(NanoTimer *timer)
+{
     NanoTimer_tickWithClock(timer, nullptr);
 }
 
-d64 NanoTimer_deltaTime(const NanoTimer *timer) {
+d64 NanoTimer_deltaTime(const NanoTimer *timer)
+{
     return NanoTimer_deltaTimeRaw(timer);
 }
 
-d64 NanoTimer_totalTime(const NanoTimer *timer) {
+d64 NanoTimer_totalTime(const NanoTimer *timer)
+{
     return NanoTimer_totalTimeRaw(timer);
 }
 
-u64 NanoTimer_deltaNanos(const NanoTimer *timer) {
-    return NanoTimer_currentNanos(timer) - NanoTimer_lastNanos(timer);
+u64 NanoTimer_deltaNanos(const NanoTimer *timer)
+{
+    if (!timer)
+        return 0ULL;
+
+    u64 cur = NanoTimer_currentNanos(timer);
+    u64 last = NanoTimer_lastNanos(timer);
+    return cur > last ? (cur - last) : 0ULL;
 }
 
-u64 NanoTimer_elapsedNanosOf(const NanoTimer *timer) {
-    return NanoTimer_currentNanos(timer) - NanoTimer_startNanos(timer);
+u64 NanoTimer_elapsedNanosOf(const NanoTimer *timer)
+{
+    if (!timer)
+        return 0ULL;
+
+    u64 cur = NanoTimer_currentNanos(timer);
+    u64 start = NanoTimer_startNanos(timer);
+    return cur > start ? (cur - start) : 0ULL;
 }

@@ -1,15 +1,9 @@
-/**
- * time/clock.c, the virtual clock (Legacy: time/Clock.java port).
- *
- * tick() is the whole idea: elapsedReal * timeScale accrues into the virtual
- * timeline, and pause freezes accrual while still advancing the real reading
- * , so unpausing never dumps a backlog of phantom milliseconds into the
- * simulation.
- */
-
 #include "vex.h"
 #include "time/clock.h"
 
+#include <math.h>
+#include <sched.h>
+#include <string.h>
 #include <time.h>
 
 ;;DEFINITION
@@ -17,14 +11,12 @@
  * ============================================================================
  * DEFINITION: Clock
  * ============================================================================
- * The virtual clock (Legacy: time/Clock.java): tick() accrues
- * elapsedReal * timeScale into the virtual timeline, and pause freezes
- * accrual while the real reading keeps advancing, so unpausing never dumps
- * a backlog of phantom milliseconds into the simulation. Accrual reads a
- * monotonic clock; the baseRealMillis anchor uses the realtime clock for
- * informational wall time. Clock is a value struct returned by Clock()
- * and mutated in place by pointer; reset re-anchors both readings and zeroes
- * the virtual timeline.
+ * Nanosecond virtual clock for vexspoke and every upper tier (datamosh, meld,
+ * ramon, graphvex/window, darling). Accrues monotonic hardware nanoseconds
+ * scaled by timeScale into a virtual timeline, with pause freezing accrual
+ * while advancing the real anchor so resuming never jumps. Uses a seqlock
+ * sequence counter so concurrent readers on any thread observe a consistent
+ * snapshot with zero mutex contention.
  * ============================================================================
  */
 
@@ -33,155 +25,401 @@
  * ============================================================================
  * CLASS: Clock (time/clock.c)
  * ============================================================================
- * the virtual clock (Legacy: time/Clock.java).
+ * Value-type virtual timeline guarded by an atomic seqlock.
  *
- * STRUCT FIELDS (Mirroring time/clock.h):
- * ----------------------------------------------------------------------------
- *   Clock {
- *     d64 timeScale; // default 1.0
- *     u64 baseRealMillis; // wall anchor at create/reset (informational)
- *     u64 lastTickRealMillis; // previous tick's real reading
- *     u64 virtualTimeMillis; // accumulated scaled time
- *     bool paused; // frozen when true
- *   }
+ * --FIELDS-------------------------------
+ * private  au64        seq                seqlock sequence counter
+ * private  d64         timeScale          elapsed real-time multiplier (>= 0.0)
+ * private  u64         baseRealMillis     Unix wall anchor at create/reset
+ * private  u64         lastTickRealNanos  last monotonic nanosecond reading
+ * private  u64         virtualTimeNanos   accumulated scaled virtual nanos
+ * private  bool        paused             freezes accrual when true
  *
- * FUNCTION REGISTRY:
- * ----------------------------------------------------------------------------
- * Constructors:
- *   - Clock()
+ * --CONSTRUCTORS-------------------------
+ * public   Clock_0()                      anchored at now, scale 1.0, unpaused
  *
- * Core Functions:
- *   - Clock_tick(clock)
- *   - Clock_timeScale(clock)
- *   - Clock_virtualTimeMillis(clock)
- *   - Clock_reset(clock)
+ * --FUNCTIONS----------------------------
+ * public   Clock_tick(...)                accrues scaled elapsed nanos
+ * public   Clock_stepNanos(...)           accrues and returns delta nanos
+ * public   Clock_stepSeconds(...)         accrues and returns delta seconds
+ * public   Clock_reset(...)               zeroes virtual time and re-anchors
  *
- * Setters:
- *   - Clock_setTimeScale(clock, scale)
- *   - Clock_setPaused(clock, paused)
+ * --GETTERS------------------------------
+ * public   Clock_timeScale(...)           current timeScale multiplier
+ * public   Clock_isPaused(...)            current pause flag
+ * public   Clock_virtualTimeMillis(...)   ticked virtual milliseconds
+ * public   Clock_virtualNanos(...)        lock-free continuous virtual nanos
+ * public   Clock_virtualSeconds(...)      lock-free continuous virtual seconds
+ * public   Clock_baseRealMillis(...)      Unix wall anchor milliseconds
  *
- * Getters:
- *   - Clock_isPaused(clock)
+ * --SETTERS------------------------------
+ * public   Clock_setTimeScale(...)        flushes then updates timeScale
+ * public   Clock_setPaused(...)           flushes then updates paused flag
  * ============================================================================
  */
 
+;;GETTER
+static au64 *Clock_seqPtr(Clock *s)
+{
+    if (!s)
+        return nullptr;
 
+    return &(*s).seq;
+}
+
+;;GETTER
+static const au64 *Clock_seqConstPtr(const Clock *s)
+{
+    if (!s)
+        return nullptr;
+
+    return &(*s).seq;
+}
+
+;;GETTER
+static u64 Clock_baseRealMillisRaw(const Clock *s)
+{
+    if (!s)
+        return 0ULL;
+
+    return (*s).baseRealMillis;
+}
 
 ;;SETTER
-static inline fn Clock_setBaseRealMillis(Clock *s, u64 v)
+static fn Clock_setBaseRealMillis(Clock *s, u64 v)
 {
+    if (!s)
+        return;
+
     (*s).baseRealMillis = v;
 }
+
 ;;GETTER
-static inline u64 Clock_lastTickRealMillis(const Clock *s)
+static u64 Clock_lastTickRealNanosRaw(const Clock *s)
 {
-    return (*s).lastTickRealMillis;
+    if (!s)
+        return 0ULL;
+
+    return (*s).lastTickRealNanos;
 }
+
 ;;SETTER
-static inline fn Clock_setLastTickRealMillis(Clock *s, u64 v)
+static fn Clock_setLastTickRealNanos(Clock *s, u64 v)
 {
-    (*s).lastTickRealMillis = v;
+    if (!s)
+        return;
+
+    (*s).lastTickRealNanos = v;
 }
+
 ;;GETTER
-static inline bool Clock_pausedRaw(const Clock *s)
+static u64 Clock_virtualTimeNanosRaw(const Clock *s)
 {
+    if (!s)
+        return 0ULL;
+
+    return (*s).virtualTimeNanos;
+}
+
+;;SETTER
+static fn Clock_setVirtualTimeNanos(Clock *s, u64 v)
+{
+    if (!s)
+        return;
+
+    (*s).virtualTimeNanos = v;
+}
+
+;;GETTER
+static bool Clock_pausedRaw(const Clock *s)
+{
+    if (!s)
+        return false;
+
     return (*s).paused;
 }
+
 ;;SETTER
-static inline fn Clock_setPausedRaw(Clock *s, bool v)
+static fn Clock_setPausedRaw(Clock *s, bool v)
 {
+    if (!s)
+        return;
+
     (*s).paused = v;
 }
+
 ;;GETTER
-static inline d64 Clock_timeScaleRaw(const Clock *s)
+static d64 Clock_timeScaleRaw(const Clock *s)
 {
+    if (!s)
+        return 0.0;
+
     return (*s).timeScale;
 }
+
 ;;SETTER
-static inline fn Clock_setTimeScaleRaw(Clock *s, d64 v)
+static fn Clock_setTimeScaleRaw(Clock *s, d64 v)
 {
+    if (!s)
+        return;
+
     (*s).timeScale = v;
 }
-;;GETTER
-static inline u64 Clock_virtualTimeMillisRaw(const Clock *s)
-{
-    return (*s).virtualTimeMillis;
-}
-;;SETTER
-static inline fn Clock_setVirtualTimeMillis(Clock *s, u64 v)
-{
-    (*s).virtualTimeMillis = v;
-}
 
-/**
- * Wall-clock millis (legacy used System.currentTimeMillis(); kept for the
- * informational base anchor).
- */
-static u64 currentTimeMillis() {
+static u64 clockWallMillis()
+{
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
-    return (u64)ts.tv_sec * 1000ULL + (u64)ts.tv_nsec / 1000000ULL;
+    return (u64) ts.tv_sec * 1000ULL + (u64) ts.tv_nsec / 1000000ULL;
 }
 
-/** Monotonic millis for the accrual side. */
-static u64 monoMillis() {
+static u64 clockMonoNanos()
+{
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC_RAW, &ts);
-    return (u64)ts.tv_sec * 1000ULL + (u64)ts.tv_nsec / 1000000ULL;
+    return (u64) ts.tv_sec * 1000000000ULL + (u64) ts.tv_nsec;
 }
 
-/** Returns a value-initialized clock anchored to current real and monotonic time. */
-Clock Clock_0() {
+static u64 clockWriteBegin(Clock *clock)
+{
+    au64 *seq = Clock_seqPtr(clock);
+    u64 cur = atomic_load_explicit(seq, memory_order_relaxed);
+    while ((cur & 1ULL) != 0ULL ||
+           !atomic_compare_exchange_weak_explicit(
+               seq, &cur, cur + 1ULL, memory_order_acquire, memory_order_relaxed)) {
+        sched_yield();
+        cur = atomic_load_explicit(seq, memory_order_relaxed);
+    }
+    atomic_thread_fence(memory_order_release);
+    return cur + 1ULL;
+}
+
+static fn clockWriteEnd(Clock *clock, u64 oddSeq)
+{
+    atomic_store_explicit(Clock_seqPtr(clock), oddSeq + 1ULL, memory_order_release);
+}
+
+static u64 clockScaleDelta(u64 elapsedRealNanos, d64 scale)
+{
+    if (elapsedRealNanos == 0ULL || !isfinite(scale) || scale <= 0.0)
+        return 0ULL;
+
+    d64 scaled = (d64) elapsedRealNanos * scale;
+    if (!isfinite(scaled) || scaled <= 0.0)
+        return 0ULL;
+
+    if (scaled >= (d64) UINT64_MAX)
+        return UINT64_MAX;
+
+    return (u64) scaled;
+}
+
+static u64 clockAccrueLocked(Clock *clock, u64 now)
+{
+    u64 lastReal = Clock_lastTickRealNanosRaw(clock);
+    u64 elapsedReal = now > lastReal ? (now - lastReal) : 0ULL;
+    Clock_setLastTickRealNanos(clock, now);
+
+    if (Clock_pausedRaw(clock))
+        return 0ULL;
+
+    u64 delta = clockScaleDelta(elapsedReal, Clock_timeScaleRaw(clock));
+    if (delta > 0ULL) {
+        u64 cur = Clock_virtualTimeNanosRaw(clock);
+        if (UINT64_MAX - cur < delta)
+            Clock_setVirtualTimeNanos(clock, UINT64_MAX);
+        else
+            Clock_setVirtualTimeNanos(clock, cur + delta);
+    }
+    return delta;
+}
+
+static fn clockSnapshot(const Clock *clock,
+                        u64 *outVirtualNanos,
+                        u64 *outLastRealNanos,
+                        d64 *outScale,
+                        bool *outPaused,
+                        u64 *outBaseMillis)
+{
+    const au64 *seq = Clock_seqConstPtr(clock);
+    for (;;) {
+        u64 s1 = atomic_load_explicit(seq, memory_order_acquire);
+        if ((s1 & 1ULL) != 0ULL) {
+            sched_yield();
+            continue;
+        }
+
+        u64 vn = Clock_virtualTimeNanosRaw(clock);
+        u64 lr = Clock_lastTickRealNanosRaw(clock);
+        d64 sc = Clock_timeScaleRaw(clock);
+        bool pa = Clock_pausedRaw(clock);
+        u64 bm = Clock_baseRealMillisRaw(clock);
+
+        atomic_thread_fence(memory_order_acquire);
+        u64 s2 = atomic_load_explicit(seq, memory_order_acquire);
+        if (s1 == s2) {
+            if (outVirtualNanos)
+                *outVirtualNanos = vn;
+
+            if (outLastRealNanos)
+                *outLastRealNanos = lr;
+
+            if (outScale)
+                *outScale = sc;
+
+            if (outPaused)
+                *outPaused = pa;
+
+            if (outBaseMillis)
+                *outBaseMillis = bm;
+
+            return;
+        }
+    }
+}
+
+;;CONSTRUCTOR
+Clock Clock_0()
+{
     Clock c;
-    c.timeScale = 1.0;
-    c.baseRealMillis = currentTimeMillis();
-    c.lastTickRealMillis = monoMillis();
-    c.virtualTimeMillis = 0;
-    c.paused = false;
+    memset(&c, 0, sizeof(Clock));
+    atomic_init(Clock_seqPtr(&c), 0ULL);
+    Clock_setTimeScaleRaw(&c, 1.0);
+    Clock_setBaseRealMillis(&c, clockWallMillis());
+    Clock_setLastTickRealNanos(&c, clockMonoNanos());
+    Clock_setVirtualTimeNanos(&c, 0ULL);
+    Clock_setPausedRaw(&c, false);
     return c;
 }
 
-/** Accrues monotonic elapsed milliseconds scaled by timeScale unless paused. */
-fn Clock_tick(Clock *clock) {
-    u64 now = monoMillis();
-    u64 lastReal = Clock_lastTickRealMillis(clock);
-    u64 elapsedReal = now - lastReal;
-    Clock_setLastTickRealMillis(clock, now);
+fn Clock_tick(Clock *clock)
+{
+    if (!clock)
+        return;
 
-    if (!Clock_pausedRaw(clock))
-        Clock_setVirtualTimeMillis(clock, Clock_virtualTimeMillisRaw(clock) + ((u64)((d64)elapsedReal * Clock_timeScaleRaw(clock))));
+    (discard) Clock_stepNanos(clock);
 }
 
-/** Sets the multiplier applied to elapsed real time on subsequent ticks. */
-fn Clock_setTimeScale(Clock *clock, d64 scale) {
+u64 Clock_stepNanos(Clock *clock)
+{
+    if (!clock)
+        return 0ULL;
+
+    u64 now = clockMonoNanos();
+    u64 odd = clockWriteBegin(clock);
+    u64 delta = clockAccrueLocked(clock, now);
+    clockWriteEnd(clock, odd);
+    return delta;
+}
+
+d64 Clock_stepSeconds(Clock *clock)
+{
+    return (d64) Clock_stepNanos(clock) / 1000000000.0;
+}
+
+fn Clock_setTimeScale(Clock *clock, d64 scale)
+{
+    if (!clock || !isfinite(scale) || scale < 0.0)
+        return;
+
+    u64 now = clockMonoNanos();
+    u64 odd = clockWriteBegin(clock);
+    (discard) clockAccrueLocked(clock, now);
     Clock_setTimeScaleRaw(clock, scale);
+    clockWriteEnd(clock, odd);
 }
 
+d64 Clock_timeScale(const Clock *clock)
+{
+    if (!clock)
+        return 0.0;
 
-
-/** Returns the configured elapsed-time multiplier. */
-d64 Clock_timeScale(const Clock *clock) {
-    return Clock_timeScaleRaw(clock);
+    d64 scale = 0.0;
+    clockSnapshot(clock, nullptr, nullptr, &scale, nullptr, nullptr);
+    return scale;
 }
 
-/** Enables or disables virtual-time accrual while ticks continue updating the real anchor. */
-fn Clock_setPaused(Clock *clock, bool paused) {
+fn Clock_setPaused(Clock *clock, bool paused)
+{
+    if (!clock)
+        return;
+
+    u64 now = clockMonoNanos();
+    u64 odd = clockWriteBegin(clock);
+    (discard) clockAccrueLocked(clock, now);
     Clock_setPausedRaw(clock, paused);
+    clockWriteEnd(clock, odd);
 }
 
-/** Reports whether virtual-time accrual is paused. */
-bool Clock_isPaused(const Clock *clock) {
-    return Clock_pausedRaw(clock);
+bool Clock_isPaused(const Clock *clock)
+{
+    if (!clock)
+        return false;
+
+    bool paused = false;
+    clockSnapshot(clock, nullptr, nullptr, nullptr, &paused, nullptr);
+    return paused;
 }
 
-/** Returns accumulated scaled virtual time in milliseconds. */
-u64 Clock_virtualTimeMillis(const Clock *clock) {
-    return Clock_virtualTimeMillisRaw(clock);
+u64 Clock_virtualTimeMillis(const Clock *clock)
+{
+    if (!clock)
+        return 0ULL;
+
+    u64 vn = 0ULL;
+    clockSnapshot(clock, &vn, nullptr, nullptr, nullptr, nullptr);
+    return vn / 1000000ULL;
 }
 
-/** Reanchors real readings and clears accumulated virtual time. */
-fn Clock_reset(Clock *clock) {
-    Clock_setBaseRealMillis(clock, currentTimeMillis());
-    Clock_setLastTickRealMillis(clock, monoMillis());
-    Clock_setVirtualTimeMillis(clock, 0);
+u64 Clock_virtualNanos(const Clock *clock)
+{
+    if (!clock)
+        return 0ULL;
+
+    u64 vn = 0ULL;
+    u64 lr = 0ULL;
+    d64 sc = 1.0;
+    bool paused = false;
+    clockSnapshot(clock, &vn, &lr, &sc, &paused, nullptr);
+    if (paused)
+        return vn;
+
+    u64 now = clockMonoNanos();
+    if (now <= lr)
+        return vn;
+
+    u64 delta = clockScaleDelta(now - lr, sc);
+    if (UINT64_MAX - vn < delta)
+        return UINT64_MAX;
+
+    return vn + delta;
+}
+
+d64 Clock_virtualSeconds(const Clock *clock)
+{
+    return (d64) Clock_virtualNanos(clock) / 1000000000.0;
+}
+
+u64 Clock_baseRealMillis(const Clock *clock)
+{
+    if (!clock)
+        return 0ULL;
+
+    u64 bm = 0ULL;
+    clockSnapshot(clock, nullptr, nullptr, nullptr, nullptr, &bm);
+    return bm;
+}
+
+fn Clock_reset(Clock *clock)
+{
+    if (!clock)
+        return;
+
+    u64 wall = clockWallMillis();
+    u64 mono = clockMonoNanos();
+    u64 odd = clockWriteBegin(clock);
+    Clock_setBaseRealMillis(clock, wall);
+    Clock_setLastTickRealNanos(clock, mono);
+    Clock_setVirtualTimeNanos(clock, 0ULL);
+    clockWriteEnd(clock, odd);
 }

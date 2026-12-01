@@ -2,40 +2,48 @@
 #define TIME_NANOTIME_H
 
 #include "vex.h"
-#include "time/clock.h"
+#include "clock.h"
 
 /**
- * time/nanotime.h, the monotonic clock (Legacy: time/NanoTime.java).
+ * time/nanotime.h -- monotonic clock, Unix wall millis, app-start epoch, and
+ * synchronous NanoTimer.
  *
- * One process-wide engine epoch plus a raw monotonic reader. Everything that
- * timestamps (input events, the Loop, telemetry) goes through here so all
- * nanos are comparable. The legacy called clock_gettime_nsec_np through FFM;
- * in C we just call clock_gettime(CLOCK_MONOTONIC_RAW) directly.
- *
- * Not thread-safe until NanoTime_init() has returned once (Thread 0 bootstraps
- * it before any other thread exists, same assumption the Java static init made).
+ * One process-wide atomic engine epoch plus raw monotonic and wall-clock
+ * readers. Everything that timestamps (input events, loops, telemetry) goes
+ * through here so all readings across threads stay comparable.
  */
 
-/** Capture the engine epoch. Idempotent: later calls are no-ops. */
+/** Capture the process-wide engine epoch atomically. Idempotent. */
 fn NanoTime_init();
 
-/** Raw monotonic nanos (unrelated to the epoch; never goes backwards). */
+/** Raw monotonic nanoseconds (CLOCK_MONOTONIC_RAW, never goes backwards). */
 u64 NanoTime_now();
 
-/** The engine epoch captured at init (0 before init). */
+/** Current Unix wall-clock milliseconds since 1970-01-01T00:00:00Z. */
+u64 NanoTime_unixMillis();
+
+/** Engine start epoch in monotonic nanoseconds (0 before NanoTime_init). */
 u64 NanoTime_startNanos();
 
-/** Nanos since the engine epoch (0 before init). */
+/** Monotonic nanoseconds elapsed since NanoTime_init (0 before init). */
 u64 NanoTime_elapsedNanos();
 
-/**
- * --- Tickable timer (Legacy: NanoTime.allocate/tick) ---
- *
- * A frame-timer accumulator: tick() rolls current into last, computes the
- * real delta, and (optionally) scales it through a Clock so pause/slow-mo
- * shape deltaTime and totalTime exactly like the simulation experienced them.
- */
+/** Monotonic milliseconds elapsed since NanoTime_init (0 before init). */
+u64 NanoTime_elapsedMillis();
 
+/** Monotonic seconds elapsed since NanoTime_init (0.0 before init). */
+d64 NanoTime_elapsedSeconds();
+
+;;CLASSNAME("NanoTimer")
+/**
+ * Synchronous frame-timer accumulator.
+ *
+ * u64 startNanos   - monotonic nanosecond anchor at reset
+ * u64 lastNanos    - previous tick's monotonic nanoseconds
+ * u64 currentNanos - latest tick's monotonic nanoseconds
+ * d64 deltaTime    - latest scaled delta in seconds
+ * d64 totalTime    - cumulative scaled elapsed seconds
+ */
 typedef struct NanoTimer {
     u64 startNanos;
     u64 lastNanos;
@@ -44,19 +52,18 @@ typedef struct NanoTimer {
     d64 totalTime;
 } NanoTimer;
 
-/** Anchor all fields at now; deltas zero. */
+/** Anchors all fields at now with zero deltas. */
 fn NanoTimer_reset(NanoTimer *timer);
 
-/**
- * Roll one frame. With a clock, delta is multiplied by its timeScale and
- * freezes while paused (real reading still advances, no resume jump).
- */
+/** Advances one step using raw monotonic time. */
 fn NanoTimer_tick(NanoTimer *timer);
+
+/** Advances one step scaled by clock (or unscaled if clock is nullptr). */
 fn NanoTimer_tickWithClock(NanoTimer *timer, const Clock *clock);
 
 d64 NanoTimer_deltaTime(const NanoTimer *timer);
 d64 NanoTimer_totalTime(const NanoTimer *timer);
 u64 NanoTimer_deltaNanos(const NanoTimer *timer);
-u64 NanoTimer_elapsedNanosOf(const NanoTimer *timer); /** since start */
+u64 NanoTimer_elapsedNanosOf(const NanoTimer *timer);
 
 #endif
