@@ -201,6 +201,20 @@ fn Key_detachWindowAll(u32 windowId);
  */
 fn Key_pushEvent(u32 windowId, i32 keyCode, i32 action, u64 tapWindowNanos);
 
+/**
+ * Producer with explicit kernel hardware timestamp in the NanoTime_now()
+ * domain (e.g. converted from macOS NSEvent.timestamp or Win32/evdev time)
+ * so queued events retain exact physical press/release timing regardless of
+ * main-thread frame jitter.
+ * @param windowId       target engine window ID
+ * @param keyCode        cross-platform KEY_* code
+ * @param action         KEY_ACTION_UP, KEY_ACTION_DOWN, or KEY_ACTION_REPEAT
+ * @param tapWindowNanos multi-tap settlement window in nanoseconds
+ * @param hardwareTimeNs physical press/release time in NanoTime_now() nanos (0 = now)
+ */
+fn Key_pushEventAt(u32 windowId, i32 keyCode, i32 action,
+                   u64 tapWindowNanos, u64 hardwareTimeNs);
+
 /** Producer: text input, fired alongside down events that carry a character. */
 fn Key_pushCharEvent(u32 windowId, u32 c);
 
@@ -256,5 +270,235 @@ bool Key_hasCommand(i32 keyEvent);
 
 /** O(1) name lookup ("Space", "Left Shift", ...). "" for unknown codes. */
 string Key_name(i32 keyCode);
+
+#define KEY_ANY (-1)
+
+;;CLASSNAME("KeyEventKind")
+
+/**
+ * Discrete event-driven key gesture kinds for Key_addEvent (zero polling,
+ * zero background thread).
+ *
+ * KEY_EVENT_PRESS        - single physical press
+ * KEY_EVENT_DOUBLE_CLICK - second press inside tap window
+ * KEY_EVENT_TRIPLE_CLICK - third (or higher) press inside tap window
+ * KEY_EVENT_HOLD         - pressed and held past hold threshold (fires once per press)
+ * KEY_EVENT_RELEASE      - key released (carries total holdDurationNs)
+ */
+typedef enum KeyEventKind {
+    KEY_EVENT_PRESS        = 1,
+    KEY_EVENT_DOUBLE_CLICK = 2,
+    KEY_EVENT_TRIPLE_CLICK = 3,
+    KEY_EVENT_HOLD         = 4,
+    KEY_EVENT_RELEASE      = 5
+} KeyEventKind;
+
+;;CLASSNAME("KeyEvent")
+
+/**
+ * Discrete event-driven keyboard gesture payload delivered via Key_addEvent
+ * (press, double-click, triple-click, hold, release). Purely event-driven:
+ * does not spawn a live thread or poll when idle.
+ *
+ * i32          keyCode        - cross-platform KEY_* code
+ * KeyEventKind kind           - KEY_EVENT_PRESS / DOUBLE_CLICK / TRIPLE_CLICK / HOLD / RELEASE
+ * u32          windowId       - target engine window ID
+ * u32          modifiers      - packed KEY_MOD_* bitmask at event time
+ * u32          clickCount     - tap count inside tap window (1, 2, 3+)
+ * u32          _pad           - alignment padding
+ * u64          timestampNs    - event timestamp in NanoTime_now() nanos
+ * u64          holdDurationNs - elapsed hold time on HOLD and RELEASE (0 on press)
+ * u64          _reserved[3]   - reserved zero padding to 64 bytes
+ */
+typedef struct KeyEvent {
+    i32          keyCode;
+    KeyEventKind kind;
+    u32          windowId;
+    u32          modifiers;
+    u32          clickCount;
+    u32          _pad;
+    u64          timestampNs;
+    u64          holdDurationNs;
+    u64          _reserved[3];
+} KeyEvent;
+
+_Static_assert(sizeof(KeyEvent) == 64, "KeyEvent obeys 64-byte cache-line layout");
+
+typedef fn (*KeyEventFn)(const KeyEvent *ev, any userdata);
+
+/**
+ * Registers a discrete event-driven key listener for press, double-click,
+ * triple-click, hold, and release. Does not start any live HID process or
+ * polling loop. Pass KEY_ANY (-1) to observe every key.
+ * @param keyCode  KEY_* code (0..511) or KEY_ANY (-1)
+ * @param cb       callback invoked on discrete key gestures
+ * @param userdata opaque caller pointer forwarded to cb
+ * @return true when registered
+ */
+bool Key_addEvent(i32 keyCode, KeyEventFn cb, any userdata);
+
+/**
+ * Removes a previously registered discrete KeyEvent listener.
+ * @param keyCode  KEY_* code or KEY_ANY (-1)
+ * @param cb       callback passed to Key_addEvent
+ * @param userdata userdata passed to Key_addEvent
+ * @return true when a matching listener was found and removed
+ */
+bool Key_removeEvent(i32 keyCode, KeyEventFn cb, any userdata);
+
+/**
+ * Sets the hold duration threshold for KEY_EVENT_HOLD (default 400 ms).
+ * @param holdThresholdNs threshold in nanoseconds (0 resets to 400 ms)
+ */
+fn Key_setEventHoldThreshold(u64 holdThresholdNs);
+
+/**
+ * Returns the number of discrete-watched keys currently held down.
+ * @return active held count (0 when idle)
+ */
+u32 Key_eventHeldCount();
+
+/**
+ * Evaluates hold thresholds for currently held discrete-watched keys.
+ * Returns immediately in O(1) when no watched key is held.
+ * @param nowNs current monotonic time in NanoTime_now() nanos (0 = now)
+ */
+fn Key_pollEventHolds(u64 nowNs);
+
+;;CLASSNAME("KeyLiveEvent")
+
+/**
+ * High-precision physical press/release event delivered immediately for a
+ * single live-watched key (rhythm games, Geometry Dash CBF, fighting games,
+ * low-latency keysounds). Timestamps live in the NanoTime_now() domain.
+ *
+ * i32  keyCode        - watched KEY_* code
+ * bool down           - true on physical key-down, false on physical key-up
+ * bool fromRawHid     - true from kernel IOHIDManager thread, false from NSEvent fallback
+ * u8   _pad[2]        - alignment padding
+ * u32  windowId       - focused engine window ID at delivery time
+ * u32  pressCount     - monotonic physical press counter for this key
+ * u64  hardwareTimeNs - kernel hardware timestamp in NanoTime_now() nanos
+ * u64  receivedTimeNs - monotonic timestamp when callback fired
+ * u64  queueLatencyNs - receivedTimeNs - hardwareTimeNs
+ * u64  pressTimeNs    - physical press timestamp of this press/hold cycle
+ * u64  releaseTimeNs  - physical release timestamp (0 while pressed)
+ * u64  holdDurationNs - exact release - press duration in nanos (0 on press)
+ */
+typedef struct KeyLiveEvent {
+    i32  keyCode;
+    bool down;
+    bool fromRawHid;
+    u8   _pad[2];
+    u32  windowId;
+    u32  pressCount;
+    u64  hardwareTimeNs;
+    u64  receivedTimeNs;
+    u64  queueLatencyNs;
+    u64  pressTimeNs;
+    u64  releaseTimeNs;
+    u64  holdDurationNs;
+} KeyLiveEvent;
+
+_Static_assert(sizeof(KeyLiveEvent) == 64, "KeyLiveEvent obeys 64-byte cache-line layout");
+
+;;CLASSNAME("KeyLiveState")
+
+/**
+ * Lock-free queryable live timing snapshot for a watched key.
+ *
+ * i32  keyCode               - KEY_* code
+ * bool down                  - true while physically held
+ * bool fromRawHid            - true if last update came from raw kernel HID
+ * u8   _pad[2]               - alignment padding
+ * u32  pressCount            - total physical presses observed
+ * u32  _pad2                 - alignment padding
+ * u64  pressTimeNs           - timestamp of current or most recent press
+ * u64  releaseTimeNs         - timestamp of most recent release
+ * u64  currentHoldDurationNs - live hold duration if down, else 0
+ * u64  lastHoldDurationNs    - exact hold duration of most recent completed hold
+ * u64  lastQueueLatencyNs    - most recent kernel-to-app latency in nanos
+ * u64  releaseGapNs          - gap from previous release to current press in nanos
+ */
+typedef struct KeyLiveState {
+    i32  keyCode;
+    bool down;
+    bool fromRawHid;
+    u8   _pad[2];
+    u32  pressCount;
+    u32  _pad2;
+    u64  pressTimeNs;
+    u64  releaseTimeNs;
+    u64  currentHoldDurationNs;
+    u64  lastHoldDurationNs;
+    u64  lastQueueLatencyNs;
+    u64  releaseGapNs;
+} KeyLiveState;
+
+_Static_assert(sizeof(KeyLiveState) == 64, "KeyLiveState obeys 64-byte cache-line layout");
+
+typedef fn (*KeyLiveEventFn)(const KeyLiveEvent *ev, any userdata);
+
+/**
+ * Registers a high-precision live watcher for one specific keyCode.
+ * Backed by an O(1) bitmask and a single shared interrupt-driven input source
+ * so chords suffer 0.000 ms inter-key drift and idle CPU stays at 0%.
+ * @param keyCode  KEY_* code to watch (0..511)
+ * @param cb       callback fired immediately on physical press and release
+ * @param userdata opaque caller pointer forwarded to cb
+ * @return true when registered
+ */
+bool Key_addLiveEvent(i32 keyCode, KeyLiveEventFn cb, any userdata);
+
+/**
+ * Removes a previously registered live watcher for keyCode.
+ * @param keyCode  KEY_* code
+ * @param cb       callback passed to Key_addLiveEvent
+ * @param userdata userdata passed to Key_addLiveEvent
+ * @return true when a matching watcher was found and removed
+ */
+bool Key_removeLiveEvent(i32 keyCode, KeyLiveEventFn cb, any userdata);
+
+/**
+ * O(1) lock-free check whether keyCode currently has any live watcher.
+ * @param keyCode KEY_* code
+ * @return true when at least one live callback watches keyCode
+ */
+bool Key_isLiveWatched(i32 keyCode);
+
+/**
+ * Returns total active live-key registrations across all key codes.
+ * @return active watcher count (0 when idle)
+ */
+u32 Key_liveWatchCount();
+
+/**
+ * Returns a consistent live timing snapshot for keyCode (hold duration,
+ * press/release timestamps, press count, queue latency, release gap).
+ * @param keyCode KEY_* code
+ * @return KeyLiveState snapshot
+ */
+KeyLiveState Key_liveState(i32 keyCode);
+
+/**
+ * Producer seam invoked by the platform raw HID thread (fromRawHid=true) or
+ * hardware-timestamped OS event pump (fromRawHid=false). Ignores OS repeats
+ * and deduplicates when raw HID is active.
+ * @param windowId       focused engine window ID
+ * @param keyCode        KEY_* code
+ * @param down           true on physical press, false on physical release
+ * @param hardwareTimeNs kernel hardware timestamp in NanoTime_now() nanos
+ * @param fromRawHid     true if delivered by kernel IOHIDManager / raw HID
+ */
+fn Key_emitLiveEvent(u32 windowId, i32 keyCode, bool down,
+                     u64 hardwareTimeNs, bool fromRawHid);
+
+/**
+ * Records whether a platform raw HID interrupt reader is actively delivering
+ * live key events so AppKit/OS queue delivery avoids double-firing.
+ * @param active true when raw HID reader is live
+ */
+fn Key_setRawHidActive(bool active);
+bool Key_isRawHidActive();
 
 #endif

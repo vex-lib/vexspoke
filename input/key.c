@@ -25,6 +25,7 @@
 #include "input/focus.h"
 #include "struct/ring.h"
 #include "time/nanotime.h"
+#include "re/atomic/atomic.h"
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
 #include "nio/vexspoke_memory.h"
@@ -498,59 +499,99 @@ static i32 modifierMask() {
 }
 
 /** Engine-epoch micros truncated to the 46-bit carrier field. */
+static u64 epochMicrosFrom(u64 nowNs)
+{
+    u64 startNs = NanoTime_startNanos();
+    u64 elapsed = (nowNs >= startNs) ? (nowNs - startNs) : 0ULL;
+    return (elapsed / 1000ULL) & 0x3FFFFFFFFFFFULL;
+}
+
 static u64 epochMicros() {
     return (NanoTime_elapsedNanos() / 1000ULL) & 0x3FFFFFFFFFFFULL;
 }
 
-fn Key_pushEvent(u32 windowId, i32 keyCode, i32 action, u64 tapWindowNanos) {
+static fn dispatchDiscreteKeyEvent(u32 windowId, i32 keyCode, i32 action,
+                                   u32 modifiers, i32 taps, u64 nowNs);
+
+fn Key_pushEventAt(u32 windowId, i32 keyCode, i32 action,
+                   u64 tapWindowNanos, u64 hardwareTimeNs)
+{
     if (keyCode < 0 || keyCode >= KEY_COUNT)
         return;
+
     if (!s_ready)
         Key_init();
+
     if (!s_ready)
         return;
 
     KeySlot *slot = &s_slots[keyCode];
-    u64 now = NanoTime_now();
+    u64 now = hardwareTimeNs > 0ULL ? hardwareTimeNs : NanoTime_now();
+    u64 carrierMicros = epochMicrosFrom(now);
+    u32 rawMods = (u32) (modifierMask() & 0xF);
+    u32 keyMods = 0u;
+    if ((rawMods & 1u) != 0u)
+        keyMods |= KEY_MOD_SHIFT;
+    if ((rawMods & 2u) != 0u)
+        keyMods |= KEY_MOD_CONTROL;
+    if ((rawMods & 4u) != 0u)
+        keyMods |= KEY_MOD_OPTION;
+    if ((rawMods & 8u) != 0u)
+        keyMods |= KEY_MOD_COMMAND;
 
     if (action == KEY_ACTION_DOWN) {
         if (KeySlot_pressTime(slot) != 0) {
             InputEvent ev;
-            ev.packed = (epochMicros() << 18)
-                      | (((u64)modifierMask() & 0xF) << 14)
-                      | (((u64)keyCode & 0xFFF) << 2)
+            ev.packed = (carrierMicros << 18)
+                      | (((u64) rawMods & 0xF) << 14)
+                      | (((u64) keyCode & 0xFFF) << 2)
                       | KEY_ACTION_REPEAT;
             ev.windowId = windowId;
             ev.pad = 0;
             RingBuffer_push(&s_queue, &ev);
+            dispatchDiscreteKeyEvent(windowId, keyCode, KEY_ACTION_REPEAT,
+                                     keyMods, KeySlot_taps(slot), now);
             return;
         }
         u64 lastRelease = KeySlot_lastReleaseTime(slot);
-        u8 modsNow = (u8)(modifierMask() & 0xF);
-        if (lastRelease != 0 && (now - lastRelease) < tapWindowNanos
+        u8 modsNow = (u8) rawMods;
+        if (lastRelease != 0 && now >= lastRelease && (now - lastRelease) < tapWindowNanos
             && KeySlot_lastTapMods(slot) == modsNow)
             KeySlot_setTaps(slot, KeySlot_taps(slot) + 1u);
         else
             KeySlot_setTaps(slot, 1);
+
         KeySlot_setLastTapMods(slot, modsNow);
         KeySlot_setPendingUntil(slot, now + tapWindowNanos);
         KeySlot_setPressTime(slot, now);
     } else if (action == KEY_ACTION_UP) {
-        if (KeySlot_pressTime(slot) != 0)
-            KeySlot_setLastHoldDuration(slot, now - KeySlot_pressTime(slot));
+        u64 prevPress = KeySlot_pressTime(slot);
+        if (prevPress != 0 && now >= prevPress)
+            KeySlot_setLastHoldDuration(slot, now - prevPress);
+
         KeySlot_setLastReleaseTime(slot, now);
         KeySlot_setPressTime(slot, 0);
         KeySlot_setLongPressFired(slot, 0);
     }
 
     InputEvent ev;
-    ev.packed = (epochMicros() << 18)
-              | (((u64)modifierMask() & 0xF) << 14)
-              | (((u64)keyCode & 0xFFF) << 2)
-              | ((u64)action & 0x3);
+    ev.packed = (carrierMicros << 18)
+              | (((u64) rawMods & 0xF) << 14)
+              | (((u64) keyCode & 0xFFF) << 2)
+              | ((u64) action & 0x3);
     ev.windowId = windowId;
     ev.pad = 0;
     RingBuffer_push(&s_queue, &ev);
+
+    dispatchDiscreteKeyEvent(windowId, keyCode, action, keyMods, KeySlot_taps(slot), now);
+
+    if (action == KEY_ACTION_DOWN || action == KEY_ACTION_UP)
+        Key_emitLiveEvent(windowId, keyCode, action == KEY_ACTION_DOWN, now, false);
+}
+
+fn Key_pushEvent(u32 windowId, i32 keyCode, i32 action, u64 tapWindowNanos)
+{
+    Key_pushEventAt(windowId, keyCode, action, tapWindowNanos, NanoTime_now());
 }
 
 fn Key_pushCharEvent(u32 windowId, u32 c) {
@@ -761,4 +802,708 @@ string Key_name(i32 keyCode) {
         return "";
     string name = s_names[keyCode];
     return name ? name : "";
+}
+
+static SpinLock s_liveLock = SPIN_LOCK_INIT;
+static _Atomic u64 s_liveMask[8];
+static _Atomic u32 s_liveWatchTotal = 0u;
+static _Atomic bool s_rawHidActive = false;
+static KeyLiveSlot s_liveSlots[KEY_COUNT];
+
+;;GETTER
+static u32 liveSlotSubCount(const KeyLiveSlot *slot)
+{
+    if (!slot)
+        return 0u;
+
+    return (*slot).subCount;
+}
+
+;;SETTER
+static fn liveSlotSetSubCount(KeyLiveSlot *slot, u32 count)
+{
+    if (!slot)
+        return;
+
+    (*slot).subCount = count;
+}
+
+;;GETTER
+static KeyLiveSub liveSlotSubAt(const KeyLiveSlot *slot, u32 idx)
+{
+    KeyLiveSub empty;
+    memset(&empty, 0, sizeof(KeyLiveSub));
+    if (!slot || idx >= KEY_LIVE_MAX_SUBS)
+        return empty;
+
+    return (*slot).subs[idx];
+}
+
+;;SETTER
+static fn liveSlotSetSubAt(KeyLiveSlot *slot, u32 idx, KeyLiveEventFn cb, any ud)
+{
+    if (!slot || idx >= KEY_LIVE_MAX_SUBS)
+        return;
+
+    KeyLiveSub sub;
+    sub.cb = cb;
+    sub.userdata = ud;
+    (*slot).subs[idx] = sub;
+}
+
+;;GETTER
+static KeyLiveState liveSlotState(const KeyLiveSlot *slot)
+{
+    KeyLiveState empty;
+    memset(&empty, 0, sizeof(KeyLiveState));
+    if (!slot)
+        return empty;
+
+    return (*slot).state;
+}
+
+;;SETTER
+static fn liveSlotSetState(KeyLiveSlot *slot, KeyLiveState st)
+{
+    if (!slot)
+        return;
+
+    (*slot).state = st;
+}
+
+;;GETTER
+static u64 liveSlotLastRawHidNs(const KeyLiveSlot *slot)
+{
+    if (!slot)
+        return 0ULL;
+
+    return (*slot).lastRawHidTimeNs;
+}
+
+;;SETTER
+static fn liveSlotSetLastRawHidNs(KeyLiveSlot *slot, u64 ns)
+{
+    if (!slot)
+        return;
+
+    (*slot).lastRawHidTimeNs = ns;
+}
+
+static fn liveMaskSetBit(i32 keyCode, bool enabled)
+{
+    u32 wordIdx = (u32) keyCode >> 6u;
+    u64 bit = 1ULL << ((u32) keyCode & 63u);
+    if (enabled)
+        atomic_fetch_or(&s_liveMask[wordIdx], bit);
+    else
+        atomic_fetch_and(&s_liveMask[wordIdx], ~bit);
+}
+
+bool Key_isLiveWatched(i32 keyCode)
+{
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return false;
+
+    u32 wordIdx = (u32) keyCode >> 6u;
+    u64 bit = 1ULL << ((u32) keyCode & 63u);
+    return (atomic_load(&s_liveMask[wordIdx]) & bit) != 0ULL;
+}
+
+u32 Key_liveWatchCount()
+{
+    return atomic_load(&s_liveWatchTotal);
+}
+
+fn Key_setRawHidActive(bool active)
+{
+    atomic_store(&s_rawHidActive, active);
+}
+
+bool Key_isRawHidActive()
+{
+    return atomic_load(&s_rawHidActive);
+}
+
+bool Key_addLiveEvent(i32 keyCode, KeyLiveEventFn cb, any userdata)
+{
+    if (keyCode < 0 || keyCode >= KEY_COUNT || !cb)
+        return false;
+
+    SpinLock_lock(&s_liveLock);
+    KeyLiveSlot *slot = &s_liveSlots[keyCode];
+    u32 n = liveSlotSubCount(slot);
+    for (u32 i = 0u; i < n; i++) {
+        KeyLiveSub sub = liveSlotSubAt(slot, i);
+        if (sub.cb == cb && sub.userdata == userdata) {
+            SpinLock_unlock(&s_liveLock);
+            return true;
+        }
+    }
+    if (n >= KEY_LIVE_MAX_SUBS) {
+        SpinLock_unlock(&s_liveLock);
+        return false;
+    }
+
+    liveSlotSetSubAt(slot, n, cb, userdata);
+    liveSlotSetSubCount(slot, n + 1u);
+    KeyLiveState st = liveSlotState(slot);
+    st.keyCode = keyCode;
+    liveSlotSetState(slot, st);
+    liveMaskSetBit(keyCode, true);
+    atomic_fetch_add(&s_liveWatchTotal, 1u);
+    SpinLock_unlock(&s_liveLock);
+    return true;
+}
+
+bool Key_removeLiveEvent(i32 keyCode, KeyLiveEventFn cb, any userdata)
+{
+    if (keyCode < 0 || keyCode >= KEY_COUNT || !cb)
+        return false;
+
+    SpinLock_lock(&s_liveLock);
+    KeyLiveSlot *slot = &s_liveSlots[keyCode];
+    u32 n = liveSlotSubCount(slot);
+    for (u32 i = 0u; i < n; i++) {
+        KeyLiveSub sub = liveSlotSubAt(slot, i);
+        if (sub.cb == cb && sub.userdata == userdata) {
+            u32 lastIdx = n - 1u;
+            if (i != lastIdx) {
+                KeyLiveSub tail = liveSlotSubAt(slot, lastIdx);
+                liveSlotSetSubAt(slot, i, tail.cb, tail.userdata);
+            }
+            liveSlotSetSubAt(slot, lastIdx, nullptr, nullptr);
+            liveSlotSetSubCount(slot, lastIdx);
+            if (lastIdx == 0u)
+                liveMaskSetBit(keyCode, false);
+
+            u32 total = atomic_load(&s_liveWatchTotal);
+            if (total > 0u)
+                atomic_fetch_sub(&s_liveWatchTotal, 1u);
+
+            SpinLock_unlock(&s_liveLock);
+            return true;
+        }
+    }
+    SpinLock_unlock(&s_liveLock);
+    return false;
+}
+
+KeyLiveState Key_liveState(i32 keyCode)
+{
+    KeyLiveState out;
+    memset(&out, 0, sizeof(KeyLiveState));
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return out;
+
+    SpinLock_lock(&s_liveLock);
+    out = liveSlotState(&s_liveSlots[keyCode]);
+    SpinLock_unlock(&s_liveLock);
+
+    out.keyCode = keyCode;
+    if (out.down && out.pressTimeNs > 0ULL) {
+        u64 now = NanoTime_now();
+        out.currentHoldDurationNs = now >= out.pressTimeNs ? (now - out.pressTimeNs) : 0ULL;
+    } else {
+        out.currentHoldDurationNs = 0ULL;
+    }
+    return out;
+}
+
+fn Key_emitLiveEvent(u32 windowId, i32 keyCode, bool down,
+                     u64 hardwareTimeNs, bool fromRawHid)
+{
+    if (!Key_isLiveWatched(keyCode))
+        return;
+
+    u64 recvNs = NanoTime_now();
+    u64 hwNs = (hardwareTimeNs > 0ULL && hardwareTimeNs <= recvNs) ? hardwareTimeNs : recvNs;
+    u64 queueLat = recvNs >= hwNs ? (recvNs - hwNs) : 0ULL;
+
+    KeyLiveSub localSubs[KEY_LIVE_MAX_SUBS];
+    u32 subCount = 0u;
+    KeyLiveEvent ev;
+    memset(&ev, 0, sizeof(KeyLiveEvent));
+
+    SpinLock_lock(&s_liveLock);
+    KeyLiveSlot *slot = &s_liveSlots[keyCode];
+    KeyLiveState st = liveSlotState(slot);
+
+    if (!fromRawHid && atomic_load(&s_rawHidActive)) {
+        u64 lastRaw = liveSlotLastRawHidNs(slot);
+        if (st.down == down || (lastRaw > 0ULL && recvNs >= lastRaw && (recvNs - lastRaw) < 40000000ULL)) {
+            SpinLock_unlock(&s_liveLock);
+            return;
+        }
+    }
+
+    if (st.down == down) {
+        SpinLock_unlock(&s_liveLock);
+        return;
+    }
+
+    u64 holdDur = 0ULL;
+    u64 relGap = st.releaseGapNs;
+    if (down) {
+        if (st.releaseTimeNs > 0ULL && hwNs >= st.releaseTimeNs)
+            relGap = hwNs - st.releaseTimeNs;
+        else
+            relGap = 0ULL;
+
+        st.down = true;
+        st.pressCount = st.pressCount + 1u;
+        st.pressTimeNs = hwNs;
+        st.releaseGapNs = relGap;
+    } else {
+        if (st.pressTimeNs > 0ULL && hwNs >= st.pressTimeNs)
+            holdDur = hwNs - st.pressTimeNs;
+
+        st.down = false;
+        st.releaseTimeNs = hwNs;
+        st.lastHoldDurationNs = holdDur;
+    }
+
+    st.keyCode = keyCode;
+    st.fromRawHid = fromRawHid;
+    st.lastQueueLatencyNs = queueLat;
+    liveSlotSetState(slot, st);
+    if (fromRawHid)
+        liveSlotSetLastRawHidNs(slot, recvNs);
+
+    subCount = liveSlotSubCount(slot);
+    for (u32 i = 0u; i < subCount; i++)
+        localSubs[i] = liveSlotSubAt(slot, i);
+
+    ev.keyCode = keyCode;
+    ev.down = down;
+    ev.fromRawHid = fromRawHid;
+    ev.windowId = windowId;
+    ev.pressCount = st.pressCount;
+    ev.hardwareTimeNs = hwNs;
+    ev.receivedTimeNs = recvNs;
+    ev.queueLatencyNs = queueLat;
+    ev.pressTimeNs = st.pressTimeNs;
+    ev.releaseTimeNs = down ? 0ULL : hwNs;
+    ev.holdDurationNs = holdDur;
+    SpinLock_unlock(&s_liveLock);
+
+    for (u32 i = 0u; i < subCount; i++) {
+        if (localSubs[i].cb)
+            localSubs[i].cb(&ev, localSubs[i].userdata);
+    }
+}
+
+static const u64 KEY_EVENT_DEFAULT_HOLD_NS = 400000000ULL;
+
+static SpinLock s_eventLock = SPIN_LOCK_INIT;
+static _Atomic u64 s_eventHoldThresholdNs = KEY_EVENT_DEFAULT_HOLD_NS;
+static _Atomic u32 s_eventHeldCount = 0u;
+static _Atomic u32 s_eventAnyCount = 0u;
+static _Atomic u64 s_eventMask[8];
+static KeyEventSlot s_eventSlots[KEY_COUNT];
+static KeyEventSlot s_eventAnySlot;
+
+;;GETTER
+static u32 eventSlotSubCount(const KeyEventSlot *slot)
+{
+    if (!slot)
+        return 0u;
+
+    return (*slot).subCount;
+}
+
+;;SETTER
+static fn eventSlotSetSubCount(KeyEventSlot *slot, u32 count)
+{
+    if (!slot)
+        return;
+
+    (*slot).subCount = count;
+}
+
+;;GETTER
+static KeyEventSub eventSlotSubAt(const KeyEventSlot *slot, u32 idx)
+{
+    KeyEventSub empty;
+    memset(&empty, 0, sizeof(KeyEventSub));
+    if (!slot || idx >= KEY_EVENT_MAX_SUBS)
+        return empty;
+
+    return (*slot).subs[idx];
+}
+
+;;SETTER
+static fn eventSlotSetSubAt(KeyEventSlot *slot, u32 idx, KeyEventFn cb, any ud)
+{
+    if (!slot || idx >= KEY_EVENT_MAX_SUBS)
+        return;
+
+    KeyEventSub sub;
+    sub.cb = cb;
+    sub.userdata = ud;
+    (*slot).subs[idx] = sub;
+}
+
+;;GETTER
+static bool eventSlotDown(const KeyEventSlot *slot)
+{
+    if (!slot)
+        return false;
+
+    return (*slot).down;
+}
+
+;;GETTER
+static bool eventSlotHoldFired(const KeyEventSlot *slot)
+{
+    if (!slot)
+        return false;
+
+    return (*slot).holdFired;
+}
+
+;;GETTER
+static u64 eventSlotPressTimeNs(const KeyEventSlot *slot)
+{
+    if (!slot)
+        return 0ULL;
+
+    return (*slot).pressTimeNs;
+}
+
+;;GETTER
+static u32 eventSlotWindowId(const KeyEventSlot *slot)
+{
+    if (!slot)
+        return 0u;
+
+    return (*slot).windowId;
+}
+
+;;GETTER
+static u32 eventSlotModifiers(const KeyEventSlot *slot)
+{
+    if (!slot)
+        return 0u;
+
+    return (*slot).modifiers;
+}
+
+;;GETTER
+static u32 eventSlotClickCount(const KeyEventSlot *slot)
+{
+    if (!slot)
+        return 0u;
+
+    return (*slot).clickCount;
+}
+
+;;SETTER
+static fn eventSlotSetDownState(KeyEventSlot *slot, bool down, bool holdFired,
+                                u32 windowId, u32 modifiers, u32 clickCount,
+                                u64 pressTimeNs)
+{
+    if (!slot)
+        return;
+
+    (*slot).down = down;
+    (*slot).holdFired = holdFired;
+    (*slot).windowId = windowId;
+    (*slot).modifiers = modifiers;
+    (*slot).clickCount = clickCount;
+    (*slot).pressTimeNs = pressTimeNs;
+}
+
+;;SETTER
+static fn eventSlotSetHoldFired(KeyEventSlot *slot, bool fired)
+{
+    if (!slot)
+        return;
+
+    (*slot).holdFired = fired;
+}
+
+static fn eventMaskSetBit(i32 keyCode, bool enabled)
+{
+    u32 wordIdx = (u32) keyCode >> 6u;
+    u64 bit = 1ULL << ((u32) keyCode & 63u);
+    if (enabled)
+        atomic_fetch_or(&s_eventMask[wordIdx], bit);
+    else
+        atomic_fetch_and(&s_eventMask[wordIdx], ~bit);
+}
+
+static bool eventMaskHasBit(i32 keyCode)
+{
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return false;
+
+    u32 wordIdx = (u32) keyCode >> 6u;
+    u64 bit = 1ULL << ((u32) keyCode & 63u);
+    return (atomic_load(&s_eventMask[wordIdx]) & bit) != 0ULL;
+}
+
+static u32 collectEventSubsLocked(i32 keyCode, KeyEventSub *outSubs, u32 cap)
+{
+    u32 total = 0u;
+    KeyEventSlot *slot = &s_eventSlots[keyCode];
+    u32 nKey = eventSlotSubCount(slot);
+    for (u32 i = 0u; i < nKey && total < cap; i++) {
+        outSubs[total] = eventSlotSubAt(slot, i);
+        total = total + 1u;
+    }
+    u32 nAny = eventSlotSubCount(&s_eventAnySlot);
+    for (u32 i = 0u; i < nAny && total < cap; i++) {
+        outSubs[total] = eventSlotSubAt(&s_eventAnySlot, i);
+        total = total + 1u;
+    }
+    return total;
+}
+
+static fn fireDiscreteEventSubs(const KeyEventSub *subs, u32 count, const KeyEvent *ev)
+{
+    for (u32 i = 0u; i < count; i++) {
+        if (subs[i].cb)
+            subs[i].cb(ev, subs[i].userdata);
+    }
+}
+
+bool Key_addEvent(i32 keyCode, KeyEventFn cb, any userdata)
+{
+    if (!cb)
+        return false;
+
+    if (keyCode != KEY_ANY && (keyCode < 0 || keyCode >= KEY_COUNT))
+        return false;
+
+    SpinLock_lock(&s_eventLock);
+    KeyEventSlot *slot = (keyCode == KEY_ANY) ? &s_eventAnySlot : &s_eventSlots[keyCode];
+    u32 n = eventSlotSubCount(slot);
+    for (u32 i = 0u; i < n; i++) {
+        KeyEventSub sub = eventSlotSubAt(slot, i);
+        if (sub.cb == cb && sub.userdata == userdata) {
+            SpinLock_unlock(&s_eventLock);
+            return true;
+        }
+    }
+    if (n >= KEY_EVENT_MAX_SUBS) {
+        SpinLock_unlock(&s_eventLock);
+        return false;
+    }
+
+    eventSlotSetSubAt(slot, n, cb, userdata);
+    eventSlotSetSubCount(slot, n + 1u);
+    if (keyCode == KEY_ANY)
+        atomic_fetch_add(&s_eventAnyCount, 1u);
+    else
+        eventMaskSetBit(keyCode, true);
+
+    SpinLock_unlock(&s_eventLock);
+    return true;
+}
+
+bool Key_removeEvent(i32 keyCode, KeyEventFn cb, any userdata)
+{
+    if (!cb)
+        return false;
+
+    if (keyCode != KEY_ANY && (keyCode < 0 || keyCode >= KEY_COUNT))
+        return false;
+
+    SpinLock_lock(&s_eventLock);
+    KeyEventSlot *slot = (keyCode == KEY_ANY) ? &s_eventAnySlot : &s_eventSlots[keyCode];
+    u32 n = eventSlotSubCount(slot);
+    for (u32 i = 0u; i < n; i++) {
+        KeyEventSub sub = eventSlotSubAt(slot, i);
+        if (sub.cb == cb && sub.userdata == userdata) {
+            u32 lastIdx = n - 1u;
+            if (i != lastIdx) {
+                KeyEventSub tail = eventSlotSubAt(slot, lastIdx);
+                eventSlotSetSubAt(slot, i, tail.cb, tail.userdata);
+            }
+            eventSlotSetSubAt(slot, lastIdx, nullptr, nullptr);
+            eventSlotSetSubCount(slot, lastIdx);
+            if (keyCode == KEY_ANY) {
+                u32 curAny = atomic_load(&s_eventAnyCount);
+                if (curAny > 0u)
+                    atomic_fetch_sub(&s_eventAnyCount, 1u);
+            } else if (lastIdx == 0u) {
+                eventMaskSetBit(keyCode, false);
+            }
+            SpinLock_unlock(&s_eventLock);
+            return true;
+        }
+    }
+    SpinLock_unlock(&s_eventLock);
+    return false;
+}
+
+fn Key_setEventHoldThreshold(u64 holdThresholdNs)
+{
+    u64 val = (holdThresholdNs > 0ULL) ? holdThresholdNs : KEY_EVENT_DEFAULT_HOLD_NS;
+    atomic_store(&s_eventHoldThresholdNs, val);
+}
+
+u32 Key_eventHeldCount()
+{
+    return atomic_load(&s_eventHeldCount);
+}
+
+static fn dispatchDiscreteKeyEvent(u32 windowId, i32 keyCode, i32 action,
+                                   u32 modifiers, i32 taps, u64 nowNs)
+{
+    if (keyCode < 0 || keyCode >= KEY_COUNT)
+        return;
+
+    if (atomic_load(&s_eventAnyCount) == 0u && !eventMaskHasBit(keyCode))
+        return;
+
+    KeyEventSub subs[KEY_EVENT_MAX_SUBS * 2u];
+    u32 subCount = 0u;
+    KeyEvent ev1;
+    KeyEvent ev2;
+    memset(&ev1, 0, sizeof(KeyEvent));
+    memset(&ev2, 0, sizeof(KeyEvent));
+    bool fire1 = false;
+    bool fire2 = false;
+    u64 holdThreshold = atomic_load(&s_eventHoldThresholdNs);
+
+    SpinLock_lock(&s_eventLock);
+    KeyEventSlot *slot = &s_eventSlots[keyCode];
+    subCount = collectEventSubsLocked(keyCode, subs, KEY_EVENT_MAX_SUBS * 2u);
+    if (subCount == 0u) {
+        SpinLock_unlock(&s_eventLock);
+        return;
+    }
+
+    if (action == KEY_ACTION_DOWN) {
+        u32 clicks = (taps > 0) ? (u32) taps : 1u;
+        if (!eventSlotDown(slot))
+            atomic_fetch_add(&s_eventHeldCount, 1u);
+
+        eventSlotSetDownState(slot, true, false, windowId, modifiers, clicks, nowNs);
+
+        ev1.keyCode = keyCode;
+        if (clicks >= 3u)
+            ev1.kind = KEY_EVENT_TRIPLE_CLICK;
+        else if (clicks == 2u)
+            ev1.kind = KEY_EVENT_DOUBLE_CLICK;
+        else
+            ev1.kind = KEY_EVENT_PRESS;
+
+        ev1.windowId = windowId;
+        ev1.modifiers = modifiers;
+        ev1.clickCount = clicks;
+        ev1.timestampNs = nowNs;
+        ev1.holdDurationNs = 0ULL;
+        fire1 = true;
+    } else if (action == KEY_ACTION_REPEAT) {
+        if (eventSlotDown(slot) && !eventSlotHoldFired(slot)) {
+            u64 pTime = eventSlotPressTimeNs(slot);
+            u64 held = (nowNs >= pTime) ? (nowNs - pTime) : 0ULL;
+            if (held >= holdThreshold) {
+                eventSlotSetHoldFired(slot, true);
+                ev1.keyCode = keyCode;
+                ev1.kind = KEY_EVENT_HOLD;
+                ev1.windowId = windowId;
+                ev1.modifiers = modifiers;
+                ev1.clickCount = eventSlotClickCount(slot);
+                ev1.timestampNs = nowNs;
+                ev1.holdDurationNs = held;
+                fire1 = true;
+            }
+        }
+    } else if (action == KEY_ACTION_UP) {
+        if (eventSlotDown(slot)) {
+            u64 pTime = eventSlotPressTimeNs(slot);
+            u64 held = (nowNs >= pTime) ? (nowNs - pTime) : 0ULL;
+            u32 clicks = eventSlotClickCount(slot);
+            bool alreadyHeld = eventSlotHoldFired(slot);
+
+            eventSlotSetDownState(slot, false, false, 0u, 0u, 0u, 0ULL);
+            u32 curHeld = atomic_load(&s_eventHeldCount);
+            if (curHeld > 0u)
+                atomic_fetch_sub(&s_eventHeldCount, 1u);
+
+            if (!alreadyHeld && held >= holdThreshold) {
+                ev1.keyCode = keyCode;
+                ev1.kind = KEY_EVENT_HOLD;
+                ev1.windowId = windowId;
+                ev1.modifiers = modifiers;
+                ev1.clickCount = clicks;
+                ev1.timestampNs = nowNs;
+                ev1.holdDurationNs = held;
+                fire1 = true;
+
+                ev2.keyCode = keyCode;
+                ev2.kind = KEY_EVENT_RELEASE;
+                ev2.windowId = windowId;
+                ev2.modifiers = modifiers;
+                ev2.clickCount = clicks;
+                ev2.timestampNs = nowNs;
+                ev2.holdDurationNs = held;
+                fire2 = true;
+            } else {
+                ev1.keyCode = keyCode;
+                ev1.kind = KEY_EVENT_RELEASE;
+                ev1.windowId = windowId;
+                ev1.modifiers = modifiers;
+                ev1.clickCount = clicks;
+                ev1.timestampNs = nowNs;
+                ev1.holdDurationNs = held;
+                fire1 = true;
+            }
+        }
+    }
+    SpinLock_unlock(&s_eventLock);
+
+    if (fire1)
+        fireDiscreteEventSubs(subs, subCount, &ev1);
+
+    if (fire2)
+        fireDiscreteEventSubs(subs, subCount, &ev2);
+}
+
+fn Key_pollEventHolds(u64 nowNs)
+{
+    if (atomic_load(&s_eventHeldCount) == 0u)
+        return;
+
+    u64 now = (nowNs > 0ULL) ? nowNs : NanoTime_now();
+    u64 holdThreshold = atomic_load(&s_eventHoldThresholdNs);
+
+    for (i32 k = 0; k < KEY_COUNT; k++) {
+        if (atomic_load(&s_eventAnyCount) == 0u && !eventMaskHasBit(k))
+            continue;
+
+        KeyEventSub subs[KEY_EVENT_MAX_SUBS * 2u];
+        u32 subCount = 0u;
+        KeyEvent ev;
+        memset(&ev, 0, sizeof(KeyEvent));
+        bool fire = false;
+
+        SpinLock_lock(&s_eventLock);
+        KeyEventSlot *slot = &s_eventSlots[k];
+        if (eventSlotDown(slot) && !eventSlotHoldFired(slot)) {
+            u64 pTime = eventSlotPressTimeNs(slot);
+            u64 held = (now >= pTime) ? (now - pTime) : 0ULL;
+            if (held >= holdThreshold) {
+                eventSlotSetHoldFired(slot, true);
+                subCount = collectEventSubsLocked(k, subs, KEY_EVENT_MAX_SUBS * 2u);
+                if (subCount > 0u) {
+                    ev.keyCode = k;
+                    ev.kind = KEY_EVENT_HOLD;
+                    ev.windowId = eventSlotWindowId(slot);
+                    ev.modifiers = eventSlotModifiers(slot);
+                    ev.clickCount = eventSlotClickCount(slot);
+                    ev.timestampNs = now;
+                    ev.holdDurationNs = held;
+                    fire = true;
+                }
+            }
+        }
+        SpinLock_unlock(&s_eventLock);
+
+        if (fire)
+            fireDiscreteEventSubs(subs, subCount, &ev);
+    }
 }
