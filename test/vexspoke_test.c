@@ -14376,9 +14376,222 @@ static i32 suite_reflection() {
 }
 #undef CHECK
 
+;;GETTER
+static KeyEventKind testKeyEvKind(const KeyEvent *ev)
+{
+    if (!ev)
+        return KEY_EVENT_PRESS;
+
+    return (*ev).kind;
+}
+
+;;GETTER
+static u64 testKeyEvHoldNs(const KeyEvent *ev)
+{
+    if (!ev)
+        return 0ULL;
+
+    return (*ev).holdDurationNs;
+}
+
+;;SETTER
+static fn testKeyEventProbeRecord(KeyEventProbe *p, KeyEventKind kind, u64 holdNs)
+{
+    if (!p)
+        return;
+
+    if (kind == KEY_EVENT_PRESS)
+        (*p).presses = (*p).presses + 1u;
+    else if (kind == KEY_EVENT_DOUBLE_CLICK)
+        (*p).doubles = (*p).doubles + 1u;
+    else if (kind == KEY_EVENT_TRIPLE_CLICK)
+        (*p).triples = (*p).triples + 1u;
+    else if (kind == KEY_EVENT_HOLD)
+        (*p).holds = (*p).holds + 1u;
+    else if (kind == KEY_EVENT_RELEASE)
+        (*p).releases = (*p).releases + 1u;
+
+    if (holdNs > 0ULL)
+        (*p).lastHoldNs = holdNs;
+}
+
+;;GETTER
+static bool testLiveEvDown(const KeyLiveEvent *ev)
+{
+    if (!ev)
+        return false;
+
+    return (*ev).down;
+}
+
+;;GETTER
+static u32 testLiveEvPressCount(const KeyLiveEvent *ev)
+{
+    if (!ev)
+        return 0u;
+
+    return (*ev).pressCount;
+}
+
+;;GETTER
+static u64 testLiveEvHoldNs(const KeyLiveEvent *ev)
+{
+    if (!ev)
+        return 0ULL;
+
+    return (*ev).holdDurationNs;
+}
+
+;;GETTER
+static u64 testLiveEvLatNs(const KeyLiveEvent *ev)
+{
+    if (!ev)
+        return 0ULL;
+
+    return (*ev).queueLatencyNs;
+}
+
+;;GETTER
+static bool testLiveEvRaw(const KeyLiveEvent *ev)
+{
+    if (!ev)
+        return false;
+
+    return (*ev).fromRawHid;
+}
+
+;;SETTER
+static fn testKeyLiveProbeRecord(KeyLiveProbe *p, bool down, u32 presses,
+                                 u64 holdNs, u64 latNs, bool rawHid)
+{
+    if (!p)
+        return;
+
+    if (down)
+        (*p).downEvents = (*p).downEvents + 1u;
+    else
+        (*p).upEvents = (*p).upEvents + 1u;
+
+    (*p).lastPressCount = presses;
+    (*p).lastHoldNs = holdNs;
+    (*p).lastLatencyNs = latNs;
+    (*p).lastRawHid = rawHid;
+}
+
+static fn onTestDiscreteKey(const KeyEvent *ev, any ud)
+{
+    testKeyEventProbeRecord((KeyEventProbe*) ud, testKeyEvKind(ev), testKeyEvHoldNs(ev));
+}
+
+static fn onTestLiveKey(const KeyLiveEvent *ev, any ud)
+{
+    testKeyLiveProbeRecord((KeyLiveProbe*) ud,
+                           testLiveEvDown(ev),
+                           testLiveEvPressCount(ev),
+                           testLiveEvHoldNs(ev),
+                           testLiveEvLatNs(ev),
+                           testLiveEvRaw(ev));
+}
+
+static i32 suite_key_live()
+{
+    Key_init();
+    Key_setEventHoldThreshold(400000000ULL);
+
+    KeyEventProbe evProbe;
+    memset(&evProbe, 0, sizeof(KeyEventProbe));
+    if (!Key_addEvent(KEY_F, onTestDiscreteKey, &evProbe)) {
+        fprint(stderr, "suite_key_live: Key_addEvent failed");
+        return 1;
+    }
+    if (Key_liveWatchCount() != 0u) {
+        fprint(stderr, "suite_key_live: discrete Key_addEvent must not touch liveWatchCount");
+        return 1;
+    }
+
+    u64 now = NanoTime_now();
+    u64 base = now > 900000000ULL ? (now - 900000000ULL) : 1000000ULL;
+    u64 tapWin = 250000000ULL;
+
+    Key_pushEventAt(1u, KEY_F, KEY_ACTION_DOWN, tapWin, base);
+    Key_pushEventAt(1u, KEY_F, KEY_ACTION_UP, tapWin, base + 20000000ULL);
+    Key_pushEventAt(1u, KEY_F, KEY_ACTION_DOWN, tapWin, base + 60000000ULL);
+    Key_pushEventAt(1u, KEY_F, KEY_ACTION_UP, tapWin, base + 80000000ULL);
+    Key_pushEventAt(1u, KEY_F, KEY_ACTION_DOWN, tapWin, base + 120000000ULL);
+    Key_pollEventHolds(base + 560000000ULL);
+    Key_pushEventAt(1u, KEY_F, KEY_ACTION_UP, tapWin, base + 580000000ULL);
+
+    if (evProbe.presses != 1u || evProbe.doubles != 1u || evProbe.triples != 1u ||
+        evProbe.holds != 1u || evProbe.releases != 3u || evProbe.lastHoldNs != 460000000ULL) {
+        fprint(stderr, "suite_key_live: discrete counts mismatch p=", evProbe.presses,
+               " d=", evProbe.doubles, " t=", evProbe.triples,
+               " h=", evProbe.holds, " r=", evProbe.releases);
+        (discard) Key_removeEvent(KEY_F, onTestDiscreteKey, &evProbe);
+        return 1;
+    }
+    if (!Key_removeEvent(KEY_F, onTestDiscreteKey, &evProbe)) {
+        fprint(stderr, "suite_key_live: Key_removeEvent failed");
+        return 1;
+    }
+
+    KeyLiveProbe liveProbe;
+    memset(&liveProbe, 0, sizeof(KeyLiveProbe));
+    if (!Key_addLiveEvent(KEY_D, onTestLiveKey, &liveProbe)) {
+        fprint(stderr, "suite_key_live: Key_addLiveEvent failed");
+        return 1;
+    }
+    if (!Key_isLiveWatched(KEY_D) || Key_liveWatchCount() != 1u) {
+        fprint(stderr, "suite_key_live: live mask/count mismatch");
+        (discard) Key_removeLiveEvent(KEY_D, onTestLiveKey, &liveProbe);
+        return 1;
+    }
+
+    u64 now2 = NanoTime_now();
+    u64 t1 = now2 > 200000000ULL ? (now2 - 200000000ULL) : 1000000ULL;
+    Key_emitLiveEvent(1u, KEY_D, true, t1, false);
+    Key_emitLiveEvent(1u, KEY_D, true, t1 + 10000000ULL, false);
+    Key_emitLiveEvent(1u, KEY_D, false, t1 + 42000000ULL, false);
+    Key_emitLiveEvent(1u, KEY_D, true, t1 + 60000000ULL, false);
+    Key_emitLiveEvent(1u, KEY_D, false, t1 + 85000000ULL, false);
+
+    KeyLiveState st = Key_liveState(KEY_D);
+    if (liveProbe.downEvents != 2u || liveProbe.upEvents != 2u ||
+        st.pressCount != 2u || st.lastHoldDurationNs != 25000000ULL ||
+        st.releaseGapNs != 18000000ULL) {
+        fprint(stderr, "suite_key_live: live timing mismatch down=", liveProbe.downEvents,
+               " up=", liveProbe.upEvents, " hold=", st.lastHoldDurationNs,
+               " gap=", st.releaseGapNs);
+        (discard) Key_removeLiveEvent(KEY_D, onTestLiveKey, &liveProbe);
+        return 1;
+    }
+
+    Key_setRawHidActive(true);
+    Key_emitLiveEvent(1u, KEY_D, true, t1 + 95000000ULL, true);
+    Key_emitLiveEvent(1u, KEY_D, true, t1 + 96000000ULL, false);
+    Key_emitLiveEvent(1u, KEY_D, false, t1 + 105000000ULL, true);
+    Key_emitLiveEvent(1u, KEY_D, false, t1 + 106000000ULL, false);
+    Key_setRawHidActive(false);
+
+    if (liveProbe.downEvents != 3u || liveProbe.upEvents != 3u || !liveProbe.lastRawHid) {
+        fprint(stderr, "suite_key_live: raw HID dedup failed");
+        (discard) Key_removeLiveEvent(KEY_D, onTestLiveKey, &liveProbe);
+        return 1;
+    }
+
+    if (!Key_removeLiveEvent(KEY_D, onTestLiveKey, &liveProbe) ||
+        Key_isLiveWatched(KEY_D) || Key_liveWatchCount() != 0u) {
+        fprint(stderr, "suite_key_live: Key_removeLiveEvent cleanup failed");
+        return 1;
+    }
+
+    print("=== KeyEvent & KeyLiveEvent Suite: ALL PASS ===");
+    return 0;
+}
+
 /** Runs all automated vex/vexspoke suites or a single named suite passed as argv[1]. */
 i32 main(i32 argc, utf8 **argv) {
     const SuiteEntry suites[] = {
+        { "key_live", suite_key_live },
         { "header_veto", suite_header_veto },
         { "frame_inbox", suite_frame_inbox },
         { "net", suite_net_entry },
