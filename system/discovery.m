@@ -148,13 +148,13 @@ fn SystemDiscovery_bootstrap() {
         u32 displayCount = 0;
         if (CGGetActiveDisplayList(16, displayList, &displayCount) == kCGErrorSuccess && displayCount > 0) {
             CGDirectDisplayID mainDisplayId = CGMainDisplayID();
-            DisplayMonitor *monitors[16] = {0};
-            DisplayMonitor *primary = nullptr;
+            DisplayMonitor monitors[16] = {0};
+            DisplayMonitor primary = DisplayMonitor_zero();
 
             for (u32 i = 0; i < displayCount; i++) {
                 CGDirectDisplayID dId = displayList[i];
-                DisplayMonitor *m = DisplayMonitor();
-                if (!m)
+                DisplayMonitor m = DisplayMonitor();
+                if (!m.pointer)
                     continue;
 
                 DisplayMonitor_setId(m, (u32)dId);
@@ -250,13 +250,13 @@ fn SystemDiscovery_bootstrap() {
                     primary = m;
             }
 
-            if (!primary && displayCount > 0)
+            if (!primary.pointer && displayCount > 0)
                 primary = monitors[0];
 
             DisplayInfo_setMonitors(monitors, displayCount);
             DisplayInfo_setPrimaryMonitor(primary);
 
-            if (primary) {
+            if (primary.pointer) {
                 DisplayInfo_setMonitorResolutionWidth(DisplayMonitor_getCurrentWidth(primary));
                 DisplayInfo_setMonitorResolutionHeight(DisplayMonitor_getCurrentHeight(primary));
                 DisplayInfo_setPointResolutionWidth(DisplayMonitor_getPointWidth(primary));

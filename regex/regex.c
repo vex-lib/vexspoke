@@ -115,69 +115,121 @@ static inline fn RegexSpan_setStart(RegexSpan *s, bytes v)
 }
 
 ;;GETTER
-static inline u32 Regex_classCountRaw(const Regex *s)
+static inline u32 Regex_classCountRaw(Regex s)
 {
-    return (*s).classCount;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).classCount;
 }
 ;;SETTER
-static inline fn Regex_setClassCount(Regex *s, u32 v)
+static inline fn Regex_setClassCount(Regex s, u32 v)
 {
-    (*s).classCount = v;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).classCount = v;
 }
 ;;GETTER
-static inline RegexCharClass * Regex_classes(const Regex *s)
+static inline RegexCharClass * Regex_classes(Regex s)
 {
-    return (*s).classes;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).classes;
 }
 ;;SETTER
-static inline fn Regex_setClasses(Regex *s, RegexCharClass * v)
+static inline fn Regex_setClasses(Regex s, RegexCharClass * v)
 {
-    (*s).classes = v;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).classes = v;
 }
 ;;GETTER
-static inline u32 Regex_flagsRaw(const Regex *s)
+static inline u32 Regex_flagsRaw(Regex s)
 {
-    return (*s).flags;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).flags;
 }
 ;;SETTER
-static inline fn Regex_setFlags(Regex *s, u32 v)
+static inline fn Regex_setFlags(Regex s, u32 v)
 {
-    (*s).flags = v;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).flags = v;
 }
 ;;GETTER
-static inline u32 Regex_groupCountRaw(const Regex *s)
+static inline u32 Regex_groupCountRaw(Regex s)
 {
-    return (*s).groupCount;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).groupCount;
 }
 ;;SETTER
-static inline fn Regex_setGroupCount(Regex *s, u32 v)
+static inline fn Regex_setGroupCount(Regex s, u32 v)
 {
-    (*s).groupCount = v;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).groupCount = v;
 }
 ;;GETTER
-static inline utf8 * Regex_patternRaw(const Regex *s)
+static inline utf8 * Regex_patternRaw(Regex s)
 {
-    return (*s).pattern;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).pattern;
 }
 ;;SETTER
-static inline fn Regex_setPattern(Regex *s, utf8 * v)
+static inline fn Regex_setPattern(Regex s, utf8 * v)
 {
-    (*s).pattern = v;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).pattern = v;
 }
 ;;GETTER
-static inline const RegexProgram *Regex_programPtr(const Regex *s)
+static inline const RegexProgram *Regex_programPtr(Regex s)
 {
-    return &(*s).program;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).program;
 }
 ;;GETTER
-static inline RegexProgram *Regex_programMut(Regex *s)
+static inline RegexProgram *Regex_programMut(Regex s)
 {
-    return &(*s).program;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).program;
 }
 ;;SETTER
-static inline fn Regex_setProgram(Regex *s, RegexProgram v)
+static inline fn Regex_setProgram(Regex s, RegexProgram v)
 {
-    (*s).program = v;
+    RegexData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).program = v;
 }
 
 
@@ -219,10 +271,10 @@ static RegexOptions regexOptions(u32 flags) {
 }
 
 /** Runs one anchored or unanchored search and, on success, reports spans. */
-static bool runSearch(const Regex *regex, string subject, bytes length,
+static bool runSearch(Regex regex, string subject, bytes length,
                       bool anchored, RegexSpan *outSpans, bytes spanCapacity,
                       bytes *outGroupCount, bool *outTruncated) {
-    if (!regex || !subject)
+    if (!regex.pointer || regex.pointer == FREED || !subject)
         return false;
     RegexVm vm = RegexVm(Regex_programPtr(regex), Regex_groupCount(regex));
     if (vm.best == nullptr)
@@ -294,7 +346,7 @@ static bool copyText(string text, utf8 *dest, bytes cap, bool *outTruncated) {
 }
 
 /** Parse, emit and adopt for one already-allocated Regex. */
-static bool compilePattern(Regex *regex, string pattern, bytes length) {
+static bool compilePattern(Regex regex, string pattern, bytes length) {
     RegexParser parser = RegexParser(pattern, length,
                                      (Regex_flags(regex) & REGEX_CASE_INSENSITIVE) != 0);
     u32 root = RegexParser_parse(&parser);
@@ -318,90 +370,98 @@ static bool compilePattern(Regex *regex, string pattern, bytes length) {
     return ok;
 }
 
-Regex *Regex_2(string pattern, u32 flags) {
+Regex Regex_2(string pattern, u32 flags) {
     if (!pattern) {
         THROW("regex compile: null pattern");
-        return nullptr;
+        return Regex_zero();
     }
-    Regex *regex = (Regex*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), sizeof(Regex));
-    if (!regex) {
+    RegexData *dataPtr = (RegexData*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), sizeof(RegexData));
+    if (!dataPtr) {
         THROW("regex compile: out of memory");
-        return nullptr;
+        return Regex_zero();
     }
-    memset(regex, 0, sizeof(Regex));
+    memset(dataPtr, 0, sizeof(RegexData));
+    Regex regex;
+    regex.id = TYPE_REGEX;
+    regex.pointer = dataPtr;
+
     Regex_setProgram(regex, RegexProgram());
     Regex_setFlags(regex, flags);
 
     bytes length = strlen(pattern);
-    Regex_setPattern(regex, (utf8*) Memory_alloc(TYPE_REGEX, Vexspoke_arena(), length + 1u));
+    Regex_setPattern(regex, (utf8*) MemoryArena_alloc(Vexspoke_arena(), TYPE_REGEX, length + 1u));
     if (!Regex_patternRaw(regex)) {
         THROW("regex compile: out of memory");
-        Memory_free(regex);
-        return nullptr;
+        MemoryArena_free(Vexspoke_arena(), dataPtr);
+        return Regex_zero();
     }
     memcpy(Regex_patternRaw(regex), pattern, length + 1u);
 
     if (!compilePattern(regex, pattern, length)) {
         Regex_free(regex);
-        return nullptr;
+        return Regex_zero();
     }
     return regex;
 }
 
-Regex *Regex_1(string pattern) {
+Regex Regex_1(string pattern) {
     return Regex_2(pattern, REGEX_DEFAULT);
 }
 
-fn Regex_free(Regex *regex) {
-    if (!regex)
+fn Regex_releaseBackingRaw(Regex regex) {
+    RegexData *x = regex.pointer;
+    if (!x || x == FREED)
         return;
     RegexProgram_free(Regex_programMut(regex));
-    if (Regex_classes(regex))
-        Memory_free(Regex_classes(regex));
-    if (Regex_patternRaw(regex))
-        Memory_free(Regex_patternRaw(regex));
-    Memory_free(regex);
+    if (Regex_classes(regex)) {
+        MemoryArena_free(Vexspoke_arena(), Regex_classes(regex));
+        Regex_setClasses(regex, nullptr);
+    }
+    if (Regex_patternRaw(regex)) {
+        MemoryArena_free(Vexspoke_arena(), Regex_patternRaw(regex));
+        Regex_setPattern(regex, nullptr);
+    }
 }
 
-string Regex_pattern(const Regex *regex) {
-    if (!regex)
+string Regex_pattern(Regex regex) {
+    if (!regex.pointer || regex.pointer == FREED)
         return "";
     return Regex_patternRaw(regex);
 }
 
-u32 Regex_flags(const Regex *regex) {
-    if (!regex)
+u32 Regex_flags(Regex regex) {
+    if (!regex.pointer || regex.pointer == FREED)
         return 0;
     return Regex_flagsRaw(regex);
 }
 
-u32 Regex_groupCount(const Regex *regex) {
-    if (!regex)
+u32 Regex_groupCount(Regex regex) {
+    if (!regex.pointer || regex.pointer == FREED)
         return 0;
     return Regex_groupCountRaw(regex);
 }
 
-u32 Regex_instCount(const Regex *regex) {
-    if (!regex)
+u32 Regex_instCount(Regex regex) {
+    if (!regex.pointer || regex.pointer == FREED)
         return 0;
     return RegexProgram_count(Regex_programPtr(regex));
 }
 
-u32 Regex_classCount(const Regex *regex) {
-    if (!regex)
+u32 Regex_classCount(Regex regex) {
+    if (!regex.pointer || regex.pointer == FREED)
         return 0;
     return Regex_classCountRaw(regex);
 }
 
-bool Regex_isMatch(const Regex *regex, string subject) {
-    if (!regex || !subject)
+bool Regex_isMatch(Regex regex, string subject) {
+    if (!regex.pointer || regex.pointer == FREED || !subject)
         return false;
     RegexSpan span;
     return runSearch(regex, subject, strlen(subject), false, &span, 1u, nullptr, nullptr);
 }
 
-bool Regex_isFullMatch(const Regex *regex, string subject) {
-    if (!regex || !subject)
+bool Regex_isFullMatch(Regex regex, string subject) {
+    if (!regex.pointer || regex.pointer == FREED || !subject)
         return false;
     bytes length = strlen(subject);
     RegexSpan whole = RegexSpan_none();
@@ -410,8 +470,8 @@ bool Regex_isFullMatch(const Regex *regex, string subject) {
     return whole.start == 0 && whole.end == length;
 }
 
-bool Regex_find(const Regex *regex, string subject, bytes length, RegexSpan *outMatch) {
-    if (!outMatch || !regex || !subject)
+bool Regex_find(Regex regex, string subject, bytes length, RegexSpan *outMatch) {
+    if (!outMatch || !regex.pointer || regex.pointer == FREED || !subject)
         return false;
     RegexSpan span = RegexSpan_none();
     if (!runSearch(regex, subject, length, false, &span, 1u, nullptr, nullptr))
@@ -421,21 +481,21 @@ bool Regex_find(const Regex *regex, string subject, bytes length, RegexSpan *out
     return true;
 }
 
-bool Regex_findGroups(const Regex *regex, string subject, bytes length,
+bool Regex_findGroups(Regex regex, string subject, bytes length,
                       RegexSpan *outSpans, bytes spanCapacity, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
-    if (!regex || !subject || !outSpans)
+    if (!regex.pointer || regex.pointer == FREED || !subject || !outSpans)
         return false;
     return runSearch(regex, subject, length, false, outSpans, spanCapacity, nullptr, outTruncated);
 }
 
-bool Regex_toString(const Regex *regex, utf8 *dest, bytes cap, bool *outTruncated) {
+bool Regex_toString(Regex regex, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!dest || cap == 0)
         return false;
-    if (!regex)
+    if (!regex.pointer || regex.pointer == FREED)
         return copyText("nullptr", dest, cap, outTruncated);
     RegexText text;
     text.dest = dest;
@@ -458,12 +518,12 @@ bool Regex_toString(const Regex *regex, utf8 *dest, bytes cap, bool *outTruncate
     return !text.truncated;
 }
 
-bool Regex_toStringStruct(const Regex *regex, utf8 *dest, bytes cap, bool *outTruncated) {
+bool Regex_toStringStruct(Regex regex, utf8 *dest, bytes cap, bool *outTruncated) {
     if (outTruncated)
         *outTruncated = false;
     if (!dest || cap == 0)
         return false;
-    if (!regex)
+    if (!regex.pointer || regex.pointer == FREED)
         return copyText("nullptr", dest, cap, outTruncated);
     RegexText text;
     text.dest = dest;

@@ -14,12 +14,12 @@
 i32         DisplayInfo_getMonitorCount();
 fn            DisplayInfo_setMonitorCount(i32 val);
 
-DisplayMonitor *DisplayInfo_getPrimaryMonitor();
-fn            DisplayInfo_setPrimaryMonitor(DisplayMonitor *val);
+DisplayMonitor DisplayInfo_getPrimaryMonitor();
+fn            DisplayInfo_setPrimaryMonitor(DisplayMonitor val);
 
-DisplayMonitor *DisplayInfo_getMonitor(bytes index);
-DisplayMonitor **DisplayInfo_getMonitors(bytes *outCount);
-fn            DisplayInfo_setMonitors(DisplayMonitor **monitors, bytes count);
+DisplayMonitor DisplayInfo_getMonitor(bytes index);
+DisplayMonitor *DisplayInfo_getMonitors(bytes *outCount);
+fn            DisplayInfo_setMonitors(DisplayMonitor *monitors, bytes count);
 
 /** Primary Monitor Active Physical Pixel Resolution */
 i32         DisplayInfo_getMonitorResolutionWidth();

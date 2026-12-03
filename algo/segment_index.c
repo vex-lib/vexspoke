@@ -167,12 +167,12 @@ static inline fn SegmentIndex_setCount(SegmentIndex *s, u32 v)
     (*s).count = v;
 }
 ;;GETTER
-static inline ChunkedList * SegmentIndex_entries(const SegmentIndex *s)
+static inline ChunkedList SegmentIndex_entries(const SegmentIndex *s)
 {
     return (*s).entries;
 }
 ;;SETTER
-static inline fn SegmentIndex_setEntries(SegmentIndex *s, ChunkedList * v)
+static inline fn SegmentIndex_setEntries(SegmentIndex *s, ChunkedList v)
 {
     (*s).entries = v;
 }
@@ -211,7 +211,7 @@ static inline fn SegmentPosting_setPosition(SegmentPosting *s, u32 v)
 /** PRIVATE HELPERS */
 
 static const SegmentEntry *entryAt(const SegmentIndex *index, u32 entry) {
-    if (!index || !SegmentIndex_entries(index))
+    if (!index || !SegmentIndex_entries(index).pointer)
         return nullptr;
     return (const SegmentEntry*) ChunkedList_slot(SegmentIndex_entries(index), entry);
 }
@@ -224,14 +224,14 @@ static const SegmentEntry *entryAt(const SegmentIndex *index, u32 entry) {
 static bool postSegment(SegmentIndex *index, u32 entry, u32 position, string segment) {
     VariableHashMap *postings = SegmentIndex_postings(index);
     pointer existing = VariableHashMap_get(postings, segment);
-    ChunkedList *list = nullptr;
-    if (VariableHashMap_contains(postings, segment))
-        list = (ChunkedList*) existing;
-    if (!list) {
+    ChunkedList list = ChunkedList_zero();
+    if (VariableHashMap_contains(postings, segment) && existing)
+        list = ChunkedList_fromRaw(Memory_type((any) existing), (any) existing);
+    if (!list.pointer) {
         list = ChunkedList_3(ID_SEGMENT_POSTING, (u32) sizeof(SegmentPosting), VEX_CHUNKED_BYTES_DEFAULT);
-        if (!list)
+        if (!list.pointer)
             return false;
-        if (!VariableHashMap_add(postings, segment, (pointer) list)) {
+        if (!VariableHashMap_add(postings, segment, (pointer) list.pointer)) {
             ChunkedList_free(list);
             return false;
         }
@@ -245,8 +245,8 @@ static bool postSegment(SegmentIndex *index, u32 entry, u32 position, string seg
 }
 
 /** Binary search by entry, then scan the equal-entry run for the position. */
-static bool findPosting(const ChunkedList *list, u32 entry, u32 position) {
-    if (!list)
+static bool findPosting(ChunkedList list, u32 entry, u32 position) {
+    if (!list.pointer)
         return false;
     u32 lo = 0u;
     u32 hi = ChunkedList_size(list);
@@ -348,8 +348,10 @@ static fn buildFn(VariableSlot *slot, any userdata) {
 static fn freePostingsFn(VariableSlot *slot, any userdata) {
     (discard) userdata;
     pointer value = VariableSlot_getPointer(slot);
-    if (value)
-        ChunkedList_free((ChunkedList*) value);
+    if (value) {
+        ChunkedList list = ChunkedList_fromRaw(Memory_type((any) value), (any) value);
+        ChunkedList_free(list);
+    }
 }
 
 /** PATH SPLITTING */
@@ -411,8 +413,8 @@ bool SegmentIndex_init(SegmentIndex *index) {
     if (!index)
         return false;
     memset(index, 0, sizeof(*index));
-    ChunkedList *entries = ChunkedList_3(ID_SEGMENT_ENTRY, (u32) sizeof(SegmentEntry), VEX_CHUNKED_BYTES_DEFAULT);
-    if (!entries)
+    ChunkedList entries = ChunkedList_3(ID_SEGMENT_ENTRY, (u32) sizeof(SegmentEntry), VEX_CHUNKED_BYTES_DEFAULT);
+    if (!entries.pointer)
         return false;
     VariableHashMap *postings = VariableHashMap_0();
     if (!postings) {
@@ -433,10 +435,11 @@ fn SegmentIndex_shutdown(SegmentIndex *index) {
         VariableHashMap_forEach(SegmentIndex_postings(index), freePostingsFn, nullptr);
         VariableHashMap_free(SegmentIndex_postings(index));
     }
-    if (SegmentIndex_entries(index))
-        ChunkedList_free(SegmentIndex_entries(index));
+    ChunkedList entries = SegmentIndex_entries(index);
+    if (entries.pointer)
+        ChunkedList_free(entries);
     SegmentIndex_setPostings(index, nullptr);
-    SegmentIndex_setEntries(index, nullptr);
+    SegmentIndex_setEntries(index, ChunkedList_zero());
     SegmentIndex_setCount(index, 0u);
     SegmentIndex_setActive(index, false);
 }
@@ -467,11 +470,13 @@ fn SegmentIndex_clear(SegmentIndex *index) {
     VariableHashMap_forEach(SegmentIndex_postings(index), freePostingsFn, nullptr);
     VariableHashMap_shutdown(SegmentIndex_postings(index));
     VariableHashMap_init(SegmentIndex_postings(index));
-    ChunkedList_free(SegmentIndex_entries(index));
-    ChunkedList *entries = ChunkedList_3(ID_SEGMENT_ENTRY, (u32) sizeof(SegmentEntry), VEX_CHUNKED_BYTES_DEFAULT);
+    ChunkedList oldEntries = SegmentIndex_entries(index);
+    if (oldEntries.pointer)
+        ChunkedList_free(oldEntries);
+    ChunkedList entries = ChunkedList_3(ID_SEGMENT_ENTRY, (u32) sizeof(SegmentEntry), VEX_CHUNKED_BYTES_DEFAULT);
     SegmentIndex_setEntries(index, entries);
     SegmentIndex_setCount(index, 0u);
-    if (!entries)
+    if (!entries.pointer)
         SegmentIndex_setActive(index, false);
 }
 
@@ -542,19 +547,19 @@ bytes SegmentIndex_query(const SegmentIndex *index, string query, SegmentMatch *
     if (qn == 0u)
         return 0u;
 
-    const ChunkedList *lists[SEGMENT_QUERY_SEGMENTS_MAX];
+    ChunkedList lists[SEGMENT_QUERY_SEGMENTS_MAX];
     bytes rarest = 0u;
     for (bytes k = 0u; k < qn; k++) {
         pointer value = VariableHashMap_get(SegmentIndex_postings(index), segs[k]);
         if (value == 0u)
             return 0u;
-        lists[k] = (const ChunkedList*) value;
+        lists[k] = ChunkedList_fromRaw(Memory_type((any) value), (any) value);
         if (ChunkedList_size(lists[k]) < ChunkedList_size(lists[rarest]))
             rarest = k;
     }
 
     ;;INTENTION("cold path search is a node walk by design; hot iteration stays DOD")
-    const ChunkedList *cand = lists[rarest];
+    ChunkedList cand = lists[rarest];
     u32 candCount = ChunkedList_size(cand);
     bytes kept = 0u;
     bytes total = 0u;
@@ -640,7 +645,7 @@ fn SegmentIndex_toStringStruct(const SegmentIndex *index, utf8 *dest, bytes cap,
     }
     i32 written = snprintf(dest, cap, "SegmentIndex { active=%s, count=%u, entries=0x%llx, postings=0x%llx }",
                            SegmentIndex_active(index) ? "true" : "false", SegmentIndex_count(index),
-                           (u64) (pointer) SegmentIndex_entries(index),
+                           (u64) (pointer) SegmentIndex_entries(index).pointer,
                            (u64) (pointer) SegmentIndex_postings(index));
     if (written < 0 || (bytes) written >= cap) {
         if (outTruncated)

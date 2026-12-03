@@ -44,7 +44,7 @@
 
 /** thread/event.c, event dispatcher worker (Legacy: EventThread.java). */
 
-static fn event_job(Thread *self, any task) {
+static fn event_job(Thread self, any task) {
     (discard)self;
     if (ComputeJob_run(task))
         return;
@@ -56,18 +56,18 @@ static fn event_job(Thread *self, any task) {
     }
 }
 
-Thread *EventThread_invoke() {
+Thread EventThread_invoke() {
     return Thread(TYPE_THREAD_EVENT_SINGLETON, event_job, 1024, true, false);
 }
 
-bool EventThread_submit(Thread *w, any packet) {
+bool EventThread_submit(Thread w, any packet) {
     return Thread_submit(w, packet);
 }
 
-fn EventThread_stop(Thread *w) {
+fn EventThread_stop(Thread w) {
     Thread_stop(w);
 }
 
-fn EventThread_free(Thread *w) {
+fn EventThread_free(Thread w) {
     Thread_free(w);
 }

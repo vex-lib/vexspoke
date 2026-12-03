@@ -72,28 +72,41 @@ typedef struct OctreeNode {
  * Exhaustion observability (the Exhaustion Loudness Law): a refused leaf
  * growth is counted, and the epoch's first refusal reports.
  */
-typedef struct Octree {
+;;CLASSNAME("Octree")
+CLASS(Octree) {
     OctreeNode *root;
     u32    maxDepth;
     u32    maxItemsPerNode;
     bytes      totalItems;
     u64    exhaustionCount;
     bool        exhaustionReported;
-} Octree;
+};
 
-Octree *Octree_3(OctreeAABB bounds, u32 maxDepth, u32 maxItemsPerNode);
+static inline Octree Octree_zero()
+{
+    Octree out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+Octree Octree_3(OctreeAABB bounds, u32 maxDepth, u32 maxItemsPerNode);
 #define Octree(...) CONSTRUCTOR_DISPATCH(Octree, __VA_ARGS__)
-fn Octree_free(Octree *self);
+fn Octree_releaseBackingRaw(Octree self);
+#define Octree_free(obj) ({ \
+    Octree_releaseBackingRaw(obj); \
+    Object_free(obj); \
+})
 
-bool Octree_insert(Octree *self, OctreePoint point, u64 payload);
-bytes Octree_queryRange(const Octree *self, OctreeAABB range, u64 *outPayloads, bytes maxCount);
-bytes Octree_querySphere(const Octree *self, OctreePoint center, f32 radius, u64 *outPayloads, bytes maxCount);
+bool Octree_insert(Octree self, OctreePoint point, u64 payload);
+bytes Octree_queryRange(Octree self, OctreeAABB range, u64 *outPayloads, bytes maxCount);
+bytes Octree_querySphere(Octree self, OctreePoint center, f32 radius, u64 *outPayloads, bytes maxCount);
 
-bytes Octree_count(const Octree *self);
-fn Octree_clear(Octree *self);
+bytes Octree_count(Octree self);
+fn Octree_clear(Octree self);
 /** Refused-insertion count since creation (the Exhaustion Loudness Law). */
 ;;TEST
-u64 Octree_exhaustionCount(const Octree *self);
+u64 Octree_exhaustionCount(Octree self);
 
 /** AABB helper functions */
 bool OctreeAABB_containsPoint(OctreeAABB box, OctreePoint p);

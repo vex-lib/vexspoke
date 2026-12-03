@@ -159,8 +159,8 @@ bool Password_generateSalt(u8 *dest, bytes len) {
         THROW("Password_generateSalt: invalid length (use the OS CSPRNG, not Crypto_prng*)");
         return false;
     }
-    SecureRandom *rng = SecureRandom_0();
-    if (rng == nullptr)
+    SecureRandom rng = SecureRandom_0();
+    if (!rng.pointer)
         return false;
     bool ok = SecureRandom_bytes(rng, dest, len);
     SecureRandom_free(rng);

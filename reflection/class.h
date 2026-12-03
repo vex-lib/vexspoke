@@ -27,12 +27,12 @@ typedef struct Class {
     utf8 name[REFLECT_CLASS_NAME_BYTES];
     ClassConstructFn construct;
     Struct *layout;
-    ChunkedList *methods;
+    ChunkedList methods;
     u32 methodCount;
     u32 pad;
 } Class;
 
-_Static_assert(sizeof(Class) == 56u, "Class must stay 56 Bytes");
+_Static_assert(sizeof(Class) == 64u, "Class must stay 64 Bytes");
 
 bool Class_init(Class *self, string name, Struct *layout, ClassConstructFn construct);
 Class *Class_0();

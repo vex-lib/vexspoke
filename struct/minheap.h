@@ -20,38 +20,51 @@
  * Exhaustion observability (the Exhaustion Loudness Law): a full heap (or a
  * refused construction) is counted, and the epoch's first refusal reports.
  */
-typedef struct MinHeap {
+;;CLASSNAME("MinHeap")
+CLASS(MinHeap) {
     i32 size;
     i32 capacity;
     i32 *items;
     f32 *priorities;
     u64 exhaustionCount;
     bool exhaustionReported;
-} MinHeap;
+};
+
+static inline MinHeap MinHeap_zero()
+{
+    MinHeap out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
 /** Heap with room for capacity entries. */
-MinHeap *MinHeap_1(bytes capacity);
+MinHeap MinHeap_1(bytes capacity);
 
-fn MinHeap_free(MinHeap *heap);
+fn MinHeap_releaseBackingRaw(MinHeap heap);
+#define MinHeap_free(obj) ({ \
+    MinHeap_releaseBackingRaw(obj); \
+    Object_free(obj); \
+})
 
-bytes MinHeap_size(MinHeap *heap);
-bytes MinHeap_capacity(MinHeap *heap);
-bool MinHeap_isEmpty(MinHeap *heap);
+bytes MinHeap_size(MinHeap heap);
+bytes MinHeap_capacity(MinHeap heap);
+bool MinHeap_isEmpty(MinHeap heap);
 /** Refused-insertion count since construction (the Exhaustion Loudness Law). */
 ;;TEST
-u64 MinHeap_exhaustionCount(const MinHeap *heap);
+u64 MinHeap_exhaustionCount(MinHeap heap);
 
 /** Push (item, priority). Returns 0 if the heap is full. */
-i32 MinHeap_push(MinHeap *heap, i32 item, f32 priority);
+i32 MinHeap_push(MinHeap heap, i32 item, f32 priority);
 
 /** Pop and return the lowest-priority item. Returns 0 if empty. */
-i32 MinHeap_popItem(MinHeap *heap);
+i32 MinHeap_popItem(MinHeap heap);
 
 /** Peek the lowest-priority item without removing it. Returns 0 if empty. */
-i32 MinHeap_peekItem(MinHeap *heap);
+i32 MinHeap_peekItem(MinHeap heap);
 
 
-MinHeap *MinHeap_0();
+MinHeap MinHeap_0();
 
 #define MinHeap(...) CONSTRUCTOR_DISPATCH(MinHeap, __VA_ARGS__)
 

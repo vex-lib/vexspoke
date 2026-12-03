@@ -87,12 +87,12 @@ static inline fn Class_setMethodCount(Class *s, u32 v)
     (*s).methodCount = v;
 }
 ;;GETTER
-static inline ChunkedList * Class_methods(const Class *s)
+static inline ChunkedList Class_methods(const Class *s)
 {
     return (*s).methods;
 }
 ;;SETTER
-static inline fn Class_setMethods(Class *s, ChunkedList * v)
+static inline fn Class_setMethods(Class *s, ChunkedList v)
 {
     (*s).methods = v;
 }
@@ -108,10 +108,10 @@ static inline string Class_name(const Class *s)
 }
 
 static bool ensureMethods(Class *self) {
-    if (Class_methods(self))
+    if (Class_methods(self).pointer)
         return true;
-    ChunkedList *methods = (ChunkedList*) RadixList(Method, RADIX_LIST_TWO_LAYER_DEFAULT);
-    if (!methods)
+    ChunkedList methods = ChunkedList_of(RadixList(Method, RADIX_LIST_TWO_LAYER_DEFAULT));
+    if (!methods.pointer)
         return false;
     Class_setMethods(self, methods);
     return true;
@@ -166,8 +166,9 @@ Class *Class_3(string name, Struct *layout, ClassConstructFn construct) {
 fn Class_free(Class *self) {
     if (self == nullptr)
         return;
-    if (Class_methods(self))
-        ChunkedList_free(Class_methods(self));
+    ChunkedList methods = Class_methods(self);
+    if (methods.pointer)
+        ChunkedList_free(methods);
     Memory_free(self);
 }
 
@@ -192,7 +193,7 @@ any Class_construct(Class *self, any arg) {
 }
 
 u32 Class_addMethod(Class *self, const Method *method) {
-    if (self == nullptr || method == nullptr || Class_methods(self) == nullptr)
+    if (self == nullptr || method == nullptr || Class_methods(self).pointer == nullptr)
         return REFLECT_CLASS_METHOD_NONE;
     Method *row = (Method*) ChunkedList_addSlot(Class_methods(self));
     if (row == nullptr)
@@ -204,7 +205,7 @@ u32 Class_addMethod(Class *self, const Method *method) {
 }
 
 Method *Class_getMethod(const Class *self, u32 index) {
-    if (self == nullptr || Class_methods(self) == nullptr)
+    if (self == nullptr || Class_methods(self).pointer == nullptr)
         return nullptr;
     if (index >= Class_methodCount(self))
         return nullptr;
@@ -212,7 +213,7 @@ Method *Class_getMethod(const Class *self, u32 index) {
 }
 
 fn Class_forEachMethod(Class *self, ClassMethodVisitFn fn, any userdata) {
-    if (self == nullptr || fn == nullptr || Class_methods(self) == nullptr)
+    if (self == nullptr || fn == nullptr || Class_methods(self).pointer == nullptr)
         return;
     u32 n = Class_methodCount(self);
     for (u32 i = 0u; i < n; i++) {
@@ -301,7 +302,7 @@ fn Class_toStringStruct(const Class *self, utf8 *dest, bytes cap, bool *outTrunc
                            Class_name(self),
                            (u64) (pointer) Class_constructRaw(self),
                            (u64) (pointer) Class_layout(self),
-                           (u64) (pointer) Class_methods(self),
+                           (u64) (pointer) Class_methods(self).pointer,
                            Class_methodCount(self));
     if (written < 0 || (bytes) written >= cap) {
         if (outTruncated)

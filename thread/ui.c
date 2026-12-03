@@ -43,7 +43,7 @@
 ;;INCOMPLETE /** tick yet (legacy tickComponents, caret blink, scroll inertia). */
 ;;INCOMPLETE /** Packet drain and lifecycle are fully live. */
 
-static fn ui_job(Thread *self, any task) {
+static fn ui_job(Thread self, any task) {
     (discard)self;
     if (ComputeJob_run(task))
         return;
@@ -51,18 +51,18 @@ static fn ui_job(Thread *self, any task) {
         return;
 }
 
-Thread *UIThread_invoke() {
+Thread UIThread_invoke() {
     return Thread(TYPE_THREAD_UI_SINGLETON, ui_job, 1024, true, false);
 }
 
-bool UIThread_submit(Thread *w, any packet) {
+bool UIThread_submit(Thread w, any packet) {
     return Thread_submit(w, packet);
 }
 
-fn UIThread_stop(Thread *w) {
+fn UIThread_stop(Thread w) {
     Thread_stop(w);
 }
 
-fn UIThread_free(Thread *w) {
+fn UIThread_free(Thread w) {
     Thread_free(w);
 }

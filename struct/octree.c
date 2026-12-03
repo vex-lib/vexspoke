@@ -147,69 +147,121 @@ static inline fn OctreeNode_setItems(OctreeNode *s, OctreeItem * v)
 }
 
 ;;GETTER
-static inline const u64 *Octree_exhaustionCountPtr(const Octree *s)
+static inline const u64 *Octree_exhaustionCountPtr(Octree s)
 {
-    return &(*s).exhaustionCount;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).exhaustionCount;
 }
 ;;GETTER
-static inline u64 *Octree_exhaustionCountMut(Octree *s)
+static inline u64 *Octree_exhaustionCountMut(Octree s)
 {
-    return &(*s).exhaustionCount;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).exhaustionCount;
 }
 ;;SETTER
-static inline fn Octree_setExhaustionCount(Octree *s, u64 v)
+static inline fn Octree_setExhaustionCount(Octree s, u64 v)
 {
-    (*s).exhaustionCount = v;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).exhaustionCount = v;
 }
 ;;GETTER
-static inline bool *Octree_exhaustionReportedMut(Octree *s)
+static inline bool *Octree_exhaustionReportedMut(Octree s)
 {
-    return &(*s).exhaustionReported;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).exhaustionReported;
 }
 ;;SETTER
-static inline fn Octree_setExhaustionReported(Octree *s, bool v)
+static inline fn Octree_setExhaustionReported(Octree s, bool v)
 {
-    (*s).exhaustionReported = v;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).exhaustionReported = v;
 }
 ;;GETTER
-static inline u32 Octree_maxDepth(const Octree *s)
+static inline u32 Octree_maxDepth(Octree s)
 {
-    return (*s).maxDepth;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).maxDepth;
 }
 ;;SETTER
-static inline fn Octree_setMaxDepth(Octree *s, u32 v)
+static inline fn Octree_setMaxDepth(Octree s, u32 v)
 {
-    (*s).maxDepth = v;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).maxDepth = v;
 }
 ;;GETTER
-static inline u32 Octree_maxItemsPerNode(const Octree *s)
+static inline u32 Octree_maxItemsPerNode(Octree s)
 {
-    return (*s).maxItemsPerNode;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).maxItemsPerNode;
 }
 ;;SETTER
-static inline fn Octree_setMaxItemsPerNode(Octree *s, u32 v)
+static inline fn Octree_setMaxItemsPerNode(Octree s, u32 v)
 {
-    (*s).maxItemsPerNode = v;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).maxItemsPerNode = v;
 }
 ;;GETTER
-static inline OctreeNode * Octree_root(const Octree *s)
+static inline OctreeNode * Octree_root(Octree s)
 {
-    return (*s).root;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).root;
 }
 ;;SETTER
-static inline fn Octree_setRoot(Octree *s, OctreeNode * v)
+static inline fn Octree_setRoot(Octree s, OctreeNode * v)
 {
-    (*s).root = v;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).root = v;
 }
 ;;GETTER
-static inline bytes Octree_totalItems(const Octree *s)
+static inline bytes Octree_totalItems(Octree s)
 {
-    return (*s).totalItems;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).totalItems;
 }
 ;;SETTER
-static inline fn Octree_setTotalItems(Octree *s, bytes v)
+static inline fn Octree_setTotalItems(Octree s, bytes v)
 {
-    (*s).totalItems = v;
+    OctreeData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).totalItems = v;
 }
 
 bool OctreeAABB_containsPoint(OctreeAABB box, OctreePoint p) {
@@ -306,7 +358,7 @@ static fn OctreeNode_subdivide(OctreeNode *node, u32 childCapacity) {
     OctreeNode_setIsLeaf(node, false);
 }
 
-static bool OctreeNode_insert(Octree *owner, OctreeNode *node, OctreeItem item, u32 depth, u32 maxDepth, u32 maxItems) {
+static bool OctreeNode_insert(Octree owner, OctreeNode *node, OctreeItem item, u32 depth, u32 maxDepth, u32 maxItems) {
     if (!OctreeAABB_containsPoint(OctreeNode_bounds(node), item.point))
         return false;
 
@@ -355,17 +407,21 @@ static bool OctreeNode_insert(Octree *owner, OctreeNode *node, OctreeItem item, 
     return false;
 }
 
-Octree *Octree_3(OctreeAABB bounds, u32 maxDepth, u32 maxItemsPerNode) {
+Octree Octree_3(OctreeAABB bounds, u32 maxDepth, u32 maxItemsPerNode) {
     if (maxDepth == 0)
         maxDepth = OCTREE_DEFAULT_MAX_DEPTH;
     if (maxItemsPerNode == 0)
         maxItemsPerNode = OCTREE_DEFAULT_NODE_CAPACITY;
 
-    Octree *self = (Octree*) Memory_alloc(TYPE_OCTREE, Vexspoke_arena(), sizeof(Octree));
-    if (self == nullptr) {
-        (discard) Struct_reportConstructionExhaustion("octree", sizeof(Octree));
-        return nullptr;
+    OctreeData *dataPtr = (OctreeData*) Memory_alloc(TYPE_OCTREE, Vexspoke_arena(), sizeof(OctreeData));
+    if (dataPtr == nullptr) {
+        (discard) Struct_reportConstructionExhaustion("octree", sizeof(OctreeData));
+        return Octree_zero();
     }
+
+    Octree self;
+    self.id = TYPE_OCTREE;
+    self.pointer = dataPtr;
 
     Octree_setMaxDepth(self, maxDepth);
     Octree_setMaxItemsPerNode(self, maxItemsPerNode);
@@ -375,25 +431,25 @@ Octree *Octree_3(OctreeAABB bounds, u32 maxDepth, u32 maxItemsPerNode) {
     Octree_setRoot(self, OctreeNode_2(bounds, maxItemsPerNode));
     if (Octree_root(self) == nullptr) {
         (discard) Struct_reportConstructionExhaustion("octree", sizeof(OctreeNode));
-        Memory_free(self);
-        return nullptr;
+        MemoryArena_free(Vexspoke_arena(), dataPtr);
+        return Octree_zero();
     }
 
     return self;
 }
 
-fn Octree_free(Octree *self) {
-    if (self == nullptr)
+fn Octree_releaseBackingRaw(Octree self) {
+    OctreeData *x = self.pointer;
+    if (!x || x == FREED)
         return;
     if (Octree_root(self) != nullptr) {
         OctreeNode_free(Octree_root(self));
         Octree_setRoot(self, nullptr);
     }
-    Memory_free(self);
 }
 
-bool Octree_insert(Octree *self, OctreePoint point, u64 payload) {
-    if (self == nullptr || Octree_root(self) == nullptr)
+bool Octree_insert(Octree self, OctreePoint point, u64 payload) {
+    if (!self.pointer || self.pointer == FREED || Octree_root(self) == nullptr)
         return false;
     OctreeItem item;
     item.point = point;
@@ -424,8 +480,8 @@ static bytes OctreeNode_queryRange(const OctreeNode *node, OctreeAABB range, u64
     return count;
 }
 
-bytes Octree_queryRange(const Octree *self, OctreeAABB range, u64 *outPayloads, bytes maxCount) {
-    if (self == nullptr || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0)
+bytes Octree_queryRange(Octree self, OctreeAABB range, u64 *outPayloads, bytes maxCount) {
+    if (!self.pointer || self.pointer == FREED || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0)
         return 0;
     return OctreeNode_queryRange(Octree_root(self), range, outPayloads, maxCount, 0);
 }
@@ -453,25 +509,25 @@ static bytes OctreeNode_querySphere(const OctreeNode *node, OctreePoint center, 
     return count;
 }
 
-bytes Octree_querySphere(const Octree *self, OctreePoint center, f32 radius, u64 *outPayloads, bytes maxCount) {
-    if (self == nullptr || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0)
+bytes Octree_querySphere(Octree self, OctreePoint center, f32 radius, u64 *outPayloads, bytes maxCount) {
+    if (!self.pointer || self.pointer == FREED || Octree_root(self) == nullptr || outPayloads == nullptr || maxCount == 0)
         return 0;
     return OctreeNode_querySphere(Octree_root(self), center, radius, outPayloads, maxCount, 0);
 }
 
-bytes Octree_count(const Octree *self) {
-    if (self == nullptr)
+bytes Octree_count(Octree self) {
+    if (!self.pointer || self.pointer == FREED)
         return 0;
     return Octree_totalItems(self);
 }
 
 ;;TEST
-u64 Octree_exhaustionCount(const Octree *self) {
-    return self ? Struct_exhaustionCount(Octree_exhaustionCountPtr(self)) : 0;
+u64 Octree_exhaustionCount(Octree self) {
+    return (self.pointer && self.pointer != FREED) ? Struct_exhaustionCount(Octree_exhaustionCountPtr(self)) : 0;
 }
 
-fn Octree_clear(Octree *self) {
-    if (self == nullptr || Octree_root(self) == nullptr)
+fn Octree_clear(Octree self) {
+    if (!self.pointer || self.pointer == FREED || Octree_root(self) == nullptr)
         return;
     const OctreeNode *root = Octree_root(self);
     OctreeAABB bounds = OctreeNode_bounds(root);

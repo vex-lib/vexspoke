@@ -48,15 +48,15 @@
 
 /** thread/reactive.c, reactive delivery worker. */
 
-static Thread *s_core = nullptr;
+static Thread s_core = {0};
 static SpinLock s_lock = SPIN_LOCK_INIT;
-static Map *s_queued = nullptr;
+static Map s_queued;
 
 static fn deliverToReactiveThread(Reactive *box); /** the default delivery hook */
 
-static Map *queued()
+static Map queued()
 {
-    if(!s_queued)
+    if(!s_queued.pointer)
         s_queued = HashMap(u64, u8, 64, Vexspoke_arena());
 
     return s_queued;
@@ -67,27 +67,27 @@ static Map *queued()
  * BEFORE the drain lets a callback that re-wakes the same box queue it for the
  * NEXT pass (coalesced, and never a same-stack re-entry).
  */
-static fn reactive_job(Thread *self, any task) {
+static fn reactive_job(Thread self, any task) {
     (discard) self;
     if (task == nullptr)
         return;
     Reactive *box = (Reactive*) task;
     SpinLock_lock(&s_lock);
-    Map *q = queued();
-    if (q != nullptr)
+    Map q = queued();
+    if (q.pointer != nullptr)
         Map_remove(q, (u64)(pointer) box);
     SpinLock_unlock(&s_lock);
     Reactive_drain(box);
 }
 
-Thread *ReactiveThread_invoke() {
+Thread ReactiveThread_invoke() {
     return Thread(TYPE_THREAD_REACTIVE_SINGLETON, reactive_job, 2048, false, false);
 }
 
-Thread *ReactiveThread_core() {
-    if (s_core == nullptr) {
+Thread ReactiveThread_core() {
+    if (s_core.pointer == nullptr) {
         s_core = Thread(TYPE_THREAD_REACTIVE_SINGLETON, reactive_job, 2048, false, false);
-        if (s_core != nullptr)
+        if (s_core.pointer != nullptr)
             Thread_run(s_core);
     }
     return s_core;
@@ -98,8 +98,8 @@ Thread *ReactiveThread_core() {
  * set on any box that has not opted out schedules this worker's drain.
  */
 bool ReactiveThread_start() {
-    Thread *core = ReactiveThread_core();
-    if (core == nullptr)
+    Thread core = ReactiveThread_core();
+    if (core.pointer == nullptr)
         return false;
     Reactive_setDefaultDelivery(deliverToReactiveThread);
     return true;
@@ -108,9 +108,9 @@ bool ReactiveThread_start() {
 fn ReactiveThread_shutdown() {
     if (Reactive_getDefaultDelivery() == deliverToReactiveThread)
         Reactive_setDefaultDelivery(nullptr);
-    if (s_core != nullptr) {
-        Thread *core = s_core;
-        s_core = nullptr;
+    if (s_core.pointer != nullptr) {
+        Thread core = s_core;
+        s_core = Thread_zero();
         Thread_stop(core);
         Thread_free(core);
     }
@@ -120,14 +120,14 @@ fn ReactiveThread_shutdown() {
  * Queue-once: the win is deciding "is it already queued?" under the lock, so N
  * concurrent wakes still submit at most one box.
  */
-static bool queueBox(Thread *worker, Reactive *box) {
-    if (worker == nullptr || box == nullptr)
+static bool queueBox(Thread worker, Reactive *box) {
+    if (worker.pointer == nullptr || box == nullptr)
         return false;
     u64 key = (u64)(pointer) box;
     SpinLock_lock(&s_lock);
-    Map *q = queued();
-    bool already = (q != nullptr) && Map_containsKey(q, key);
-    if(!already && q)
+    Map q = queued();
+    bool already = (q.pointer != nullptr) && Map_containsKey(q, key);
+    if(!already && q.pointer)
         Map_put(q, key, (u8) 1u);
     SpinLock_unlock(&s_lock);
     if (already)
@@ -141,7 +141,7 @@ static bool queueBox(Thread *worker, Reactive *box) {
     return true;
 }
 
-bool ReactiveThread_wakeOn(Thread *worker, Reactive *box) {
+bool ReactiveThread_wakeOn(Thread worker, Reactive *box) {
     return queueBox(worker, box);
 }
 
@@ -169,7 +169,7 @@ fn ReactiveThread_release(Reactive *box) {
         return;
     Reactive_setDelivery(box, nullptr);
     SpinLock_lock(&s_lock);
-    if (s_queued != nullptr)
+    if (s_queued.pointer != nullptr)
         Map_remove(s_queued, (u64)(pointer) box);
     SpinLock_unlock(&s_lock);
 }
@@ -178,24 +178,24 @@ bool ReactiveThread_isQueued(const Reactive *box) {
     if (box == nullptr)
         return false;
     SpinLock_lock(&s_lock);
-    bool q = (s_queued != nullptr) && Map_containsKey(s_queued, (u64)(pointer) box);
+    bool q = (s_queued.pointer != nullptr) && Map_containsKey(s_queued, (u64)(pointer) box);
     SpinLock_unlock(&s_lock);
     return q;
 }
 
 bytes ReactiveThread_pending() {
     SpinLock_lock(&s_lock);
-    bytes n = (s_queued != nullptr) ? Map_size(s_queued) : 0;
+    bytes n = (s_queued.pointer != nullptr) ? Map_size(s_queued) : 0;
     SpinLock_unlock(&s_lock);
     return n;
 }
 
-fn ReactiveThread_stop(Thread *worker) {
+fn ReactiveThread_stop(Thread worker) {
     Thread_stop(worker);
 }
 
-fn ReactiveThread_free(Thread *worker) {
-    if (worker == s_core)
+fn ReactiveThread_free(Thread worker) {
+    if (worker.pointer == s_core.pointer)
         return;
     Thread_free(worker);
 }

@@ -6,7 +6,7 @@
 #include "struct/array.h"
 
 /** Worker-thread instance state with atomic lifecycle flag, platform handle, and task ring. */
-struct Thread {
+struct ThreadData {
     _Atomic i32 state;
     u64 typeId;
     thread platform;

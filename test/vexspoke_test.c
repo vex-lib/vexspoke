@@ -254,15 +254,15 @@ static i32 suite_header_veto() {
 
 
 static i32 suite_frame_inbox() {
-    FrameInbox *a = FrameInbox();
-    FrameInbox *b = FrameInbox(UINT64_MAX);
-    assert(a && b);
+    FrameInbox a = FrameInbox();
+    FrameInbox b = FrameInbox(UINT64_MAX);
+    assert(a.pointer && b.pointer);
     assert(FrameInbox_getTimeoutNs(b) == FRAME_INBOX_POLL_MAX_NS);
     assert(FrameInbox_getState(a) == FRAME_INBOX_IDLE);
-    assert(FrameInbox_getState(nullptr) == FRAME_INBOX_CLOSED);
-    assert(FrameInbox_getTimeoutNs(nullptr) == 0);
-    assert(FrameInbox_isCancelled(nullptr));
-    assert(FrameInbox_getPending(nullptr) == 0);
+    assert(FrameInbox_getState(FrameInbox_zero()) == FRAME_INBOX_CLOSED);
+    assert(FrameInbox_getTimeoutNs(FrameInbox_zero()) == 0);
+    assert(FrameInbox_isCancelled(FrameInbox_zero()));
+    assert(FrameInbox_getPending(FrameInbox_zero()) == 0);
     FrameInbox_setState(a, FRAME_INBOX_OPEN);
     FrameInbox_setTimeoutNs(a, 1);
     assert(FrameInbox_getState(a) == FRAME_INBOX_OPEN && FrameInbox_getTimeoutNs(a) == 1);
@@ -270,7 +270,7 @@ static i32 suite_frame_inbox() {
     assert(FrameInbox_getTimeoutNs(a) == FRAME_INBOX_POLL_MAX_NS);
     u8 source[FRAME_INBOX_RX_CAP], dest[FRAME_INBOX_RX_CAP];
     memset(source, 42, sizeof source);
-    assert(!FrameInbox_feed(nullptr, source, 1));
+    assert(!FrameInbox_feed(FrameInbox_zero(), source, 1));
     assert(!FrameInbox_feed(a, nullptr, 1));
     assert(!FrameInbox_feed(a, source, 0));
     assert(!FrameInbox_feed(a, source, UINT32_MAX));
@@ -281,7 +281,7 @@ static i32 suite_frame_inbox() {
     memset(dest, 7, sizeof dest);
     assert(!FrameInbox_poll(a, 0, dest, sizeof dest - 1, &length));
     assert(length == 0 && dest[0] == 7 && FrameInbox_getPending(a) == sizeof source);
-    assert(!FrameInbox_poll(nullptr, 0, dest, sizeof dest, &length));
+    assert(!FrameInbox_poll(FrameInbox_zero(), 0, dest, sizeof dest, &length));
     assert(!FrameInbox_poll(a, 0, nullptr, sizeof dest, &length));
     assert(!FrameInbox_poll(a, 0, dest, 0, &length));
     assert(!FrameInbox_poll(a, 0, dest, sizeof dest, nullptr));
@@ -297,10 +297,12 @@ static i32 suite_frame_inbox() {
     assert(FrameInbox_feed(a, source, 1));
     FrameInbox_clear(a);
     assert(FrameInbox_getPending(a) == 0 && FrameInbox_getState(a) == FRAME_INBOX_OPEN);
-    FrameInbox_clear(nullptr); FrameInbox_cancel(nullptr);
-    FrameInbox_setState(nullptr, FRAME_INBOX_OPEN);
-    FrameInbox_setTimeoutNs(nullptr, 1); FrameInbox_setCancelled(nullptr, false);
-    FrameInbox_free(a); FrameInbox_free(b); FrameInbox_free(nullptr);
+    FrameInbox_clear(FrameInbox_zero()); FrameInbox_cancel(FrameInbox_zero());
+    FrameInbox_setState(FrameInbox_zero(), FRAME_INBOX_OPEN);
+    FrameInbox_setTimeoutNs(FrameInbox_zero(), 1); FrameInbox_setCancelled(FrameInbox_zero(), false);
+    FrameInbox_free(a); FrameInbox_free(b);
+    FrameInbox emptyInbox = FrameInbox_zero();
+    FrameInbox_free(emptyInbox);
     Memory_freeAll();
     return 0;
 }
@@ -3218,13 +3220,14 @@ static bool anyNonZero(const u8 *buf, bytes len) {
 
 /** Checks SecureRandom output properties, accepted sizes, null rejection, and draw counts. */
 static i32 suite_secure_random() {
-    SecureRandom *sr = SecureRandom();
-    CHECK(sr != nullptr);
-    if (!sr) {
+    SecureRandom sr = SecureRandom();
+    CHECK(sr.pointer != nullptr);
+    if (!sr.pointer) {
         print("secure_random_test: cannot allocate handle");
         return 1;
     }
-    SecureRandom_free(nullptr);
+    SecureRandom emptySr = SecureRandom_zero();
+    SecureRandom_free(emptySr);
 
     CHECK(SecureRandom_draws(sr) == 0);
 
@@ -3233,7 +3236,7 @@ static i32 suite_secure_random() {
     CHECK(SecureRandom_bytes(sr, wide, sizeof wide));
     CHECK(anyNonZero(wide, sizeof wide));
 
-    CHECK(!SecureRandom_bytes(nullptr, wide, 4));
+    CHECK(!SecureRandom_bytes(SecureRandom_zero(), wide, 4));
     CHECK(!SecureRandom_bytes(sr, nullptr, 4));
 
     CHECK(SecureRandom_bytes(sr, wide, 0));
@@ -3251,8 +3254,8 @@ static i32 suite_secure_random() {
     CHECK(SecureRandom_bytes(sr, b, sizeof b));
     CHECK(memcmp(a, b, sizeof a) != 0);
 
-    SecureRandom *sr2 = SecureRandom();
-    CHECK(sr2 != nullptr);
+    SecureRandom sr2 = SecureRandom();
+    CHECK(sr2.pointer != nullptr);
     u8 c[32];
     u8 d[32];
     CHECK(SecureRandom_bytes(sr, c, sizeof c));
@@ -3263,7 +3266,7 @@ static i32 suite_secure_random() {
     (discard) SecureRandom_u64(sr);
     (discard) SecureRandom_u32(sr);
     CHECK(SecureRandom_draws(sr) == before + 2);
-    CHECK(SecureRandom_draws(nullptr) == 0);
+    CHECK(SecureRandom_draws(SecureRandom_zero()) == 0);
 
     SecureRandom_free(sr2);
     SecureRandom_free(sr);
@@ -4497,19 +4500,31 @@ static i32 suite_key_map() {
  * Functions: s_dispatch_record, repost, producer, main. No payload ownership transfer.
  */
 ;;GETTER
-static inline DispatchItem * Dispatch_batch(const Dispatch *s)
+static inline DispatchItem * Dispatch_batch(Dispatch s)
 {
-    return (*s).batch;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).batch;
 }
 ;;GETTER
-static inline DispatchItem * Dispatch_items(const Dispatch *s)
+static inline DispatchItem * Dispatch_items(Dispatch s)
 {
-    return (*s).items;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).items;
 }
 ;;GETTER
-static inline SpinLock *Dispatch_lockMut(Dispatch *s)
+static inline SpinLock *Dispatch_lockMut(Dispatch s)
 {
-    return &(*s).lock;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).lock;
 }
 
 #define REQUIRE(condition) do { if (!(condition)) { \
@@ -4564,12 +4579,12 @@ static inline fn Job_setNext(Job *s, i32 * v)
     (*s).next = v;
 }
 ;;GETTER
-static inline Dispatch * Job_queue(const Job *s)
+static inline Dispatch Job_queue(const Job *s)
 {
     return (*s).queue;
 }
 ;;SETTER
-static inline fn Job_setQueue(Job *s, Dispatch * v)
+static inline fn Job_setQueue(Job *s, Dispatch v)
 {
     (*s).queue = v;
 }
@@ -4590,7 +4605,8 @@ static fn repost(any context) {
     Job *job = (Job*) context;
     REQUIRE(Dispatch_post(Job_queue(job), s_dispatch_record, job));
     REQUIRE(!Dispatch_drain(Job_queue(job)));
-    REQUIRE(!Dispatch_free(Job_queue(job)));
+    Dispatch q = Job_queue(job);
+    REQUIRE(!Dispatch_free(q));
     REQUIRE(Job_deliveries(job) == 0);
 }
 
@@ -4611,12 +4627,13 @@ static any producer(any context) {
 /** Exercises dispatch ordering, deferral, reuse, lock contention, and producers. */
 static i32 suite_dispatch() {
     alarm(20);
-    REQUIRE(!Dispatch_post(nullptr, s_dispatch_record, nullptr));
-    REQUIRE(!Dispatch_drain(nullptr));
-    REQUIRE(!Dispatch_free(nullptr));
-    REQUIRE(Dispatch_pending(nullptr) == 0 && Dispatch_getDrainedCount(nullptr) == 0);
-    Dispatch *queue = Dispatch();
-    REQUIRE(queue);
+    REQUIRE(!Dispatch_post(Dispatch_zero(), s_dispatch_record, nullptr));
+    REQUIRE(!Dispatch_drain(Dispatch_zero()));
+    Dispatch emptyQueue = Dispatch_zero();
+    REQUIRE(!Dispatch_free(emptyQueue));
+    REQUIRE(Dispatch_pending(Dispatch_zero()) == 0 && Dispatch_getDrainedCount(Dispatch_zero()) == 0);
+    Dispatch queue = Dispatch();
+    REQUIRE(queue.pointer);
     REQUIRE(!Dispatch_post(queue, nullptr, nullptr));
     REQUIRE(Dispatch_drain(queue));
     i32 next = 0;
@@ -4664,7 +4681,7 @@ static i32 suite_dispatch() {
     REQUIRE(Dispatch_free(queue));
 
     queue = Dispatch();
-    REQUIRE(queue);
+    REQUIRE(queue.pointer);
     Job concurrent[4][250] = {0};
     thread threads[4];
     i32 cursors[4] = {0};
@@ -4698,7 +4715,7 @@ static i32 suite_dispatch() {
     REQUIRE(Dispatch_getDrainedCount(queue) == 1000);
     REQUIRE(Dispatch_free(queue));
     queue = Dispatch();
-    REQUIRE(queue && Dispatch_post(queue, s_dispatch_record, nullptr));
+    REQUIRE(queue.pointer && Dispatch_post(queue, s_dispatch_record, nullptr));
     REQUIRE(Dispatch_free(queue));
     alarm(0);
     puts("Dispatch tests: PASS (FIFO, deferral, reuse, contention, 1000 concurrent jobs)");
@@ -5383,8 +5400,8 @@ static fn testVexHomeCache() {
     CHECK(index_path != nullptr);
     CHECK(File_exists(index_path));
 
-    File *f = File_open(index_path, FILE_MODE_READ);
-    CHECK(f != nullptr);
+    File f = File_open(index_path, FILE_MODE_READ);
+    CHECK(f.pointer != nullptr);
     utf8 buf[512];
     i64 n = File_read(f, buf, sizeof(buf) - 1);
     CHECK(n > 0);
@@ -5397,7 +5414,7 @@ static fn testVexHomeCache() {
     CHECK(string_contains(buf, "created = "));
 
     f = File_open(index_path, FILE_MODE_WRITE | FILE_MODE_TRUNCATE);
-    CHECK(f != nullptr);
+    CHECK(f.pointer != nullptr);
     string edited = "# edited by test\n[cache]\nsubsystem = testsub\ncreated = 2024-01-01\nversion = 99\n";
     i64 w = File_write(f, edited, (i64)strlen(edited));
     CHECK(w == (i64)strlen(edited));
@@ -5407,7 +5424,7 @@ static fn testVexHomeCache() {
     CHECK(ok);
 
     f = File_open(index_path, FILE_MODE_READ);
-    CHECK(f != nullptr);
+    CHECK(f.pointer != nullptr);
     n = File_read(f, buf, sizeof(buf) - 1);
     CHECK(n > 0);
     buf[n] = '\0';
@@ -6487,7 +6504,7 @@ static inline string SegmentEntry_name(const SegmentEntry *s)
 }
 
 ;;GETTER
-static inline ChunkedList * SegmentIndex_entries(const SegmentIndex *s)
+static inline ChunkedList SegmentIndex_entries(const SegmentIndex *s)
 {
     return (*s).entries;
 }
@@ -8839,7 +8856,7 @@ static i32 s_regex_g_failures = 0;
 
 /** Compiles a pattern, runs a body with it, then frees it. Keeps the cases terse. */
 #define WITH(pattern, flags)                                               \
-    for (Regex *re = Regex_2((pattern), (flags)); re != nullptr; Regex_free(re), re = nullptr)
+    for (Regex re = Regex_2((pattern), (flags)); re.pointer != nullptr; Regex_free(re), re = Regex_zero())
 
 /** Redirects stderr into a scratch file so a THROW diagnostic can be asserted. */
 static i32 captureStart(utf8 *path, bytes pathCap) {
@@ -8870,8 +8887,8 @@ static bytes captureStop(i32 saved, string path, utf8 *out, bytes outCap) {
 
 /** Checks literal search, offsets, and empty/longer pattern edges. */
 static fn testLiteralAndFind() {
-    Regex *re = Regex_1("hello");
-    CHECK(re != nullptr);
+    Regex re = Regex_1("hello");
+    CHECK(re.pointer != nullptr);
     CHECK(Regex_isMatch(re, "say hello world"));
     CHECK(!Regex_isMatch(re, "say goodbye"));
     CHECK(Regex_pattern(re) != nullptr && string_equals(Regex_pattern(re), "hello"));
@@ -8886,14 +8903,14 @@ static fn testLiteralAndFind() {
     CHECK(!Regex_find(re, "nope", 4, &match));
     Regex_free(re);
 
-    Regex *empty = Regex_1("");
+    Regex empty = Regex_1("");
     CHECK(Regex_isMatch(empty, "anything"));
     CHECK(Regex_find(empty, "xy", 2, &match) && match.start == 0 && match.end == 0);
     CHECK(Regex_isFullMatch(empty, ""));
     CHECK(!Regex_isFullMatch(empty, "x"));
     Regex_free(empty);
 
-    Regex *dot = Regex(".");
+    Regex dot = Regex(".");
     CHECK(Regex_isMatch(dot, "a"));
     CHECK(!Regex_isMatch(dot, ""));
     Regex_free(dot);
@@ -9080,8 +9097,8 @@ static fn testFlags() {
 
 /** Checks both string projections, their truncation flag, and null safety. */
 static fn testProjections() {
-    Regex *re = Regex_2("(ab)+", REGEX_CASE_INSENSITIVE);
-    CHECK(re != nullptr);
+    Regex re = Regex_2("(ab)+", REGEX_CASE_INSENSITIVE);
+    CHECK(re.pointer != nullptr);
 
     utf8 text[128];
     bool truncated = true;
@@ -9104,11 +9121,11 @@ static fn testProjections() {
     CHECK(string_contains(dump, "program=set"));
     Regex_free(re);
 
-    CHECK(Regex_toString(nullptr, text, sizeof(text), nullptr));
+    CHECK(Regex_toString(Regex_zero(), text, sizeof(text), nullptr));
     CHECK(string_equals(text, "nullptr"));
-    CHECK(Regex_toStringStruct(nullptr, text, sizeof(text), nullptr));
+    CHECK(Regex_toStringStruct(Regex_zero(), text, sizeof(text), nullptr));
     CHECK(string_equals(text, "nullptr"));
-    CHECK(!Regex_toString(nullptr, text, 0, nullptr));
+    CHECK(!Regex_toString(Regex_zero(), text, 0, nullptr));
     CHECK(!Regex_toString(re, nullptr, 8, nullptr));
 }
 
@@ -9118,16 +9135,16 @@ static fn testRejection() {
     utf8 captured[512];
     i32 saved = captureStart(path, sizeof(path));
 
-    CHECK(Regex_2(nullptr, 0) == nullptr);
-    CHECK(Regex_1("(") == nullptr);
-    CHECK(Regex_1("a)") == nullptr);
-    CHECK(Regex_1("[a") == nullptr);
-    CHECK(Regex_1("[z-a]") == nullptr);
-    CHECK(Regex_1("*a") == nullptr);
-    CHECK(Regex_1("(?=a)") == nullptr);
-    CHECK(Regex_1("a{3,1}") == nullptr);
-    CHECK(Regex_1("a{2") == nullptr);
-    CHECK(Regex_1("\\x1") == nullptr);
+    CHECK(Regex_2(nullptr, 0).pointer == nullptr);
+    CHECK(Regex_1("(").pointer == nullptr);
+    CHECK(Regex_1("a)").pointer == nullptr);
+    CHECK(Regex_1("[a").pointer == nullptr);
+    CHECK(Regex_1("[z-a]").pointer == nullptr);
+    CHECK(Regex_1("*a").pointer == nullptr);
+    CHECK(Regex_1("(?=a)").pointer == nullptr);
+    CHECK(Regex_1("a{3,1}").pointer == nullptr);
+    CHECK(Regex_1("a{2").pointer == nullptr);
+    CHECK(Regex_1("\\x1").pointer == nullptr);
 
     if (saved >= 0) {
         bytes n = captureStop(saved, path, captured, sizeof(captured));
@@ -9138,8 +9155,8 @@ static fn testRejection() {
         CHECK(0 && "stderr capture unavailable");
     }
 
-    Regex *re = Regex_1("[a-z0-9]+");
-    CHECK(re != nullptr);
+    Regex re = Regex_1("[a-z0-9]+");
+    CHECK(re.pointer != nullptr);
     CHECK(Regex_isFullMatch(re, "abc123"));
     Regex_free(re);
 }
@@ -9147,8 +9164,8 @@ static fn testRejection() {
 /** Checks bounded progress: the classic blow-up shape must not hang. */
 static fn s_regex_testBoundedProgress() {
     string hostile = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-    Regex *re = Regex_1("(a+)+b.sh");
-    CHECK(re != nullptr);
+    Regex re = Regex_1("(a+)+b.sh");
+    CHECK(re.pointer != nullptr);
     CHECK(!Regex_isMatch(re, hostile));
 
     utf8 longSubject[4097];
@@ -9156,8 +9173,8 @@ static fn s_regex_testBoundedProgress() {
         longSubject[i] = 'a';
     longSubject[4000] = 'b';
     longSubject[4001] = '\0';
-    Regex *run = Regex_1("a+b.sh");
-    CHECK(run != nullptr);
+    Regex run = Regex_1("a+b.sh");
+    CHECK(run.pointer != nullptr);
     RegexSpan m;
     CHECK(Regex_find(run, longSubject, 4001, &m));
     CHECK(m.start == 0 && m.end == 4001);
@@ -9172,21 +9189,21 @@ static fn s_regex_testBoundedProgress() {
 
 /** Verifies null inputs are rejected by every entry point with safe results. */
 static fn testNullSafety() {
-    Regex *re = Regex_1("x");
-    CHECK(!Regex_isMatch(nullptr, "x"));
+    Regex re = Regex_1("x");
+    CHECK(!Regex_isMatch(Regex_zero(), "x"));
     CHECK(!Regex_isMatch(re, nullptr));
-    CHECK(!Regex_isFullMatch(nullptr, "x"));
+    CHECK(!Regex_isFullMatch(Regex_zero(), "x"));
     CHECK(!Regex_isFullMatch(re, nullptr));
     CHECK(!Regex_find(re, nullptr, 0, nullptr));
     CHECK(!Regex_findGroups(re, "x", 1, nullptr, 0, nullptr));
     RegexSpan span;
-    CHECK(!Regex_find(nullptr, "x", 1, &span));
-    CHECK(Regex_groupCount(nullptr) == 0);
-    CHECK(Regex_instCount(nullptr) == 0);
-    CHECK(Regex_classCount(nullptr) == 0);
-    CHECK(Regex_flags(nullptr) == 0);
-    CHECK(string_equals(Regex_pattern(nullptr), ""));
-    Regex_free(nullptr);
+    CHECK(!Regex_find(Regex_zero(), "x", 1, &span));
+    CHECK(Regex_groupCount(Regex_zero()) == 0);
+    CHECK(Regex_instCount(Regex_zero()) == 0);
+    CHECK(Regex_classCount(Regex_zero()) == 0);
+    CHECK(Regex_flags(Regex_zero()) == 0);
+    CHECK(string_equals(Regex_pattern(Regex_zero()), ""));
+    Regex _empty_re = Regex_zero(); Regex_free(_empty_re);
     Regex_free(re);
 }
 
@@ -9196,14 +9213,14 @@ static fn testSafetyBounds() {
     utf8 captured[16384];
     i32 saved = captureStart(path, sizeof(path));
 
-    CHECK(Regex_1("a{1001}") == nullptr);
-    CHECK(Regex_1("a{1,1001}") == nullptr);
+    CHECK(Regex_1("a{1001}").pointer == nullptr);
+    CHECK(Regex_1("a{1,1001}").pointer == nullptr);
     static utf8 thousand[1001];
     for (bytes i = 0; i < 1000; i++)
         thousand[i] = 'a';
     thousand[1000] = '\0';
-    Regex *maxRepeat = Regex_1("a{1000}");
-    CHECK(maxRepeat != nullptr);
+    Regex maxRepeat = Regex_1("a{1000}");
+    CHECK(maxRepeat.pointer != nullptr);
     CHECK(Regex_isFullMatch(maxRepeat, thousand));
     Regex_free(maxRepeat);
 
@@ -9215,20 +9232,20 @@ static fn testSafetyBounds() {
     for (i32 i = 0; i < 200; i++)
         deep[d++] = ')';
     deep[d] = '\0';
-    CHECK(Regex_1(deep) == nullptr);
+    CHECK(Regex_1(deep).pointer == nullptr);
 
     static utf8 flat[9001];
     for (bytes i = 0; i < 9000; i++)
         flat[i] = 'a';
     flat[9000] = '\0';
-    CHECK(Regex_1(flat) == nullptr);
+    CHECK(Regex_1(flat).pointer == nullptr);
 
     static utf8 midsize[2001];
     for (bytes i = 0; i < 2000; i++)
         midsize[i] = 'a';
     midsize[2000] = '\0';
-    Regex *fine = Regex_1(midsize);
-    CHECK(fine != nullptr);
+    Regex fine = Regex_1(midsize);
+    CHECK(fine.pointer != nullptr);
     CHECK(Regex_isFullMatch(fine, midsize));
     Regex_free(fine);
 
@@ -9236,7 +9253,7 @@ static fn testSafetyBounds() {
     bytes b = 0;
     for (i32 i = 0; i < 40; i++)
         b += (bytes) snprintf(blown + b, sizeof(blown) - b, "a{1000}");
-    CHECK(Regex_1(blown) == nullptr);
+    CHECK(Regex_1(blown).pointer == nullptr);
 
     static utf8 classes[12001];
     bytes c = 0;
@@ -9246,8 +9263,8 @@ static fn testSafetyBounds() {
         classes[c++] = ']';
     }
     classes[c] = '\0';
-    Regex *many = Regex_1(classes);
-    CHECK(many != nullptr);
+    Regex many = Regex_1(classes);
+    CHECK(many.pointer != nullptr);
     CHECK(Regex_classCount(many) == 4000);
     Regex_free(many);
 
@@ -9265,13 +9282,13 @@ static fn testSafetyBounds() {
 static fn testFullAlternatives() {
     string patterns[] = {"a|ab", "|ab", "(a|ab)", "a?|ab", "a*|ab"};
     for (bytes i = 0; i < sizeof patterns / sizeof patterns[0]; i++) {
-        Regex *re = Regex(patterns[i]);
-        CHECK(re != nullptr);
+        Regex re = Regex(patterns[i]);
+        CHECK(re.pointer != nullptr);
         CHECK(Regex_isFullMatch(re, "ab"));
         CHECK(!Regex_isFullMatch(re, "abc"));
         Regex_free(re);
     }
-    Regex *re = Regex("a|ab");
+    Regex re = Regex("a|ab");
     RegexSpan span;
     CHECK(Regex_find(re, "ab", 2, &span));
     CHECK(span.start == 0 && span.end == 1);
@@ -9287,8 +9304,8 @@ static fn testStrictSyntax() {
         utf8 path[256], captured[512];
         i32 saved = captureStart(path, sizeof(path));
         CHECK(saved >= 0);
-        Regex *re = Regex(patterns[i]);
-        CHECK(re == nullptr);
+        Regex re = Regex(patterns[i]);
+        CHECK(re.pointer == nullptr);
         Regex_free(re);
         if (saved >= 0) {
             captureStop(saved, path, captured, sizeof(captured));
@@ -9298,8 +9315,8 @@ static fn testStrictSyntax() {
             CHECK(first && first[1] == '\0');
         }
     }
-    Regex *re = Regex("\\+\\?\\\\");
-    CHECK(re != nullptr);
+    Regex re = Regex("\\+\\?\\\\");
+    CHECK(re.pointer != nullptr);
     CHECK(Regex_isFullMatch(re, "+?\\"));
     Regex_free(re);
     re = Regex("\\n\\x41");
@@ -11072,7 +11089,7 @@ static atomic_bool s_timer_park_after_three = false;
         }                                                                  \
     } while (0)
 
-static bool timerTestTick(Timer *timer, d64 dtSeconds, u64 tickIndex, any userdata)
+static bool timerTestTick(Timer timer, d64 dtSeconds, u64 tickIndex, any userdata)
 {
     (discard) timer;
     (discard) dtSeconds;
@@ -11112,8 +11129,8 @@ static i32 suite_timer()
     CHECK(Clock_virtualSeconds(&clk) > 0.0);
     CHECK(Clock_stepNanos(&clk) > 0ULL);
 
-    Timer *t = Timer(200.0, timerTestTick, nullptr);
-    CHECK(t != nullptr);
+    Timer t = Timer(200.0, timerTestTick, nullptr);
+    CHECK(t.pointer != nullptr);
     CHECK(!Timer_isRunning(t));
     CHECK(Timer_rateHz(t) == 200.0);
     CHECK(Timer_clock(t) != nullptr);
@@ -11144,8 +11161,8 @@ static i32 suite_timer()
 
     atomic_store_explicit(&s_timer_ticks, 0ULL, memory_order_release);
     atomic_store_explicit(&s_timer_park_after_three, true, memory_order_release);
-    Timer *park = Timer(250.0, timerTestTick, nullptr);
-    CHECK(park != nullptr && Timer_start(park));
+    Timer park = Timer(250.0, timerTestTick, nullptr);
+    CHECK(park.pointer != nullptr && Timer_start(park));
     nanosleep(&wait30ms, nullptr);
     CHECK(atomic_load_explicit(&s_timer_ticks, memory_order_acquire) == 3ULL);
     nanosleep(&wait30ms, nullptr);
@@ -11518,10 +11535,10 @@ static i32 s_circle_array_g_failures = 0;
 
 /** Checks circle-array constructors, initial state, and invalid construction inputs. */
 static fn s2_test_construction() {
-    CHECK(CircleArray(-1, ID_INT) == nullptr);
+    CHECK(CircleArray(-1, ID_INT).pointer == nullptr);
 
-    CircleArray *r0 = CircleArray(0, ID_INT);
-    CHECK(r0 != nullptr);
+    CircleArray r0 = CircleArray(0, ID_INT);
+    CHECK(r0.pointer != nullptr);
     CHECK(CircleArray_radius(r0) == 0);
     CHECK(CircleArray_diameter(r0) == 1);
     CHECK(CircleArray_validCellCount(r0) == 1);
@@ -11529,26 +11546,26 @@ static fn s2_test_construction() {
 
     const i32 expected[] = { 1, 5, 13, 29, 49 };
     for (i32 r = 0; r <= 4; r++) {
-        CircleArray *a = CircleArray(r, ID_INT);
-        CHECK(a != nullptr);
+        CircleArray a = CircleArray(r, ID_INT);
+        CHECK(a.pointer != nullptr);
         CHECK(CircleArray_radius(a) == r);
         CHECK(CircleArray_diameter(a) == 2 * r + 1);
         CHECK(CircleArray_validCellCount(a) == (bytes) expected[r]);
         CircleArray_free(a);
     }
 
-    CircleArray *s = CircleArray(2, ID_INT, 8);
-    CHECK(s != nullptr);
+    CircleArray s = CircleArray(2, ID_INT, 8);
+    CHECK(s.pointer != nullptr);
     CHECK(CircleArray_validCellCount(s) == 13);
     CircleArray_free(s);
 
-    CircleArray_free(nullptr);
+    CircleArray _empty_ca = CircleArray_zero(); CircleArray_free(_empty_ca);
 }
 
 /** Verifies circle dimensions and computed storage geometry. */
 static fn s_circle_array_test_geometry() {
-    CircleArray *a = CircleArray(3, ID_INT);
-    CHECK(a != nullptr);
+    CircleArray a = CircleArray(3, ID_INT);
+    CHECK(a.pointer != nullptr);
 
     CHECK(CircleArray_distanceSquaredOffset(0, 0) == 0);
     CHECK(CircleArray_distanceSquaredOffset(3, 4) == 25);
@@ -11573,8 +11590,8 @@ static fn s_circle_array_test_geometry() {
 
 /** Checks indexed writes and reads across the circular array's logical bounds. */
 static fn s_circle_array_test_access_round_trip() {
-    CircleArray *a = CircleArray(2, ID_INT);
-    CHECK(a != nullptr);
+    CircleArray a = CircleArray(2, ID_INT);
+    CHECK(a.pointer != nullptr);
 
     i32 v = 1234;
     CHECK(CircleArray_setOffset(a, 0, 0, &v));
@@ -11606,8 +11623,8 @@ static fn s_circle_array_test_access_round_trip() {
     CHECK(CircleArray_slotGrid(a, 2, 2) != nullptr);
     CHECK(CircleArray_slotOffset(a, 2, 2) == nullptr);
     CHECK(CircleArray_slotGrid(a, 9, 9) == nullptr);
-    CHECK(CircleArray_slotOffset(nullptr, 0, 0) == nullptr);
-    CHECK(CircleArray_slotGrid(nullptr, 0, 0) == nullptr);
+    CHECK(CircleArray_slotOffset(CircleArray_zero(), 0, 0) == nullptr);
+    CHECK(CircleArray_slotGrid(CircleArray_zero(), 0, 0) == nullptr);
 
     CircleArray_free(a);
 }
@@ -11688,8 +11705,8 @@ static fn walkCell(i32 gridX, i32 gridY, i32 dx, i32 dy,
 
 /** Confirms iteration visits each occupied circle-array element exactly once. */
 static fn s_circle_array_test_for_each() {
-    CircleArray *a = CircleArray(3, ID_INT);
-    CHECK(a != nullptr);
+    CircleArray a = CircleArray(3, ID_INT);
+    CHECK(a.pointer != nullptr);
 
     i32 fill = 1;
     for (i32 gy = 0; gy < CircleArray_diameter(a); gy++) {
@@ -11711,7 +11728,7 @@ static fn s_circle_array_test_for_each() {
     CHECK(s.checksum == (i64) 29 * 30 / 2);
 
     CircleArray_forEach(a, nullptr, &s);
-    CircleArray_forEach(nullptr, walkCell, &s);
+    CircleArray_forEach(CircleArray_zero(), walkCell, &s);
     CircleArray_free(a);
 }
 
@@ -11753,8 +11770,8 @@ static i32 s_minheap_g_failures = 0;
 
 /** Verifies minimum-heap ordering through insertion, peek, removal, and empty cases. */
 static i32 suite_minheap() {
-    MinHeap *h = MinHeap_1(8);
-    CHECK(h != nullptr);
+    MinHeap h = MinHeap_1(8);
+    CHECK(h.pointer != nullptr);
     CHECK(MinHeap_isEmpty(h));
     CHECK(MinHeap_size(h) == 0);
     CHECK(MinHeap_exhaustionCount(h) == 0);
@@ -11771,8 +11788,8 @@ static i32 suite_minheap() {
     CHECK(MinHeap_popItem(h) == 0);
     CHECK(MinHeap_peekItem(h) == 0);
 
-    MinHeap *big = MinHeap_1(2048);
-    CHECK(big != nullptr);
+    MinHeap big = MinHeap_1(2048);
+    CHECK(big.pointer != nullptr);
     for (i32 i = 2047; i >= 0; i--)
         CHECK(MinHeap_push(big, i, (f32) i) == 1);
     CHECK(MinHeap_size(big) == 2048);
@@ -11792,17 +11809,17 @@ static i32 suite_minheap() {
     }
     CHECK(ok);
 
-    MinHeap *full = MinHeap_1(2);
+    MinHeap full = MinHeap_1(2);
     CHECK(MinHeap_push(full, 1, 1.0f) == 1);
     CHECK(MinHeap_push(full, 2, 2.0f) == 1);
     CHECK(MinHeap_push(full, 3, 3.0f) == 0);
 
-    CHECK(MinHeap_push(nullptr, 1, 1.0f) == 0);
-    CHECK(MinHeap_popItem(nullptr) == 0);
-    CHECK(MinHeap_peekItem(nullptr) == 0);
-    CHECK(MinHeap_size(nullptr) == 0);
-    CHECK(MinHeap_isEmpty(nullptr));
-    MinHeap_free(nullptr);
+    CHECK(MinHeap_push(MinHeap_zero(), 1, 1.0f) == 0);
+    CHECK(MinHeap_popItem(MinHeap_zero()) == 0);
+    CHECK(MinHeap_peekItem(MinHeap_zero()) == 0);
+    CHECK(MinHeap_size(MinHeap_zero()) == 0);
+    CHECK(MinHeap_isEmpty(MinHeap_zero()));
+    MinHeap _empty_mh = MinHeap_zero(); MinHeap_free(_empty_mh);
 
     MinHeap_free(full);
     MinHeap_free(big);
@@ -11878,18 +11895,18 @@ static fn test_aabb_helpers() {
 /** Checks null trees and output buffers are safely refused by the public query operations. */
 static fn s_octree_test_null_safety() {
     u64 out;
-    CHECK(!Octree_insert(nullptr, OctreePoint(0, 0, 0), 1));
-    CHECK(Octree_count(nullptr) == 0);
-    CHECK(Octree_queryRange(nullptr, box(0, 1), &out, 1) == 0);
-    CHECK(Octree_querySphere(nullptr, OctreePoint(0, 0, 0), 1.0f, &out, 1) == 0);
-    Octree_clear(nullptr);
-    Octree_free(nullptr);
+    CHECK(!Octree_insert(Octree_zero(), OctreePoint(0, 0, 0), 1));
+    CHECK(Octree_count(Octree_zero()) == 0);
+    CHECK(Octree_queryRange(Octree_zero(), box(0, 1), &out, 1) == 0);
+    CHECK(Octree_querySphere(Octree_zero(), OctreePoint(0, 0, 0), 1.0f, &out, 1) == 0);
+    Octree_clear(Octree_zero());
+    Octree _empty_oct = Octree_zero(); Octree_free(_empty_oct);
 }
 
 /** Exercises insertion limits and sphere queries over points in and outside the tree. */
 static fn test_bounds_and_queries() {
-    Octree *t = Octree(box(-10.0f, 10.0f), 4, 2);
-    CHECK(t != nullptr);
+    Octree t = Octree(box(-10.0f, 10.0f), 4, 2);
+    CHECK(t.pointer != nullptr);
     CHECK(Octree_exhaustionCount(t) == 0);
     CHECK(Octree_count(t) == 0);
 
@@ -11938,8 +11955,8 @@ static fn test_bounds_and_queries() {
 
 /** Tests bulk tree construction and query behavior over a collection of points. */
 static fn test_bulk() {
-    Octree *t = Octree(box(0.0f, 100.0f), 8, 2);
-    CHECK(t != nullptr);
+    Octree t = Octree(box(0.0f, 100.0f), 8, 2);
+    CHECK(t.pointer != nullptr);
 
     OctreePoint pts[OCT_POINTS];
     u64 seen[OCT_POINTS + 1] = { 0 };
@@ -12034,8 +12051,8 @@ static i32 s_sparseset_g_failures = 0;
 
 /** Checks sparse-set membership and index/value behavior across insertions and removals. */
 static i32 suite_sparseset() {
-    SparseSet *s = SparseSet_3(1024, 2048, 4);
-    CHECK(s != nullptr);
+    SparseSet s = SparseSet_3(1024, 2048, 4);
+    CHECK(s.pointer != nullptr);
     CHECK(SparseSet_count(s) == 0);
     CHECK(SparseSet_exhaustionCount(s) == 0);
     CHECK(SparseSet_capacity(s) >= 64);
@@ -12070,13 +12087,13 @@ static i32 suite_sparseset() {
     CHECK(SparseSet_get(s, -1) == nullptr);
     SparseSet_remove(s, -1);
 
-    CHECK(SparseSet_add(nullptr, 1) == nullptr);
-    CHECK(!SparseSet_contains(nullptr, 1));
-    CHECK(SparseSet_get(nullptr, 1) == nullptr);
-    CHECK(SparseSet_count(nullptr) == 0);
-    CHECK(SparseSet_denseEntities(nullptr) == nullptr);
-    CHECK(SparseSet_denseData(nullptr) == nullptr);
-    SparseSet_free(nullptr);
+    CHECK(SparseSet_add(SparseSet_zero(), 1) == nullptr);
+    CHECK(!SparseSet_contains(SparseSet_zero(), 1));
+    CHECK(SparseSet_get(SparseSet_zero(), 1) == nullptr);
+    CHECK(SparseSet_count(SparseSet_zero()) == 0);
+    CHECK(SparseSet_denseEntities(SparseSet_zero()) == nullptr);
+    CHECK(SparseSet_denseData(SparseSet_zero()) == nullptr);
+    SparseSet _empty_ss = SparseSet_zero(); SparseSet_free(_empty_ss);
 
     SparseSet_free(s);
 
@@ -12130,8 +12147,8 @@ static fn countVoxelsCb(i32 gx, i32 gy, i32 gz, i32 dx, i32 dy, i32 dz, const_an
 static fn test_circle_array() {
     print("\n--- Testing CircleArray (Pythagorean 2D Matrix) ---");
     i32 r = 3;
-    CircleArray *ca = CircleArray(r, ID_BYTE, sizeof(CellPayload));
-    TEST_ASSERT(ca != nullptr, "CircleArray stride constructor succeeds");
+    CircleArray ca = CircleArray(r, ID_BYTE, sizeof(CellPayload));
+    TEST_ASSERT(ca.pointer != nullptr, "CircleArray stride constructor succeeds");
     TEST_ASSERT(CircleArray_radius(ca) == 3, "radius is 3");
     TEST_ASSERT(CircleArray_diameter(ca) == 7, "diameter is 7 (2*3 + 1)");
 
@@ -12177,8 +12194,8 @@ static fn test_circle_array() {
 static fn test_sphere_array() {
     print("\n--- Testing SphereArray (Pythagorean 3D Voxel Matrix) ---");
     i32 r = 2;
-    SphereArray *sa = SphereArray(r, ID_BYTE, sizeof(CellPayload));
-    TEST_ASSERT(sa != nullptr, "SphereArray stride constructor succeeds");
+    SphereArray sa = SphereArray(r, ID_BYTE, sizeof(CellPayload));
+    TEST_ASSERT(sa.pointer != nullptr, "SphereArray stride constructor succeeds");
     TEST_ASSERT(SphereArray_radius(sa) == 2, "radius is 2");
     TEST_ASSERT(SphereArray_diameter(sa) == 5, "diameter is 5 (2*2 + 1)");
 
@@ -12214,8 +12231,8 @@ static fn test_sphere_array() {
 static fn test_octree() {
     print("\n--- Testing Octree (3D Spatial Partitioning) ---");
     OctreeAABB bounds = { -100.0f, -100.0f, -100.0f, 100.0f, 100.0f, 100.0f };
-    Octree *oct = Octree(bounds, 4, 2);
-    TEST_ASSERT(oct != nullptr, "Octree constructor succeeds");
+    Octree oct = Octree(bounds, 4, 2);
+    TEST_ASSERT(oct.pointer != nullptr, "Octree constructor succeeds");
 
     TEST_ASSERT(Octree_insert(oct, (OctreePoint){ 10.0f, 10.0f, 10.0f }, 1001), "insert item 1");
     TEST_ASSERT(Octree_insert(oct, (OctreePoint){ 12.0f, 12.0f, 12.0f }, 1002), "insert item 2");
@@ -12298,10 +12315,10 @@ static i32 s_sphere_array_g_failures = 0;
 
 /** Checks sphere-array constructors, initial state, and rejected dimensions. */
 static fn s3_test_construction() {
-    CHECK(SphereArray(-1, ID_INT) == nullptr);
+    CHECK(SphereArray(-1, ID_INT).pointer == nullptr);
 
-    SphereArray *r0 = SphereArray(0, ID_INT);
-    CHECK(r0 != nullptr);
+    SphereArray r0 = SphereArray(0, ID_INT);
+    CHECK(r0.pointer != nullptr);
     CHECK(SphereArray_radius(r0) == 0);
     CHECK(SphereArray_diameter(r0) == 1);
     CHECK(SphereArray_validVoxelCount(r0) == 1);
@@ -12309,26 +12326,26 @@ static fn s3_test_construction() {
 
     const i32 expected[] = { 1, 7, 33 };
     for (i32 r = 0; r <= 2; r++) {
-        SphereArray *a = SphereArray(r, ID_INT);
-        CHECK(a != nullptr);
+        SphereArray a = SphereArray(r, ID_INT);
+        CHECK(a.pointer != nullptr);
         CHECK(SphereArray_radius(a) == r);
         CHECK(SphereArray_diameter(a) == 2 * r + 1);
         CHECK(SphereArray_validVoxelCount(a) == (bytes) expected[r]);
         SphereArray_free(a);
     }
 
-    SphereArray *s = SphereArray(1, ID_INT, 8);
-    CHECK(s != nullptr);
+    SphereArray s = SphereArray(1, ID_INT, 8);
+    CHECK(s.pointer != nullptr);
     CHECK(SphereArray_validVoxelCount(s) == 7);
     SphereArray_free(s);
 
-    SphereArray_free(nullptr);
+    SphereArray _empty_sa = SphereArray_zero(); SphereArray_free(_empty_sa);
 }
 
 /** Verifies sphere dimensions and computed voxel-storage geometry. */
 static fn s_sphere_array_test_geometry() {
-    SphereArray *a = SphereArray(2, ID_INT);
-    CHECK(a != nullptr);
+    SphereArray a = SphereArray(2, ID_INT);
+    CHECK(a.pointer != nullptr);
 
     CHECK(SphereArray_distanceSquaredOffset(0, 0, 0) == 0);
     CHECK(SphereArray_distanceSquaredOffset(1, 2, 2) == 9);
@@ -12355,8 +12372,8 @@ static fn s_sphere_array_test_geometry() {
 
 /** Checks voxel writes and reads at valid coordinates and boundary locations. */
 static fn s_sphere_array_test_access_round_trip() {
-    SphereArray *a = SphereArray(2, ID_INT);
-    CHECK(a != nullptr);
+    SphereArray a = SphereArray(2, ID_INT);
+    CHECK(a.pointer != nullptr);
 
     i32 v = 4321;
     CHECK(SphereArray_setOffset(a, 0, 0, 0, &v));
@@ -12387,8 +12404,8 @@ static fn s_sphere_array_test_access_round_trip() {
     CHECK(SphereArray_slotGrid(a, 2, 2, 2) != nullptr);
     CHECK(SphereArray_slotOffset(a, 2, 2, 0) == nullptr);
     CHECK(SphereArray_slotGrid(a, 9, 9, 9) == nullptr);
-    CHECK(SphereArray_slotOffset(nullptr, 0, 0, 0) == nullptr);
-    CHECK(SphereArray_slotGrid(nullptr, 0, 0, 0) == nullptr);
+    CHECK(SphereArray_slotOffset(SphereArray_zero(), 0, 0, 0) == nullptr);
+    CHECK(SphereArray_slotGrid(SphereArray_zero(), 0, 0, 0) == nullptr);
 
     SphereArray_free(a);
 }
@@ -12470,8 +12487,8 @@ static fn walkVoxel(i32 gx, i32 gy, i32 gz,
 
 /** Confirms iteration visits the expected sphere-array voxels. */
 static fn s_sphere_array_test_for_each() {
-    SphereArray *a = SphereArray(2, ID_INT);
-    CHECK(a != nullptr);
+    SphereArray a = SphereArray(2, ID_INT);
+    CHECK(a.pointer != nullptr);
 
     i32 fill = 1;
     for (i32 gz = 0; gz < SphereArray_diameter(a); gz++)
@@ -12492,7 +12509,7 @@ static fn s_sphere_array_test_for_each() {
     CHECK(s.checksum == (i64) 33 * 34 / 2);
 
     SphereArray_forEach(a, nullptr, &s);
-    SphereArray_forEach(nullptr, walkVoxel, &s);
+    SphereArray_forEach(SphereArray_zero(), walkVoxel, &s);
     SphereArray_free(a);
 }
 
@@ -12799,29 +12816,29 @@ static i32 suite_display_info() {
     (discard) DisplayInfo_getMonitorCount();
     (discard) DisplayInfo_getPrimaryMonitor();
 
-    CHECK(DisplayInfo_getMonitor(9999) == nullptr);
+    CHECK(DisplayInfo_getMonitor(9999).pointer == nullptr);
 
-    DisplayMonitor *a = DisplayMonitor_0();
-    DisplayMonitor *b = DisplayMonitor_0();
-    CHECK(a != nullptr && b != nullptr);
+    DisplayMonitor a = DisplayMonitor_0();
+    DisplayMonitor b = DisplayMonitor_0();
+    CHECK(a.pointer != nullptr && b.pointer != nullptr);
 
-    DisplayMonitor *list[2] = { a, b };
+    DisplayMonitor list[2] = { a, b };
     DisplayInfo_setMonitors(list, 2);
     CHECK(DisplayInfo_getMonitorCount() == 2);
-    CHECK(DisplayInfo_getMonitor(0) == a);
-    CHECK(DisplayInfo_getMonitor(1) == b);
-    CHECK(DisplayInfo_getMonitor(2) == nullptr);
+    CHECK(DisplayInfo_getMonitor(0).pointer == a.pointer);
+    CHECK(DisplayInfo_getMonitor(1).pointer == b.pointer);
+    CHECK(DisplayInfo_getMonitor(2).pointer == nullptr);
 
     bytes count = 0;
-    DisplayMonitor **all = DisplayInfo_getMonitors(&count);
+    DisplayMonitor *all = DisplayInfo_getMonitors(&count);
     CHECK(count == 2);
-    CHECK(all != nullptr && all[0] == a && all[1] == b);
+    CHECK(all != nullptr && all[0].pointer == a.pointer && all[1].pointer == b.pointer);
     DisplayInfo_getMonitors(nullptr);
 
     DisplayInfo_setPrimaryMonitor(a);
-    CHECK(DisplayInfo_getPrimaryMonitor() == a);
-    DisplayInfo_setPrimaryMonitor(nullptr);
-    CHECK(DisplayInfo_getPrimaryMonitor() == nullptr);
+    CHECK(DisplayInfo_getPrimaryMonitor().pointer == a.pointer);
+    DisplayInfo_setPrimaryMonitor(DisplayMonitor_zero());
+    CHECK(DisplayInfo_getPrimaryMonitor().pointer == nullptr);
 
     DisplayInfo_setMonitorResolutionWidth(3456);
     DisplayInfo_setMonitorResolutionHeight(2234);
@@ -12894,9 +12911,9 @@ static i32 s_display_monitor_g_failures = 0;
 static i32 suite_display_monitor() {
     CHECK(Memory_init(0));
 
-    DisplayMonitor *m = DisplayMonitor_0();
-    CHECK(m != nullptr);
-    if (!m)
+    DisplayMonitor m = DisplayMonitor_0();
+    CHECK(m.pointer != nullptr);
+    if (!m.pointer)
         return 1;
     CHECK(DisplayMonitor_getId(m) == 0);
     CHECK(string_equals(DisplayMonitor_getName(m), ""));
@@ -12943,16 +12960,17 @@ static i32 suite_display_monitor() {
     CHECK(strlen(DisplayMonitor_getName(m)) == 127);
 
     DisplayMonitor_free(m);
-    DisplayMonitor_free(nullptr);
+    DisplayMonitor emptyMonitor = DisplayMonitor_zero();
+    DisplayMonitor_free(emptyMonitor);
 
-    CHECK(DisplayMonitor_getId(nullptr) == 0);
-    CHECK(string_equals(DisplayMonitor_getName(nullptr), ""));
-    CHECK(DisplayMonitor_getDpi(nullptr) == 1.0f);
-    CHECK(!DisplayMonitor_getHdrSupported(nullptr));
-    DisplayMonitor_setId(nullptr, 1);
-    DisplayMonitor_setName(nullptr, "x");
-    DisplayMonitor_setCurrentWidth(nullptr, 1);
-    DisplayMonitor_setDpi(nullptr, 2.0f);
+    CHECK(DisplayMonitor_getId(DisplayMonitor_zero()) == 0);
+    CHECK(string_equals(DisplayMonitor_getName(DisplayMonitor_zero()), ""));
+    CHECK(DisplayMonitor_getDpi(DisplayMonitor_zero()) == 1.0f);
+    CHECK(!DisplayMonitor_getHdrSupported(DisplayMonitor_zero()));
+    DisplayMonitor_setId(DisplayMonitor_zero(), 1);
+    DisplayMonitor_setName(DisplayMonitor_zero(), "x");
+    DisplayMonitor_setCurrentWidth(DisplayMonitor_zero(), 1);
+    DisplayMonitor_setDpi(DisplayMonitor_zero(), 2.0f);
 
     if (s_display_monitor_g_failures == 0) {
         print("display_monitor_test: all assertions held");
@@ -13178,9 +13196,9 @@ static i32 suite_process_probe() {
     CHECK(File_mkdirs(dir));
     utf8 driver[300];
     snprintf(driver, sizeof(driver), "%s/BlackHole2ch.driver", dir);
-    File *f = File_open(driver, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-    CHECK(f != nullptr);
-    if (f)
+    File f = File_open(driver, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
+    CHECK(f.pointer != nullptr);
+    if (f.pointer)
         File_close(f);
 
     CHECK(ProcessProbe_isDriverLoaded(p, dir, "blackhole"));
@@ -13247,10 +13265,10 @@ static i32 suite_system() {
     print("    HDR Supported    : ", DisplayInfo_getHdrSupported() ? "Yes" : "No", "\n");
 
     bytes monitorCount = 0;
-    DisplayMonitor **monitors = DisplayInfo_getMonitors(&monitorCount);
+    DisplayMonitor *monitors = DisplayInfo_getMonitors(&monitorCount);
     for (bytes i = 0; i < monitorCount; i++) {
-        DisplayMonitor *m = monitors[i];
-        if (!m)
+        DisplayMonitor m = monitors[i];
+        if (!m.pointer)
             continue;
         print("  [Monitor #", i, "] ", DisplayMonitor_getName(m), " (ID: ", DisplayMonitor_getId(m), ")");
         print("    Logical Points : ", DisplayMonitor_getPointWidth(m), " x ", DisplayMonitor_getPointHeight(m), " pt");
@@ -13317,8 +13335,8 @@ static i32 s_list_generic_g_failures = 0;
 
 static i32 suite_list_generic()
 {
-    List *classes = ArrayList(Class, 4, Vexspoke_arena());
-    CHECK(classes != nullptr);
+    List classes = ArrayList(Class, 4, Vexspoke_arena());
+    CHECK(classes.pointer != nullptr);
     CHECK(List_stride(classes) == sizeof(Class));
     CHECK(List_alignment(classes) == alignof(Class));
     CHECK(List_isType(classes, Class));
@@ -13334,8 +13352,8 @@ static i32 suite_list_generic()
     CHECK(memcmp(Class_getName(fetched), "entity", 7) == 0);
     List_free(classes);
 
-    List *classPtrs = LinkedList(Class *, Vexspoke_arena());
-    CHECK(classPtrs != nullptr);
+    List classPtrs = LinkedList(Class *, Vexspoke_arena());
+    CHECK(classPtrs.pointer != nullptr);
     CHECK(List_stride(classPtrs) == sizeof(Class*));
     Class *c0 = Class("Player");
     Class *c1 = Class("Camera");
@@ -13348,8 +13366,8 @@ static i32 suite_list_generic()
     Class_free(c1);
     Class_free(c0);
 
-    List *numbers = ArrayList(u32, 23, Vexspoke_arena());
-    CHECK(numbers != nullptr);
+    List numbers = ArrayList(u32, 23, Vexspoke_arena());
+    CHECK(numbers.pointer != nullptr);
     CHECK(List_stride(numbers) == sizeof(u32));
     CHECK(List_length(numbers) == 0);
     CHECK(List_capacity(numbers) >= 23);
@@ -13369,35 +13387,35 @@ static i32 suite_list_generic()
     CHECK(List_getAs(numbers, 1, u32) == 90);
     CHECK(List_get(numbers, 3) == nullptr);
 
-    List *octets = ArrayList(u8, 4);
-    CHECK(octets != nullptr && List_stride(octets) == 1);
+    List octets = ArrayList(u8, 4);
+    CHECK(octets.pointer != nullptr && List_stride(octets) == 1);
     CHECK(List_add(octets, (u8) 200));
     CHECK(List_add(octets, (u8) 255));
     CHECK(List_getAs(octets, 0, u8) == 200);
     CHECK(List_getAs(octets, 1, u8) == 255);
 
-    List *halves = ArrayList(u16, 4);
-    CHECK(halves != nullptr && List_stride(halves) == 2);
+    List halves = ArrayList(u16, 4);
+    CHECK(halves.pointer != nullptr && List_stride(halves) == 2);
     CHECK(List_add(halves, (u16) 0xBEEF));
     CHECK(List_add(halves, (u16) 0x1234));
     CHECK(List_getAs(halves, 0, u16) == 0xBEEF);
     CHECK(List_getAs(halves, 1, u16) == 0x1234);
 
-    List *signedNumbers = ArrayList(i32, 8);
-    CHECK(signedNumbers != nullptr && List_stride(signedNumbers) == 4);
+    List signedNumbers = ArrayList(i32, 8);
+    CHECK(signedNumbers.pointer != nullptr && List_stride(signedNumbers) == 4);
     CHECK(List_add(signedNumbers, (i32) -5));
     CHECK(List_add(signedNumbers, (i32) 2147483647));
     CHECK(List_getAs(signedNumbers, 0, i32) == -5);
     CHECK(List_getAs(signedNumbers, 1, i32) == 2147483647);
 
-    List *words = ArrayList(u64, 8);
-    CHECK(words != nullptr && List_stride(words) == 8);
+    List words = ArrayList(u64, 8);
+    CHECK(words.pointer != nullptr && List_stride(words) == 8);
     u64 huge = UINT64_MAX;
     CHECK(List_add(words, huge));
     CHECK(List_getAs(words, 0, u64) == huge);
 
-    List *wideValues = ChunkedList(ld128, 256, Vexspoke_arena());
-    CHECK(wideValues != nullptr && ChunkedList_isChunkedList(wideValues));
+    List wideValues = ChunkedList(ld128, 256, Vexspoke_arena());
+    CHECK(wideValues.pointer != nullptr && ChunkedList_isChunkedList(wideValues));
     CHECK(List_stride(wideValues) == sizeof(ld128));
     ld128 big = ld128(0x1122334455667788ll, 0.5);
     CHECK(List_add(wideValues, big));
@@ -13407,16 +13425,16 @@ static i32 suite_list_generic()
     CHECK(ld128_integer(back) == 0x1122334455667788ll);
     CHECK(ld128_fraction(back) == 0.5);
 
-    List *chunkedClasses = ChunkedList(Class);
-    CHECK(chunkedClasses != nullptr && ChunkedList_isChunkedList(chunkedClasses));
+    List chunkedClasses = ChunkedList(Class);
+    CHECK(chunkedClasses.pointer != nullptr && ChunkedList_isChunkedList(chunkedClasses));
     Class *ccSlot = List_emplace(chunkedClasses);
     CHECK(ccSlot != nullptr && Class_setName(ccSlot, "sprite"));
     Class *ccRead = List_get(chunkedClasses, 0);
     CHECK(ccRead == ccSlot && memcmp(Class_getName(ccRead), "sprite", 7) == 0);
     List_free(chunkedClasses);
 
-    List *radixClasses = RadixList(Class, RADIX_LIST_TWO_LAYER_DEFAULT);
-    CHECK(radixClasses != nullptr && ChunkedList_isChunkedList(radixClasses));
+    List radixClasses = RadixList(Class, RADIX_LIST_TWO_LAYER_DEFAULT);
+    CHECK(radixClasses.pointer != nullptr && ChunkedList_isChunkedList(radixClasses));
     Class *rcSlot = List_emplace(radixClasses);
     CHECK(rcSlot != nullptr && Class_setName(rcSlot, "camera"));
     Class *rcRead = List_get(radixClasses, 0);
@@ -13425,25 +13443,25 @@ static i32 suite_list_generic()
 
     Buffer *buffer = Buffer_1(4);
     CHECK(buffer != nullptr);
-    List *buffers = ArrayList(Buffer*, 8);
-    CHECK(buffers != nullptr && List_stride(buffers) == sizeof(Buffer*));
+    List buffers = ArrayList(Buffer*, 8);
+    CHECK(buffers.pointer != nullptr && List_stride(buffers) == sizeof(Buffer*));
     CHECK(List_add(buffers, buffer));
     CHECK(List_getAs(buffers, 0, Buffer*) == buffer);
     Buffer **bufferSlot = List_get(buffers, 0);
     CHECK(bufferSlot != nullptr && *bufferSlot == buffer);
     CHECK(List_getAs(buffers, 1, Buffer*) == nullptr);
 
-    List *inner = ArrayList(u32, 4);
-    CHECK(inner != nullptr);
+    List inner = ArrayList(u32, 4);
+    CHECK(inner.pointer != nullptr);
     CHECK(List_add(inner, (u32) 42));
-    List *outer = ArrayList(List*, 4);
-    CHECK(outer != nullptr && List_stride(outer) == sizeof(List*));
+    List outer = ArrayList(List, 4);
+    CHECK(outer.pointer != nullptr && List_stride(outer) == sizeof(List));
     CHECK(List_add(outer, inner));
-    List *unpacked = List_getAs(outer, 0, List*);
-    CHECK(unpacked == inner);
+    List unpacked = List_getAs(outer, 0, List);
+    CHECK(unpacked.pointer == inner.pointer);
     CHECK(List_getAs(unpacked, 0, u32) == 42);
 
-    List *grown = ArrayList(u32, 2048);
+    List grown = ArrayList(u32, 2048);
 
     for(u32 i = 0; i < 5000; i++)
         CHECK(List_add(grown, i));
@@ -13453,8 +13471,8 @@ static i32 suite_list_generic()
     CHECK(List_getAs(grown, 0, u32) == 0);
     CHECK(List_getAs(grown, 4999, u32) == 4999);
 
-    List *linkedCopy = LinkedList(u32);
-    CHECK(linkedCopy != nullptr);
+    List linkedCopy = LinkedList(u32);
+    CHECK(linkedCopy.pointer != nullptr);
     CHECK(List_add(linkedCopy, (u32) 7));
     CHECK(List_add(linkedCopy, (u32) 90));
     CHECK(List_add(linkedCopy, (u32) 11));
@@ -13470,63 +13488,63 @@ static i32 suite_list_generic()
     CHECK(arrayLength(rawArr) == 16 && rawArr[7] == 77u);
     arrayFreeIn(Vexspoke_arena(), rawArr);
 
-    Array2D *a2 = Array2D(u32, 4, 3, Vexspoke_arena());
-    CHECK(a2 != nullptr && Array2D_set(a2, 3, 2, (u32) 88u));
+    Array2D a2 = Array2D(u32, 4, 3, Vexspoke_arena());
+    CHECK(a2.pointer != nullptr && Array2D_set(a2, 3, 2, (u32) 88u));
     CHECK(Array2D_getAs(a2, 3, 2, u32) == 88u);
     Array2D_free(a2);
 
-    Array3D *a3 = Array3D(f32, 2, 2, 2, Vexspoke_arena());
-    CHECK(a3 != nullptr && Array3D_set(a3, 1, 1, 1, 4.5f));
+    Array3D a3 = Array3D(f32, 2, 2, 2, Vexspoke_arena());
+    CHECK(a3.pointer != nullptr && Array3D_set(a3, 1, 1, 1, 4.5f));
     CHECK(Array3D_getAs(a3, 1, 1, 1, f32) == 4.5f);
     Array3D_free(a3);
 
-    Map *hm = HashMap(string, Class, 8, Vexspoke_arena());
-    CHECK(hm != nullptr);
+    Map hm = HashMap(string, Class, 8, Vexspoke_arena());
+    CHECK(hm.pointer != nullptr);
     Class *hmSlot = Map_emplace(hm, "hero");
     CHECK(hmSlot != nullptr && Class_setName(hmSlot, "hero"));
     Class *hmGot = Map_get(hm, "hero");
     CHECK(hmGot == hmSlot && memcmp(Class_getName(hmGot), "hero", 5) == 0);
     Map_free(hm);
 
-    Map *lhm = LinkedHashMap(string, u32, 8, Vexspoke_arena());
-    CHECK(lhm != nullptr);
+    Map lhm = LinkedHashMap(string, u32, 8, Vexspoke_arena());
+    CHECK(lhm.pointer != nullptr);
     CHECK(Map_put(lhm, "first", (u32) 1u));
     CHECK(Map_put(lhm, "second", (u32) 2u));
     CHECK(Map_getAs(lhm, "second", u32) == 2u);
     Map_free(lhm);
 
-    Set *hs = HashSet(string, 8, Vexspoke_arena());
-    CHECK(hs != nullptr && Set_add(hs, "alpha") && Set_contains(hs, "alpha"));
+    Set hs = HashSet(string, 8, Vexspoke_arena());
+    CHECK(hs.pointer != nullptr && Set_add(hs, "alpha") && Set_contains(hs, "alpha"));
     Set_free(hs);
 
-    Set *lhs = LinkedHashSet(u32, 8, Vexspoke_arena());
-    CHECK(lhs != nullptr && Set_add(lhs, (u32) 9u) && Set_contains(lhs, (u32) 9u));
+    Set lhs = LinkedHashSet(u32, 8, Vexspoke_arena());
+    CHECK(lhs.pointer != nullptr && Set_add(lhs, (u32) 9u) && Set_contains(lhs, (u32) 9u));
     Set_free(lhs);
 
-    Queue *aq = ArrayQueue(u32, 4, Vexspoke_arena());
-    Queue *lq = LinkedQueue(u32, Vexspoke_arena());
-    CHECK(aq != nullptr && Queue_push(aq, (u32) 5u) && Queue_popAs(aq, u32) == 5u);
-    CHECK(lq != nullptr && Queue_push(lq, (u32) 6u) && Queue_popAs(lq, u32) == 6u);
+    Queue aq = ArrayQueue(u32, 4, Vexspoke_arena());
+    Queue lq = LinkedQueue(u32, Vexspoke_arena());
+    CHECK(aq.pointer != nullptr && Queue_push(aq, (u32) 5u) && Queue_popAs(aq, u32) == 5u);
+    CHECK(lq.pointer != nullptr && Queue_push(lq, (u32) 6u) && Queue_popAs(lq, u32) == 6u);
     Queue_free(aq);
     Queue_free(lq);
 
-    Deque *ad = ArrayDeque(u32, 4, Vexspoke_arena());
-    Deque *ld = LinkedDeque(u32, Vexspoke_arena());
-    CHECK(ad != nullptr && Deque_addFirst(ad, (u32) 3u) && Deque_popLastAs(ad, u32) == 3u);
-    CHECK(ld != nullptr && Deque_addLast(ld, (u32) 4u) && Deque_popFirstAs(ld, u32) == 4u);
+    Deque ad = ArrayDeque(u32, 4, Vexspoke_arena());
+    Deque ld = LinkedDeque(u32, Vexspoke_arena());
+    CHECK(ad.pointer != nullptr && Deque_addFirst(ad, (u32) 3u) && Deque_popLastAs(ad, u32) == 3u);
+    CHECK(ld.pointer != nullptr && Deque_addLast(ld, (u32) 4u) && Deque_popFirstAs(ld, u32) == 4u);
     Deque_free(ad);
     Deque_free(ld);
 
-    Stack *as = ArrayStack(u32, 4, Vexspoke_arena());
-    Stack *ls = LinkedStack(u32, Vexspoke_arena());
-    CHECK(as != nullptr && Stack_push(as, (u32) 12u) && Stack_popAs(as, u32) == 12u);
-    CHECK(ls != nullptr && Stack_push(ls, (u32) 13u) && Stack_popAs(ls, u32) == 13u);
+    Stack as = ArrayStack(u32, 4, Vexspoke_arena());
+    Stack ls = LinkedStack(u32, Vexspoke_arena());
+    CHECK(as.pointer != nullptr && Stack_push(as, (u32) 12u) && Stack_popAs(as, u32) == 12u);
+    CHECK(ls.pointer != nullptr && Stack_push(ls, (u32) 13u) && Stack_popAs(ls, u32) == 13u);
     Stack_free(as);
     Stack_free(ls);
 
-    Graph *ag = ArrayGraph(u32, f32, Vexspoke_arena());
-    Graph *lg = LinkedGraph(u32, f32, Vexspoke_arena());
-    CHECK(ag != nullptr && lg != nullptr);
+    Graph ag = ArrayGraph(u32, f32, Vexspoke_arena());
+    Graph lg = LinkedGraph(u32, f32, Vexspoke_arena());
+    CHECK(ag.pointer != nullptr && lg.pointer != nullptr);
     u32 gv0 = Graph_addVertex(ag, (u32) 1u);
     u32 gv1 = Graph_addVertex(ag, (u32) 2u);
     CHECK(Graph_addEdge(ag, gv0, gv1, 2.5f) && Graph_edgeAs(ag, gv0, gv1, f32) == 2.5f);
@@ -13536,18 +13554,18 @@ static i32 suite_list_generic()
     Graph_free(ag);
     Graph_free(lg);
 
-    CircleArray *ca = CircleArray_of(f32, 2);
-    CHECK(ca != nullptr && CircleArray_putOffset(ca, 0, 0, 3.25f));
+    CircleArray ca = CircleArray_of(f32, 2);
+    CHECK(ca.pointer != nullptr && CircleArray_putOffset(ca, 0, 0, 3.25f));
     CHECK(CircleArray_getOffsetAs(ca, 0, 0, f32) == 3.25f);
     CircleArray_free(ca);
 
-    SphereArray *sa = SphereArray_of(u16, 2);
-    CHECK(sa != nullptr && SphereArray_putOffset(sa, 0, 1, 0, (u16) 512u));
+    SphereArray sa = SphereArray_of(u16, 2);
+    CHECK(sa.pointer != nullptr && SphereArray_putOffset(sa, 0, 1, 0, (u16) 512u));
     CHECK(SphereArray_getOffsetAs(sa, 0, 1, 0, u16) == 512u);
     SphereArray_free(sa);
 
-    SparseSet *ss = SparseSet_of(u64, 16, 64);
-    CHECK(ss != nullptr && SparseSet_put(ss, 7, (u64) 0xCAFEu));
+    SparseSet ss = SparseSet_of(u64, 16, 64);
+    CHECK(ss.pointer != nullptr && SparseSet_put(ss, 7, (u64) 0xCAFEu));
     CHECK(SparseSet_getAs(ss, 7, u64) == 0xCAFEu);
     SparseSet_free(ss);
 
@@ -13730,10 +13748,10 @@ static fn test_pool() {
     CHECK(atomic_load(&g_run_count) == N);
 
     CHECK(!ComputeThread_submit(nullptr));
-    CHECK(ComputeThread_submitTo(nullptr, &jobs[0]) == false);
+    CHECK(ComputeThread_submitTo(Thread_zero(), &jobs[0]) == false);
 
-    Thread *worker = ComputeThread_invoke();
-    CHECK(worker != nullptr);
+    Thread worker = ComputeThread_invoke();
+    CHECK(worker.pointer != nullptr);
     CHECK(ComputeThread_submitTo(worker, nullptr) == false);
     g_run_count = 0;
     g_done_count = 0;
@@ -14116,8 +14134,8 @@ static fn testLayouts() {
     CHECK(sizeof(Variable) == 40u);
     CHECK(sizeof(Field) == 72u);
     CHECK(sizeof(Method) == 40u);
-    CHECK(sizeof(Struct) == 40u);
-    CHECK(sizeof(Class) == 56u);
+    CHECK(sizeof(Struct) == 48u);
+    CHECK(sizeof(Class) == 64u);
 }
 
 /** Verifies each reflective class carries and checks its own type identity. */

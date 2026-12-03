@@ -60,14 +60,14 @@ bool ComputeJob_isJob(const_any task);
 bool ComputeJob_run(any task); /** true when handled as a job */
 
 /** A private compute worker (caller owns the handle), created running. */
-Thread *ComputeThread_invoke();
+Thread ComputeThread_invoke();
 
 /** The shared pool: lazily starts `count` workers (idempotent; clamped 1..8). */
 bool ComputeThread_start(bytes count);
 /** Round-robin submit into the pool. False when the pool has no free worker. */
 bool ComputeThread_submit(ComputeJob *job);
 /** Submit to a specific established worker (any role). */
-bool ComputeThread_submitTo(Thread *worker, ComputeJob *job);
+bool ComputeThread_submitTo(Thread worker, ComputeJob *job);
 
 fn ComputeThread_stop();
 fn ComputeThread_free();

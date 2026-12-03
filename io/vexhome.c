@@ -204,8 +204,8 @@ bool VexHome_cacheEnsure(string subsystem) {
     if (File_exists(index_path))
         return true;
 
-    File *f = File_open(index_path, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
-    if (!f)
+    File f = File_open(index_path, FILE_MODE_WRITE | FILE_MODE_CREATE | FILE_MODE_TRUNCATE);
+    if (!f.pointer)
         return false;
 
     timestamp now = time(nullptr);

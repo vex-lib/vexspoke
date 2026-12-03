@@ -12,10 +12,10 @@
  * protected from stop/free like legacy.
  */
 
-Thread *NetworkingThread_invoke();
-Thread *NetworkingThread_core(); /** shared singleton, created lazily */
-bool NetworkingThread_submit(Thread *w, any batch);
-fn NetworkingThread_stop(Thread *w); /** no-op on the core */
-fn NetworkingThread_free(Thread *w); /** no-op on the core */
+Thread NetworkingThread_invoke();
+Thread NetworkingThread_core(); /** shared singleton, created lazily */
+bool NetworkingThread_submit(Thread w, any batch);
+fn NetworkingThread_stop(Thread w); /** no-op on the core */
+fn NetworkingThread_free(Thread w); /** no-op on the core */
 
 #endif

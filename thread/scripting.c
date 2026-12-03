@@ -42,26 +42,26 @@
 ;;INCOMPLETE /** Script executor port: tasks are dequeued and dropped until the */
 ;;INCOMPLETE /** scripting surface lands. Queue and lifecycle are fully live. */
 
-static fn scripting_job(Thread *self, any task) {
+static fn scripting_job(Thread self, any task) {
     (discard)self;
     if (ComputeJob_run(task))
         return;
     (discard)task;
 }
 
-Thread *ScriptingThread_invoke() {
+Thread ScriptingThread_invoke() {
     return Thread(TYPE_THREAD_SCRIPTING_SINGLETON, scripting_job,
                       1024, false, false);
 }
 
-bool ScriptingThread_submit(Thread *w, any task) {
+bool ScriptingThread_submit(Thread w, any task) {
     return Thread_submit(w, task);
 }
 
-fn ScriptingThread_stop(Thread *w) {
+fn ScriptingThread_stop(Thread w) {
     Thread_stop(w);
 }
 
-fn ScriptingThread_free(Thread *w) {
+fn ScriptingThread_free(Thread w) {
     Thread_free(w);
 }

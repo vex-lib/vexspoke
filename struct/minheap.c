@@ -56,69 +56,121 @@
 
 
 ;;GETTER
-static inline i32 MinHeap_capacityRaw(const MinHeap *s)
+static inline i32 MinHeap_capacityRaw(MinHeap s)
 {
-    return (*s).capacity;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).capacity;
 }
 ;;SETTER
-static inline fn MinHeap_setCapacity(MinHeap *s, i32 v)
+static inline fn MinHeap_setCapacity(MinHeap s, i32 v)
 {
-    (*s).capacity = v;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).capacity = v;
 }
 ;;GETTER
-static inline const u64 *MinHeap_exhaustionCountPtr(const MinHeap *s)
+static inline const u64 *MinHeap_exhaustionCountPtr(MinHeap s)
 {
-    return &(*s).exhaustionCount;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).exhaustionCount;
 }
 ;;GETTER
-static inline u64 *MinHeap_exhaustionCountMut(MinHeap *s)
+static inline u64 *MinHeap_exhaustionCountMut(MinHeap s)
 {
-    return &(*s).exhaustionCount;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).exhaustionCount;
 }
 ;;SETTER
-static inline fn MinHeap_setExhaustionCount(MinHeap *s, u64 v)
+static inline fn MinHeap_setExhaustionCount(MinHeap s, u64 v)
 {
-    (*s).exhaustionCount = v;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).exhaustionCount = v;
 }
 ;;GETTER
-static inline bool *MinHeap_exhaustionReportedMut(MinHeap *s)
+static inline bool *MinHeap_exhaustionReportedMut(MinHeap s)
 {
-    return &(*s).exhaustionReported;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).exhaustionReported;
 }
 ;;SETTER
-static inline fn MinHeap_setExhaustionReported(MinHeap *s, bool v)
+static inline fn MinHeap_setExhaustionReported(MinHeap s, bool v)
 {
-    (*s).exhaustionReported = v;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).exhaustionReported = v;
 }
 ;;GETTER
-static inline i32 * MinHeap_items(const MinHeap *s)
+static inline i32 * MinHeap_items(MinHeap s)
 {
-    return (*s).items;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).items;
 }
 ;;SETTER
-static inline fn MinHeap_setItems(MinHeap *s, i32 * v)
+static inline fn MinHeap_setItems(MinHeap s, i32 * v)
 {
-    (*s).items = v;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).items = v;
 }
 ;;GETTER
-static inline f32 * MinHeap_priorities(const MinHeap *s)
+static inline f32 * MinHeap_priorities(MinHeap s)
 {
-    return (*s).priorities;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).priorities;
 }
 ;;SETTER
-static inline fn MinHeap_setPriorities(MinHeap *s, f32 * v)
+static inline fn MinHeap_setPriorities(MinHeap s, f32 * v)
 {
-    (*s).priorities = v;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).priorities = v;
 }
 ;;GETTER
-static inline i32 MinHeap_sizeRaw(const MinHeap *s)
+static inline i32 MinHeap_sizeRaw(MinHeap s)
 {
-    return (*s).size;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).size;
 }
 ;;SETTER
-static inline fn MinHeap_setSize(MinHeap *s, i32 v)
+static inline fn MinHeap_setSize(MinHeap s, i32 v)
 {
-    (*s).size = v;
+    MinHeapData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).size = v;
 }
 
 /**
@@ -126,7 +178,7 @@ static inline fn MinHeap_setSize(MinHeap *s, i32 v)
  * up on push, sift down on pop, strictly lower priority rises to the root.
  */
 
-static fn sift_up(MinHeap *heap, bytes index) {
+static fn sift_up(MinHeap heap, bytes index) {
     i32 item = MinHeap_items(heap)[index];
     f32 prio = MinHeap_priorities(heap)[index];
     while (index > 1) {
@@ -142,7 +194,7 @@ static fn sift_up(MinHeap *heap, bytes index) {
     MinHeap_priorities(heap)[index] = prio;
 }
 
-static fn sift_down(MinHeap *heap, bytes index) {
+static fn sift_down(MinHeap heap, bytes index) {
     bytes size = (bytes)MinHeap_sizeRaw(heap);
     i32 item = MinHeap_items(heap)[index];
     f32 prio = MinHeap_priorities(heap)[index];
@@ -170,60 +222,70 @@ static fn sift_down(MinHeap *heap, bytes index) {
     MinHeap_priorities(heap)[index] = prio;
 }
 
-MinHeap *MinHeap_1(bytes capacity) {
+MinHeap MinHeap_1(bytes capacity) {
     bytes slots = capacity + 1;
-    MinHeap *heap = (MinHeap*) Memory_alloc(TYPE_MIN_HEAP, Vexspoke_arena(), sizeof(MinHeap));
-    if (!heap) {
-        (discard) Struct_reportConstructionExhaustion("minheap", sizeof(MinHeap));
-        return nullptr;
+    MinHeapData *dataPtr = (MinHeapData*) Memory_alloc(TYPE_MIN_HEAP, Vexspoke_arena(), sizeof(MinHeapData));
+    if (!dataPtr) {
+        (discard) Struct_reportConstructionExhaustion("minheap", sizeof(MinHeapData));
+        return MinHeap_zero();
     }
+
+    MinHeap heap;
+    heap.id = TYPE_MIN_HEAP;
+    heap.pointer = dataPtr;
 
     MinHeap_setSize(heap, 0);
     MinHeap_setCapacity(heap, (i32)capacity);
     MinHeap_setExhaustionCount(heap, 0);
     MinHeap_setExhaustionReported(heap, false);
-    MinHeap_setItems(heap, (i32*) Memory_alloc(TYPE_INT_ARRAY, Vexspoke_arena(), slots * sizeof(i32)));
-    MinHeap_setPriorities(heap, (f32*) Memory_alloc(TYPE_FLOAT_ARRAY, Vexspoke_arena(), slots * sizeof(f32)));
+    MinHeap_setItems(heap, (i32*) MemoryArena_alloc(Vexspoke_arena(), TYPE_INT_ARRAY, slots * sizeof(i32)));
+    MinHeap_setPriorities(heap, (f32*) MemoryArena_alloc(Vexspoke_arena(), TYPE_FLOAT_ARRAY, slots * sizeof(f32)));
     if (!MinHeap_items(heap) || !MinHeap_priorities(heap)) {
-        Memory_free(MinHeap_items(heap));
-        Memory_free(MinHeap_priorities(heap));
-        Memory_free(heap);
-        return nullptr;
+        if (MinHeap_items(heap))
+            MemoryArena_free(Vexspoke_arena(), MinHeap_items(heap));
+        if (MinHeap_priorities(heap))
+            MemoryArena_free(Vexspoke_arena(), MinHeap_priorities(heap));
+        MemoryArena_free(Vexspoke_arena(), dataPtr);
+        return MinHeap_zero();
     }
     return heap;
 }
 
-fn MinHeap_free(MinHeap *heap) {
-    if (!heap)
+fn MinHeap_releaseBackingRaw(MinHeap heap) {
+    MinHeapData *x = heap.pointer;
+    if (!x || x == FREED)
         return;
-    Memory_free(MinHeap_items(heap));
-    Memory_free(MinHeap_priorities(heap));
-    Memory_free(heap);
+    if (MinHeap_items(heap))
+        MemoryArena_free(Vexspoke_arena(), MinHeap_items(heap));
+    if (MinHeap_priorities(heap))
+        MemoryArena_free(Vexspoke_arena(), MinHeap_priorities(heap));
+    MinHeap_setItems(heap, nullptr);
+    MinHeap_setPriorities(heap, nullptr);
 }
 
-bytes MinHeap_size(MinHeap *heap) {
-    if (!heap)
+bytes MinHeap_size(MinHeap heap) {
+    if (!heap.pointer || heap.pointer == FREED)
         return 0;
     return (bytes)MinHeap_sizeRaw(heap);
 }
 
-bytes MinHeap_capacity(MinHeap *heap) {
-    if (!heap)
+bytes MinHeap_capacity(MinHeap heap) {
+    if (!heap.pointer || heap.pointer == FREED)
         return 0;
     return (bytes)MinHeap_capacityRaw(heap);
 }
 
-bool MinHeap_isEmpty(MinHeap *heap) {
+bool MinHeap_isEmpty(MinHeap heap) {
     return MinHeap_size(heap) == 0;
 }
 
 ;;TEST
-u64 MinHeap_exhaustionCount(const MinHeap *heap) {
-    return heap ? Struct_exhaustionCount(MinHeap_exhaustionCountPtr(heap)) : 0;
+u64 MinHeap_exhaustionCount(MinHeap heap) {
+    return (heap.pointer && heap.pointer != FREED) ? Struct_exhaustionCount(MinHeap_exhaustionCountPtr(heap)) : 0;
 }
 
-i32 MinHeap_push(MinHeap *heap, i32 item, f32 priority) {
-    if (!heap)
+i32 MinHeap_push(MinHeap heap, i32 item, f32 priority) {
+    if (!heap.pointer || heap.pointer == FREED)
         return 0;
     if (MinHeap_size(heap) >= MinHeap_capacity(heap)) {
         (discard) Struct_reportExhaustion(MinHeap_exhaustionCountMut(heap), MinHeap_exhaustionReportedMut(heap),
@@ -238,8 +300,8 @@ i32 MinHeap_push(MinHeap *heap, i32 item, f32 priority) {
     return 1;
 }
 
-i32 MinHeap_popItem(MinHeap *heap) {
-    if (!heap)
+i32 MinHeap_popItem(MinHeap heap) {
+    if (!heap.pointer || heap.pointer == FREED)
         return 0;
     if (MinHeap_size(heap) == 0)
         return 0;
@@ -253,13 +315,13 @@ i32 MinHeap_popItem(MinHeap *heap) {
     return result;
 }
 
-i32 MinHeap_peekItem(MinHeap *heap) {
-    if (!heap)
+i32 MinHeap_peekItem(MinHeap heap) {
+    if (!heap.pointer || heap.pointer == FREED)
         return 0;
     if (MinHeap_size(heap) == 0)
         return 0;
     return MinHeap_items(heap)[1];
 }
-MinHeap *MinHeap_0() {
+MinHeap MinHeap_0() {
     return MinHeap_1(16);
 }

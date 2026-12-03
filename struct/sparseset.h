@@ -23,7 +23,8 @@
  *
  * Exhaustion observability (the Exhaustion Loudness Law).
  */
-typedef struct SparseSet {
+;;CLASSNAME("SparseSet")
+CLASS(SparseSet) {
     i32 capacity;
     i32 maxEntities;
     i32 count;
@@ -33,43 +34,55 @@ typedef struct SparseSet {
     u8 *data;
     u64 exhaustionCount;
     bool exhaustionReported;
-} SparseSet;
+};
+
+static inline SparseSet SparseSet_zero()
+{
+    SparseSet out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
 /** Set over entity ids [0, maxEntities) with optional component stride. */
-SparseSet *SparseSet_3(bytes capacity, bytes maxEntities, bytes stride);
+SparseSet SparseSet_3(bytes capacity, bytes maxEntities, bytes stride);
 
-fn SparseSet_free(SparseSet *set);
+fn SparseSet_releaseBackingRaw(SparseSet set);
+#define SparseSet_free(obj) ({ \
+    SparseSet_releaseBackingRaw(obj); \
+    Object_free(obj); \
+})
 
-bytes SparseSet_count(SparseSet *set);
+bytes SparseSet_count(SparseSet set);
 /** Refused-insertion count since construction (the Exhaustion Loudness Law). */
 ;;TEST
-u64 SparseSet_exhaustionCount(const SparseSet *set);
-bytes SparseSet_capacity(SparseSet *set);
-bytes SparseSet_maxEntities(SparseSet *set);
-bytes SparseSet_elementStride(const SparseSet *set);
+u64 SparseSet_exhaustionCount(SparseSet set);
+bytes SparseSet_capacity(SparseSet set);
+bytes SparseSet_maxEntities(SparseSet set);
+bytes SparseSet_elementStride(SparseSet set);
 
-bool SparseSet_contains(SparseSet *set, i32 entityId);
+bool SparseSet_contains(SparseSet set, i32 entityId);
 
 /**
  * Add entity (if absent) and return a pointer to its component data (or nullptr
  * when the set carries no data block).
  */
-u8 *SparseSet_add(SparseSet *set, i32 entityId);
+u8 *SparseSet_add(SparseSet set, i32 entityId);
 
 /** Remove the entity if present; data is swap-removed to keep density. */
-fn SparseSet_remove(SparseSet *set, i32 entityId);
+fn SparseSet_remove(SparseSet set, i32 entityId);
 
 /**
  * Component data pointer for the entity, or nullptr if absent (or stride == 0,
  * in which case a non-nullptr sentinel signals presence).
  */
-u8 *SparseSet_get(SparseSet *set, i32 entityId);
+u8 *SparseSet_get(SparseSet set, i32 entityId);
 
 /** Tightly packed entity ids, dense[0..count). */
-const i32 *SparseSet_denseEntities(SparseSet *set);
+const i32 *SparseSet_denseEntities(SparseSet set);
 
 /** Tightly packed component data, first count * stride Bytes are live. */
-const u8 *SparseSet_denseData(SparseSet *set);
+const u8 *SparseSet_denseData(SparseSet set);
 
 
 #define SparseSet(...) CONSTRUCTOR_DISPATCH(SparseSet, __VA_ARGS__)
@@ -81,9 +94,9 @@ const u8 *SparseSet_denseData(SparseSet *set);
 #define SparseSet_put(set, entityId, val)                                       \
     ({                                                                          \
         auto _vex_ss_put_v = (val);                                             \
-        SparseSet *_vex_ss_put_s = (set);                                       \
+        SparseSet _vex_ss_put_s = (set);                                        \
         bool _vex_ss_put_ok = false;                                            \
-        if(_vex_ss_put_s                                                        \
+        if(_vex_ss_put_s.pointer                                                \
            && sizeof(_vex_ss_put_v) == SparseSet_elementStride(_vex_ss_put_s)) { \
             u8 *_vex_ss_slot = SparseSet_add(_vex_ss_put_s, (entityId));        \
             if(_vex_ss_slot) {                                                  \
@@ -98,8 +111,8 @@ const u8 *SparseSet_denseData(SparseSet *set);
     ({                                                                          \
         typeof_unqual(T) _vex_ss_ga_out;                                        \
         memset(&_vex_ss_ga_out, 0, sizeof(_vex_ss_ga_out));                     \
-        SparseSet *_vex_ss_ga_s = (set);                                        \
-        if(_vex_ss_ga_s                                                         \
+        SparseSet _vex_ss_ga_s = (set);                                         \
+        if(_vex_ss_ga_s.pointer                                                 \
            && sizeof(_vex_ss_ga_out) == SparseSet_elementStride(_vex_ss_ga_s)) { \
             u8 *_vex_ss_slot = SparseSet_get(_vex_ss_ga_s, (entityId));         \
             if(_vex_ss_slot)                                                    \

@@ -31,10 +31,10 @@ typedef struct Struct {
     utf8 name[REFLECT_STRUCT_NAME_BYTES];
     u32 count;
     u32 size;
-    ChunkedList *fields;
+    ChunkedList fields;
 } Struct;
 
-_Static_assert(sizeof(Struct) == 40u, "Struct must stay 40 Bytes");
+_Static_assert(sizeof(Struct) == 48u, "Struct must stay 48 Bytes");
 
 bool Struct_init(Struct *self, string name);
 Struct *Struct_0();

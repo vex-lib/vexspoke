@@ -31,7 +31,7 @@
  * pthread_cond_t cond      - parks/wakes worker thread
  * thread worker            - native worker thread handle
  */
-struct Timer {
+struct TimerData {
     Clock clock;
     TimerTickFn onTick;
     any userdata;

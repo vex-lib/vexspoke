@@ -22,9 +22,9 @@
  */
 
 /** A private delivery worker (caller owns the handle). */
-Thread *ReactiveThread_invoke();
+Thread ReactiveThread_invoke();
 /** The shared default worker (lazy, created running). wake() submits here. */
-Thread *ReactiveThread_core();
+Thread ReactiveThread_core();
 
 /**
  * Boot the default owner: start the shared worker and bind it as the PROCESS
@@ -41,7 +41,7 @@ fn ReactiveThread_shutdown();
  * full. The box must stay alive until it has been drained.
  */
 bool ReactiveThread_wake(Reactive *box);
-bool ReactiveThread_wakeOn(Thread *worker, Reactive *box);
+bool ReactiveThread_wakeOn(Thread worker, Reactive *box);
 
 /**
  * Opt a box into the reactive thread: a plain set on `box` (from any thread)
@@ -58,7 +58,7 @@ bool ReactiveThread_isQueued(const Reactive *box);
 /** Boxes waiting in the shared queue. */
 bytes ReactiveThread_pending();
 
-fn ReactiveThread_stop(Thread *worker);
-fn ReactiveThread_free(Thread *worker); /** refuses the core */
+fn ReactiveThread_stop(Thread worker);
+fn ReactiveThread_free(Thread worker); /** refuses the core */
 
 #endif /** THREAD_REACTIVE_H */

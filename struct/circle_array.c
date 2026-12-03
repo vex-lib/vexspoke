@@ -76,119 +76,147 @@
 
 
 ;;GETTER
-static inline u32 Collection_activeCountRaw(const Collection *s)
+static inline u32 Collection_activeCountRaw(const CollectionData *s)
 {
     return (*s).activeCount;
 }
 ;;SETTER
-static inline fn Collection_setActiveCountRaw(Collection *s, u32 v)
+static inline fn Collection_setActiveCountRaw(CollectionData *s, u32 v)
 {
     (*s).activeCount = v;
 }
 ;;SETTER
-static inline fn Collection_setCapacityRaw(Collection *s, u32 v)
+static inline fn Collection_setCapacityRaw(CollectionData *s, u32 v)
 {
     (*s).capacity = v;
 }
 ;;GETTER
-static inline u8 * Collection_dataRaw(const Collection *s)
+static inline u8 * Collection_dataRaw(const CollectionData *s)
 {
     return (*s).data;
 }
 ;;SETTER
-static inline fn Collection_setDataRaw(Collection *s, u8 * v)
+static inline fn Collection_setDataRaw(CollectionData *s, u8 * v)
 {
     (*s).data = v;
 }
 ;;SETTER
-static inline fn Collection_setElementClassRaw(Collection *s, u32 v)
+static inline fn Collection_setElementClassRaw(CollectionData *s, u32 v)
 {
     (*s).elementClass = v;
 }
 ;;SETTER
-static inline fn Collection_setExhaustionCountRaw(Collection *s, u64 v)
+static inline fn Collection_setExhaustionCountRaw(CollectionData *s, u64 v)
 {
     (*s).exhaustionCount = v;
 }
 ;;SETTER
-static inline fn Collection_setExhaustionReportedRaw(Collection *s, bool v)
+static inline fn Collection_setExhaustionReportedRaw(CollectionData *s, bool v)
 {
     (*s).exhaustionReported = v;
 }
 ;;SETTER
-static inline fn Collection_setHeadRaw(Collection *s, u32 v)
+static inline fn Collection_setHeadRaw(CollectionData *s, u32 v)
 {
     (*s).head = v;
 }
 ;;GETTER
-static inline u32 Collection_strideRaw(const Collection *s)
+static inline u32 Collection_strideRaw(const CollectionData *s)
 {
     return (*s).stride;
 }
 ;;SETTER
-static inline fn Collection_setStrideRaw(Collection *s, u32 v)
+static inline fn Collection_setStrideRaw(CollectionData *s, u32 v)
 {
     (*s).stride = v;
 }
 ;;SETTER
-static inline fn Collection_setTypeIdRaw(Collection *s, u64 v)
+static inline fn Collection_setTypeIdRaw(CollectionData *s, u64 v)
 {
     (*s).typeId = v;
 }
 
 ;;GETTER
-static inline const Collection *CircleArray_collectionConst(const CircleArray *s)
+static inline const CollectionData *CircleArray_collectionConst(CircleArray self)
 {
-    return &(*s).collection;
+    CircleArrayData *x = self.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).base;
 }
 ;;GETTER
-static inline Collection *CircleArray_collectionMut(CircleArray *s)
+static inline CollectionData *CircleArray_collectionMut(CircleArray self)
 {
-    return &(*s).collection;
+    CircleArrayData *x = self.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).base;
 }
 ;;GETTER
-static inline i32 CircleArray_diameterRaw(const CircleArray *s)
+static inline i32 CircleArray_diameterRaw(CircleArray self)
 {
-    return (*s).diameter;
+    CircleArrayData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).diameter;
 }
 ;;SETTER
-static inline fn CircleArray_setDiameter(CircleArray *s, i32 v)
+static inline fn CircleArray_setDiameter(CircleArray self, i32 v)
 {
-    (*s).diameter = v;
+    CircleArrayData *x = self.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).diameter = v;
 }
 ;;GETTER
-static inline i32 CircleArray_radiusRaw(const CircleArray *s)
+static inline i32 CircleArray_radiusRaw(CircleArray self)
 {
-    return (*s).radius;
+    CircleArrayData *x = self.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).radius;
 }
 ;;SETTER
-static inline fn CircleArray_setRadius(CircleArray *s, i32 v)
+static inline fn CircleArray_setRadius(CircleArray self, i32 v)
 {
-    (*s).radius = v;
+    CircleArrayData *x = self.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).radius = v;
 }
 
-CircleArray *CircleArray_3(i32 radius, u32 elementClass, bytes stride) {
+CircleArray CircleArray_3(i32 radius, u32 elementClass, bytes stride) {
     if (radius < 0)
-        return nullptr;
+        return CircleArray_zero();
     i32 diameter = 2 * radius + 1;
     bytes totalCells = (bytes) diameter * (bytes) diameter;
     bytes dataBytes = totalCells * stride;
 
-    CircleArray *self = (CircleArray*) Memory_alloc(TYPE_CIRCLE_ARRAY, Vexspoke_arena(), sizeof(CircleArray));
-    if (self == nullptr) {
-        (discard) Struct_reportConstructionExhaustion("circle_array", sizeof(CircleArray));
-        return nullptr;
+    CircleArrayData *dataPtr = (CircleArrayData*) Memory_alloc(TYPE_CIRCLE_ARRAY, Vexspoke_arena(), sizeof(CircleArrayData));
+    if (dataPtr == nullptr) {
+        (discard) Struct_reportConstructionExhaustion("circle_array", sizeof(CircleArrayData));
+        return CircleArray_zero();
     }
 
-    u8 *data = (u8*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), dataBytes);
+    u8 *data = (u8*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, dataBytes);
     if (data == nullptr) {
         (discard) Struct_reportConstructionExhaustion("circle_array", dataBytes);
-        Memory_free(self);
-        return nullptr;
+        MemoryArena_free(Vexspoke_arena(), dataPtr);
+        return CircleArray_zero();
     }
     memset(data, 0, dataBytes);
 
-    Collection *coll = CircleArray_collectionMut(self);
+    CircleArray self;
+    self.id = TYPE_CIRCLE_ARRAY;
+    self.pointer = dataPtr;
+
+    CollectionData *coll = CircleArray_collectionMut(self);
     Collection_setTypeIdRaw(coll, TYPE_CIRCLE_ARRAY);
     Collection_setElementClassRaw(coll, elementClass);
     Collection_setStrideRaw(coll, (u32) stride);
@@ -215,40 +243,40 @@ CircleArray *CircleArray_3(i32 radius, u32 elementClass, bytes stride) {
     return self;
 }
 
-CircleArray *CircleArray_2(i32 radius, u32 elementClass) {
+CircleArray CircleArray_2(i32 radius, u32 elementClass) {
     bytes stride = Stride_get(elementClass);
     if (stride == 0)
         stride = 8;
     return CircleArray_3(radius, elementClass, stride);
 }
 
-fn CircleArray_free(CircleArray *self) {
-    if (self == nullptr)
+fn CircleArray_releaseBackingRaw(CircleArray self) {
+    CircleArrayData *x = self.pointer;
+    if (!x || x == FREED)
         return;
-    Collection *coll = CircleArray_collectionMut(self);
+    CollectionData *coll = CircleArray_collectionMut(self);
     if (Collection_dataRaw(coll) != nullptr) {
-        Memory_free(Collection_dataRaw(coll));
+        MemoryArena_free(Vexspoke_arena(), Collection_dataRaw(coll));
         Collection_setDataRaw(coll, nullptr);
     }
-    Memory_free(self);
 }
 
-i32 CircleArray_radius(const CircleArray *self) {
-    if (self == nullptr)
+i32 CircleArray_radius(CircleArray self) {
+    if (!self.pointer || self.pointer == FREED)
         return 0;
     return CircleArray_radiusRaw(self);
 }
 
-i32 CircleArray_diameter(const CircleArray *self) {
-    if (self == nullptr)
+i32 CircleArray_diameter(CircleArray self) {
+    if (!self.pointer || self.pointer == FREED)
         return 0;
     return CircleArray_diameterRaw(self);
 }
 
-bytes CircleArray_validCellCount(const CircleArray *self) {
-    if (self == nullptr)
+bytes CircleArray_validCellCount(CircleArray self) {
+    if (!self.pointer || self.pointer == FREED)
         return 0;
-    const Collection *coll = CircleArray_collectionConst(self);
+    const CollectionData *coll = CircleArray_collectionConst(self);
     return (bytes) Collection_activeCountRaw(coll);
 }
 
@@ -258,16 +286,16 @@ i64 CircleArray_distanceSquaredOffset(i32 dx, i32 dy) {
     return x * x + y * y;
 }
 
-i64 CircleArray_distanceSquaredGrid(const CircleArray *self, i32 gridX, i32 gridY) {
-    if (self == nullptr)
+i64 CircleArray_distanceSquaredGrid(CircleArray self, i32 gridX, i32 gridY) {
+    if (!self.pointer || self.pointer == FREED)
         return -1;
     i64 dx = (i64) gridX - (i64) CircleArray_radius(self);
     i64 dy = (i64) gridY - (i64) CircleArray_radius(self);
     return dx * dx + dy * dy;
 }
 
-bool CircleArray_containsOffset(const CircleArray *self, i32 dx, i32 dy) {
-    if (self == nullptr)
+bool CircleArray_containsOffset(CircleArray self, i32 dx, i32 dy) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
     i32 r = CircleArray_radius(self);
     if (dx < -r || dx > r || dy < -r || dy > r)
@@ -277,8 +305,8 @@ bool CircleArray_containsOffset(const CircleArray *self, i32 dx, i32 dy) {
     return distSq <= rSq;
 }
 
-bool CircleArray_containsGrid(const CircleArray *self, i32 gridX, i32 gridY) {
-    if (self == nullptr)
+bool CircleArray_containsGrid(CircleArray self, i32 gridX, i32 gridY) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
     i32 d = CircleArray_diameter(self);
     if (gridX < 0 || gridX >= d || gridY < 0 || gridY >= d)
@@ -288,71 +316,71 @@ bool CircleArray_containsGrid(const CircleArray *self, i32 gridX, i32 gridY) {
     return distSq <= rSq;
 }
 
-u8 *CircleArray_slotGrid(CircleArray *self, i32 gridX, i32 gridY) {
+u8 *CircleArray_slotGrid(CircleArray self, i32 gridX, i32 gridY) {
     if (!CircleArray_containsGrid(self, gridX, gridY))
         return nullptr;
     bytes index = (bytes) gridY * (bytes) CircleArray_diameter(self) + (bytes) gridX;
-    const Collection *coll = CircleArray_collectionConst(self);
+    const CollectionData *coll = CircleArray_collectionConst(self);
     return Collection_dataRaw(coll) + (index * (bytes) Collection_strideRaw(coll));
 }
 
-u8 *CircleArray_slotOffset(CircleArray *self, i32 dx, i32 dy) {
-    if (self == nullptr)
+u8 *CircleArray_slotOffset(CircleArray self, i32 dx, i32 dy) {
+    if (!self.pointer || self.pointer == FREED)
         return nullptr;
     i32 gridX = dx + CircleArray_radius(self);
     i32 gridY = dy + CircleArray_radius(self);
     return CircleArray_slotGrid(self, gridX, gridY);
 }
 
-bool CircleArray_getGrid(any dest, const CircleArray *self, i32 gridX, i32 gridY) {
-    if (self == nullptr || dest == nullptr)
+bool CircleArray_getGrid(any dest, CircleArray self, i32 gridX, i32 gridY) {
+    if (!self.pointer || self.pointer == FREED || dest == nullptr)
         return false;
     if (!CircleArray_containsGrid(self, gridX, gridY))
         return false;
     bytes index = (bytes) gridY * (bytes) CircleArray_diameter(self) + (bytes) gridX;
-    const Collection *coll = CircleArray_collectionConst(self);
+    const CollectionData *coll = CircleArray_collectionConst(self);
     bytes stride = (bytes) Collection_strideRaw(coll);
     const u8 *src = Collection_dataRaw(coll) + (index * stride);
     memcpy(dest, src, stride);
     return true;
 }
 
-bool CircleArray_setGrid(CircleArray *self, i32 gridX, i32 gridY, const_any src) {
-    if (self == nullptr || src == nullptr)
+bool CircleArray_setGrid(CircleArray self, i32 gridX, i32 gridY, const_any src) {
+    if (!self.pointer || self.pointer == FREED || src == nullptr)
         return false;
     if (!CircleArray_containsGrid(self, gridX, gridY))
         return false;
     bytes index = (bytes) gridY * (bytes) CircleArray_diameter(self) + (bytes) gridX;
-    Collection *coll = CircleArray_collectionMut(self);
+    CollectionData *coll = CircleArray_collectionMut(self);
     bytes stride = (bytes) Collection_strideRaw(coll);
     u8 *dest = Collection_dataRaw(coll) + (index * stride);
     memcpy(dest, src, stride);
     return true;
 }
 
-bool CircleArray_getOffset(any dest, const CircleArray *self, i32 dx, i32 dy) {
-    if (self == nullptr)
+bool CircleArray_getOffset(any dest, CircleArray self, i32 dx, i32 dy) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
     i32 gridX = dx + CircleArray_radius(self);
     i32 gridY = dy + CircleArray_radius(self);
     return CircleArray_getGrid(dest, self, gridX, gridY);
 }
 
-bool CircleArray_setOffset(CircleArray *self, i32 dx, i32 dy, const_any src) {
-    if (self == nullptr)
+bool CircleArray_setOffset(CircleArray self, i32 dx, i32 dy, const_any src) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
     i32 gridX = dx + CircleArray_radius(self);
     i32 gridY = dy + CircleArray_radius(self);
     return CircleArray_setGrid(self, gridX, gridY, src);
 }
 
-fn CircleArray_forEach(const CircleArray *self, CircleArrayCellFn callback, any userData) {
-    if (self == nullptr || callback == nullptr)
+fn CircleArray_forEach(CircleArray self, CircleArrayCellFn callback, any userData) {
+    if (!self.pointer || self.pointer == FREED || callback == nullptr)
         return;
     i32 r = CircleArray_radius(self);
     i32 d = CircleArray_diameter(self);
     i64 rSq = (i64) r * (i64) r;
-    const Collection *coll = CircleArray_collectionConst(self);
+    const CollectionData *coll = CircleArray_collectionConst(self);
     bytes stride = (bytes) Collection_strideRaw(coll);
     for (i32 gy = 0; gy < d; gy++) {
         i32 dy = gy - r;

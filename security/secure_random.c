@@ -4,7 +4,7 @@
 #include "nio/mem.h"
 #include "oop/vexspoke_type.h"
 
-#include "security/secure_random.h"
+#include "security/secure_random_internal.h"
 #include "nio/vexspoke_memory.h"
 
 ;;DEFINITION
@@ -133,36 +133,39 @@ static bool osFill(any dest, bytes len) {
  *
  * u64 draws - count of draws issued (telemetry)
  */
-struct SecureRandom {
-    u64 draws;
-};
-
 ;;GETTER
-static inline u64 SecureRandom_drawsRaw(const SecureRandom *s)
+static inline u64 SecureRandom_drawsRaw(SecureRandom s)
 {
-    return (*s).draws;
+    SecureRandomData *x = s.pointer;
+    if (!x || x == FREED)
+        return 0;
+
+    return (*x).draws;
 }
 ;;SETTER
-static inline fn SecureRandom_setDraws(SecureRandom *s, u64 v)
+static inline fn SecureRandom_setDraws(SecureRandom s, u64 v)
 {
-    (*s).draws = v;
+    SecureRandomData *x = s.pointer;
+    if (!x || x == FREED)
+        return;
+
+    (*x).draws = v;
 }
 
 
-SecureRandom *SecureRandom_0() {
-    SecureRandom *self = (SecureRandom*) Memory_alloc(TYPE_SECURE_RANDOM_SINGLETON, Vexspoke_arena(), sizeof(SecureRandom));
-    if (self == nullptr)
-        return nullptr;
+SecureRandom SecureRandom_0() {
+    SecureRandomData *dataPtr = (SecureRandomData*) Memory_alloc(TYPE_SECURE_RANDOM_SINGLETON, Vexspoke_arena(), sizeof(SecureRandomData));
+    if (dataPtr == nullptr)
+        return SecureRandom_zero();
+    SecureRandom self;
+    self.id = TYPE_SECURE_RANDOM_SINGLETON;
+    self.pointer = dataPtr;
     SecureRandom_setDraws(self, 0u);
     return self;
 }
 
-fn SecureRandom_free(SecureRandom *self) {
-    Memory_free(self);
-}
-
-bool SecureRandom_bytes(SecureRandom *self, any dest, bytes len) {
-    if (self == nullptr)
+bool SecureRandom_bytes(SecureRandom self, any dest, bytes len) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
     if (!osFill(dest, len))
         return false;
@@ -170,20 +173,20 @@ bool SecureRandom_bytes(SecureRandom *self, any dest, bytes len) {
     return true;
 }
 
-u64 SecureRandom_u64(SecureRandom *self) {
+u64 SecureRandom_u64(SecureRandom self) {
     u64 value = 0;
     if (!SecureRandom_bytes(self, &value, sizeof value))
         return 0;
     return value;
 }
 
-u32 SecureRandom_u32(SecureRandom *self) {
+u32 SecureRandom_u32(SecureRandom self) {
     u32 value = 0;
     if (!SecureRandom_bytes(self, &value, sizeof value))
         return 0;
     return value;
 }
 
-u64 SecureRandom_draws(const SecureRandom *self) {
-    return self ? SecureRandom_drawsRaw(self) : 0;
+u64 SecureRandom_draws(SecureRandom self) {
+    return (self.pointer && self.pointer != FREED) ? SecureRandom_drawsRaw(self) : 0;
 }

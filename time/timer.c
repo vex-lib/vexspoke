@@ -80,221 +80,245 @@
  */
 
 ;;GETTER
-static Clock *Timer_clockMut(Timer *t)
+static Clock *Timer_clockMut(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).clock;
+    return &(*x).clock;
 }
 
 ;;GETTER
-static const Clock *Timer_clockConstRaw(const Timer *t)
+static const Clock *Timer_clockConstRaw(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).clock;
+    return &(*x).clock;
 }
 
 ;;SETTER
-static fn Timer_setClockRaw(Timer *t, Clock c)
+static fn Timer_setClockRaw(Timer t, Clock c)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return;
 
-    (*t).clock = c;
+    (*x).clock = c;
 }
 
 ;;GETTER
-static TimerTickFn Timer_onTickRaw(const Timer *t)
+static TimerTickFn Timer_onTickRaw(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return (*t).onTick;
+    return (*x).onTick;
 }
 
 ;;GETTER
-static any Timer_userdataRaw(const Timer *t)
+static any Timer_userdataRaw(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return (*t).userdata;
+    return (*x).userdata;
 }
 
 ;;SETTER
-static fn Timer_setCallbackRaw(Timer *t, TimerTickFn cb, any ud)
+static fn Timer_setCallbackRaw(Timer t, TimerTickFn cb, any ud)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return;
 
-    (*t).onTick = cb;
-    (*t).userdata = ud;
+    (*x).onTick = cb;
+    (*x).userdata = ud;
 }
 
 ;;GETTER
-static d64 Timer_rateHzRaw(const Timer *t)
+static d64 Timer_rateHzRaw(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return 0.0;
 
-    return (*t).rateHz;
+    return (*x).rateHz;
 }
 
 ;;GETTER
-static u64 Timer_periodNanosRaw(const Timer *t)
+static u64 Timer_periodNanosRaw(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return 16666667ULL;
 
-    return (*t).periodNanos;
+    return (*x).periodNanos;
 }
 
 ;;SETTER
-static fn Timer_setRateRaw(Timer *t, d64 hz, u64 periodNs)
+static fn Timer_setRateRaw(Timer t, d64 hz, u64 periodNs)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return;
 
-    (*t).rateHz = hz;
-    (*t).periodNanos = periodNs;
+    (*x).rateHz = hz;
+    (*x).periodNanos = periodNs;
 }
 
 ;;GETTER
-static au64 *Timer_tickCountPtr(Timer *t)
+static au64 *Timer_tickCountPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).tickCount;
+    return &(*x).tickCount;
 }
 
 ;;GETTER
-static const au64 *Timer_tickCountConstPtr(const Timer *t)
+static const au64 *Timer_tickCountConstPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).tickCount;
+    return &(*x).tickCount;
 }
 
 ;;GETTER
-static d64 Timer_lastDeltaRaw(const Timer *t)
+static d64 Timer_lastDeltaRaw(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return 0.0;
 
-    return (*t).lastDeltaSeconds;
+    return (*x).lastDeltaSeconds;
 }
 
 ;;SETTER
-static fn Timer_setLastDeltaRaw(Timer *t, d64 dt)
+static fn Timer_setLastDeltaRaw(Timer t, d64 dt)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return;
 
-    (*t).lastDeltaSeconds = dt;
+    (*x).lastDeltaSeconds = dt;
 }
 
 ;;GETTER
-static atomic_bool *Timer_runningPtr(Timer *t)
+static atomic_bool *Timer_runningPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).running;
+    return &(*x).running;
 }
 
 ;;GETTER
-static const atomic_bool *Timer_runningConstPtr(const Timer *t)
+static const atomic_bool *Timer_runningConstPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).running;
+    return &(*x).running;
 }
 
 ;;GETTER
-static atomic_bool *Timer_stopFlagPtr(Timer *t)
+static atomic_bool *Timer_stopFlagPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).stopFlag;
+    return &(*x).stopFlag;
 }
 
 ;;GETTER
-static atomic_bool *Timer_wakePendingPtr(Timer *t)
+static atomic_bool *Timer_wakePendingPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).wakePending;
+    return &(*x).wakePending;
 }
 
 ;;GETTER
-static atomic_bool *Timer_activePtr(Timer *t)
+static atomic_bool *Timer_activePtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).active;
+    return &(*x).active;
 }
 
 ;;GETTER
-static atomic_bool *Timer_exitedPtr(Timer *t)
+static atomic_bool *Timer_exitedPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).exited;
+    return &(*x).exited;
 }
 
 ;;GETTER
-static bool Timer_syncReadyRaw(const Timer *t)
+static bool Timer_syncReadyRaw(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return false;
 
-    return (*t).syncReady;
+    return (*x).syncReady;
 }
 
 ;;SETTER
-static fn Timer_setSyncReadyRaw(Timer *t, bool v)
+static fn Timer_setSyncReadyRaw(Timer t, bool v)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return;
 
-    (*t).syncReady = v;
+    (*x).syncReady = v;
 }
 
 ;;GETTER
-static pthread_mutex_t *Timer_lockPtr(Timer *t)
+static pthread_mutex_t *Timer_lockPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).lock;
+    return &(*x).lock;
 }
 
 ;;GETTER
-static pthread_cond_t *Timer_condPtr(Timer *t)
+static pthread_cond_t *Timer_condPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).cond;
+    return &(*x).cond;
 }
 
 ;;GETTER
-static thread *Timer_workerPtr(Timer *t)
+static thread *Timer_workerPtr(Timer t)
 {
-    if (!t)
+    TimerData *x = t.pointer;
+    if (!x || x == FREED)
         return nullptr;
 
-    return &(*t).worker;
+    return &(*x).worker;
 }
 
 static d64 timerClampRate(d64 rateHz)
@@ -333,9 +357,13 @@ static fn timerMakeDeadline(struct timespec *outTs, u64 deltaNs)
 
 static any timerWorkerMain(any userdata)
 {
-    Timer *t = (Timer*) userdata;
-    if (!t)
+    TimerData *x = (TimerData*) userdata;
+    if (!x || x == FREED)
         return nullptr;
+
+    Timer t;
+    t.id = 0u;
+    t.pointer = x;
 
     pthread_mutex_t *lock = Timer_lockPtr(t);
     pthread_cond_t *cond = Timer_condPtr(t);
@@ -408,13 +436,17 @@ static any timerWorkerMain(any userdata)
 }
 
 ;;CONSTRUCTOR
-Timer *Timer_3(d64 rateHz, TimerTickFn onTick, any userdata)
+Timer Timer_3(d64 rateHz, TimerTickFn onTick, any userdata)
 {
-    Timer *t = (Timer*) Memory_alloc(0u, Vexspoke_arena(), sizeof(Timer));
-    if (!t)
-        return nullptr;
+    TimerData *dataPtr = (TimerData*) Memory_alloc(0u, Vexspoke_arena(), sizeof(TimerData));
+    if (!dataPtr)
+        return Timer_zero();
 
-    memset(t, 0, sizeof(Timer));
+    memset(dataPtr, 0, sizeof(TimerData));
+    Timer t;
+    t.id = 0u;
+    t.pointer = dataPtr;
+
     Timer_setClockRaw(t, Clock());
     Timer_setCallbackRaw(t, onTick, userdata);
     d64 clamped = timerClampRate(rateHz);
@@ -434,21 +466,22 @@ Timer *Timer_3(d64 rateHz, TimerTickFn onTick, any userdata)
 }
 
 ;;CONSTRUCTOR
-Timer *Timer_0()
+Timer Timer_0()
 {
     return Timer_3(TIMER_DEFAULT_RATE_HZ, nullptr, nullptr);
 }
 
 ;;CONSTRUCTOR
-Timer *Timer_1(d64 rateHz)
+Timer Timer_1(d64 rateHz)
 {
     return Timer_3(rateHz, nullptr, nullptr);
 }
 
 ;;DECONSTRUCT
-fn Timer_destroy(Timer *timer)
+fn Timer_releaseBackingRaw(Timer timer)
 {
-    if (!timer)
+    TimerData *x = timer.pointer;
+    if (!x || x == FREED)
         return;
 
     Timer_stop(timer);
@@ -457,12 +490,11 @@ fn Timer_destroy(Timer *timer)
         pthread_mutex_destroy(Timer_lockPtr(timer));
         Timer_setSyncReadyRaw(timer, false);
     }
-    Memory_free(timer);
 }
 
-bool Timer_start(Timer *timer)
+bool Timer_start(Timer timer)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return false;
 
     bool expected = false;
@@ -476,16 +508,16 @@ bool Timer_start(Timer *timer)
     atomic_store_explicit(Timer_wakePendingPtr(timer), true, memory_order_release);
     Clock_tick(Timer_clockMut(timer));
 
-    if (pthread_create(Timer_workerPtr(timer), nullptr, timerWorkerMain, timer) != 0) {
+    if (pthread_create(Timer_workerPtr(timer), nullptr, timerWorkerMain, timer.pointer) != 0) {
         atomic_store_explicit(Timer_runningPtr(timer), false, memory_order_release);
         return false;
     }
     return true;
 }
 
-fn Timer_stop(Timer *timer)
+fn Timer_stop(Timer timer)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return;
 
     if (!atomic_load_explicit(Timer_runningConstPtr(timer), memory_order_acquire))
@@ -515,9 +547,9 @@ fn Timer_stop(Timer *timer)
     atomic_store_explicit(Timer_runningPtr(timer), false, memory_order_release);
 }
 
-fn Timer_wake(Timer *timer)
+fn Timer_wake(Timer timer)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return;
 
     pthread_mutex_t *lock = Timer_lockPtr(timer);
@@ -528,9 +560,9 @@ fn Timer_wake(Timer *timer)
     pthread_mutex_unlock(lock);
 }
 
-fn Timer_setCallback(Timer *timer, TimerTickFn onTick, any userdata)
+fn Timer_setCallback(Timer timer, TimerTickFn onTick, any userdata)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return;
 
     pthread_mutex_t *lock = Timer_lockPtr(timer);
@@ -544,9 +576,9 @@ fn Timer_setCallback(Timer *timer, TimerTickFn onTick, any userdata)
     pthread_mutex_unlock(lock);
 }
 
-fn Timer_setRateHz(Timer *timer, d64 rateHz)
+fn Timer_setRateHz(Timer timer, d64 rateHz)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return;
 
     d64 clamped = timerClampRate(rateHz);
@@ -558,9 +590,9 @@ fn Timer_setRateHz(Timer *timer, d64 rateHz)
     pthread_mutex_unlock(lock);
 }
 
-fn Timer_setUncapped(Timer *timer, bool uncapped)
+fn Timer_setUncapped(Timer timer, bool uncapped)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return;
 
     pthread_mutex_t *lock = Timer_lockPtr(timer);
@@ -572,17 +604,17 @@ fn Timer_setUncapped(Timer *timer, bool uncapped)
     pthread_mutex_unlock(lock);
 }
 
-bool Timer_isUncapped(const Timer *timer)
+bool Timer_isUncapped(Timer timer)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return false;
 
     return Timer_periodNanosRaw(timer) == 0ULL;
 }
 
-fn Timer_setPaused(Timer *timer, bool paused)
+fn Timer_setPaused(Timer timer, bool paused)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return;
 
     Clock_setPaused(Timer_clockMut(timer), paused);
@@ -590,17 +622,17 @@ fn Timer_setPaused(Timer *timer, bool paused)
         Timer_wake(timer);
 }
 
-fn Timer_setTimeScale(Timer *timer, d64 scale)
+fn Timer_setTimeScale(Timer timer, d64 scale)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return;
 
     Clock_setTimeScale(Timer_clockMut(timer), scale);
 }
 
-fn Timer_reset(Timer *timer)
+fn Timer_reset(Timer timer)
 {
-    if (!timer || !Timer_syncReadyRaw(timer))
+    if (!timer.pointer || timer.pointer == FREED || !Timer_syncReadyRaw(timer))
         return;
 
     pthread_mutex_t *lock = Timer_lockPtr(timer);
@@ -611,59 +643,59 @@ fn Timer_reset(Timer *timer)
     pthread_mutex_unlock(lock);
 }
 
-Clock *Timer_clock(Timer *timer)
+Clock *Timer_clock(Timer timer)
 {
     return Timer_clockMut(timer);
 }
 
-const Clock *Timer_clockConst(const Timer *timer)
+const Clock *Timer_clockConst(Timer timer)
 {
     return Timer_clockConstRaw(timer);
 }
 
-bool Timer_isRunning(const Timer *timer)
+bool Timer_isRunning(Timer timer)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return false;
 
     return atomic_load_explicit(Timer_runningConstPtr(timer), memory_order_acquire);
 }
 
-bool Timer_isPaused(const Timer *timer)
+bool Timer_isPaused(Timer timer)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return false;
 
     return Clock_isPaused(Timer_clockConstRaw(timer));
 }
 
-d64 Timer_rateHz(const Timer *timer)
+d64 Timer_rateHz(Timer timer)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return 0.0;
 
     return Timer_rateHzRaw(timer);
 }
 
-d64 Timer_timeScale(const Timer *timer)
+d64 Timer_timeScale(Timer timer)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return 0.0;
 
     return Clock_timeScale(Timer_clockConstRaw(timer));
 }
 
-u64 Timer_tickCount(const Timer *timer)
+u64 Timer_tickCount(Timer timer)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return 0ULL;
 
     return atomic_load_explicit(Timer_tickCountConstPtr(timer), memory_order_acquire);
 }
 
-d64 Timer_lastDeltaSeconds(const Timer *timer)
+d64 Timer_lastDeltaSeconds(Timer timer)
 {
-    if (!timer)
+    if (!timer.pointer || timer.pointer == FREED)
         return 0.0;
 
     return Timer_lastDeltaRaw(timer);

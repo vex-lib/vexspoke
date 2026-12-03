@@ -63,12 +63,12 @@ static inline fn Struct_setCount(Struct *s, u32 v)
     (*s).count = v;
 }
 ;;GETTER
-static inline ChunkedList * Struct_fields(const Struct *s)
+static inline ChunkedList Struct_fields(const Struct *s)
 {
     return (*s).fields;
 }
 ;;SETTER
-static inline fn Struct_setFields(Struct *s, ChunkedList * v)
+static inline fn Struct_setFields(Struct *s, ChunkedList v)
 {
     (*s).fields = v;
 }
@@ -94,10 +94,10 @@ static inline fn Struct_setSizeRaw(Struct *s, u32 v)
 }
 
 static bool ensureFields(Struct *self) {
-    if (Struct_fields(self))
+    if (Struct_fields(self).pointer)
         return true;
-    ChunkedList *fields = (ChunkedList*) RadixList(Field, RADIX_LIST_TWO_LAYER_DEFAULT);
-    if (!fields)
+    ChunkedList fields = ChunkedList_of(RadixList(Field, RADIX_LIST_TWO_LAYER_DEFAULT));
+    if (!fields.pointer)
         return false;
     Struct_setFields(self, fields);
     return true;
@@ -142,8 +142,9 @@ Struct *Struct_1(string name) {
 fn Struct_free(Struct *self) {
     if (self == nullptr)
         return;
-    if (Struct_fields(self))
-        ChunkedList_free(Struct_fields(self));
+    ChunkedList fields = Struct_fields(self);
+    if (fields.pointer)
+        ChunkedList_free(fields);
     Memory_free(self);
 }
 
@@ -162,7 +163,7 @@ bool Struct_check(const Struct *self, u64 typeId) {
 }
 
 u32 Struct_add(Struct *self, const Field *field) {
-    if (self == nullptr || field == nullptr || Struct_fields(self) == nullptr)
+    if (self == nullptr || field == nullptr || Struct_fields(self).pointer == nullptr)
         return REFLECT_STRUCT_INDEX_NONE;
     Field *row = (Field*) ChunkedList_addSlot(Struct_fields(self));
     if (row == nullptr)
@@ -174,7 +175,7 @@ u32 Struct_add(Struct *self, const Field *field) {
 }
 
 Field *Struct_get(const Struct *self, u32 index) {
-    if (self == nullptr || Struct_fields(self) == nullptr)
+    if (self == nullptr || Struct_fields(self).pointer == nullptr)
         return nullptr;
     if (index >= Struct_count(self))
         return nullptr;
@@ -182,7 +183,7 @@ Field *Struct_get(const Struct *self, u32 index) {
 }
 
 fn Struct_forEach(Struct *self, StructVisitFn fn, any userdata) {
-    if (self == nullptr || fn == nullptr || Struct_fields(self) == nullptr)
+    if (self == nullptr || fn == nullptr || Struct_fields(self).pointer == nullptr)
         return;
     u32 n = Struct_count(self);
     for (u32 i = 0u; i < n; i++) {
@@ -260,7 +261,7 @@ fn Struct_toStringStruct(const Struct *self, utf8 *dest, bytes cap, bool *outTru
     }
     i32 written = snprintf(dest, cap, "Struct { name=\"%s\", count=%u, size=%u, fields=0x%llx }",
                            Struct_name(self), Struct_count(self), Struct_size(self),
-                           (u64) (pointer) Struct_fields(self));
+                           (u64) (pointer) Struct_fields(self).pointer);
     if (written < 0 || (bytes) written >= cap) {
         if (outTruncated)
             *outTruncated = true;

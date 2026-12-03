@@ -7,7 +7,7 @@
 /** Rendering worker slot pairing a draw role tag with its supervised thread. */
 typedef struct RoleSlot {
     i32 role;
-    Thread *worker;
+    Thread worker;
 } RoleSlot;
 
 #endif

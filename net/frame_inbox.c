@@ -78,49 +78,85 @@
 
 
 ;;GETTER
-static inline bool FrameInbox_cancelled(const FrameInbox *s)
+static inline bool FrameInbox_cancelled(FrameInbox s)
 {
-    return (*s).cancelled;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return true;
+
+    return (*x).cancelled;
 }
 ;;SETTER
-static inline fn FrameInbox_setCancelledRaw(FrameInbox *s, bool v)
+static inline fn FrameInbox_setCancelledRaw(FrameInbox s, bool v)
 {
-    (*s).cancelled = v;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).cancelled = v;
 }
 ;;GETTER
-static inline u8 *FrameInbox_rxBufMut(FrameInbox *s)
+static inline u8 *FrameInbox_rxBufMut(FrameInbox s)
 {
-    return (*s).rxBuf;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).rxBuf;
 }
 ;;GETTER
-static inline u32 FrameInbox_rxLen(const FrameInbox *s)
+static inline u32 FrameInbox_rxLen(FrameInbox s)
 {
-    return (*s).rxLen;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).rxLen;
 }
 ;;SETTER
-static inline fn FrameInbox_setRxLen(FrameInbox *s, u32 v)
+static inline fn FrameInbox_setRxLen(FrameInbox s, u32 v)
 {
-    (*s).rxLen = v;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).rxLen = v;
 }
 ;;GETTER
-static inline FrameInboxState FrameInbox_state(const FrameInbox *s)
+static inline FrameInboxState FrameInbox_state(FrameInbox s)
 {
-    return (*s).state;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return FRAME_INBOX_CLOSED;
+
+    return (*x).state;
 }
 ;;SETTER
-static inline fn FrameInbox_setStateRaw(FrameInbox *s, FrameInboxState v)
+static inline fn FrameInbox_setStateRaw(FrameInbox s, FrameInboxState v)
 {
-    (*s).state = v;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).state = v;
 }
 ;;GETTER
-static inline u64 FrameInbox_timeoutNs(const FrameInbox *s)
+static inline u64 FrameInbox_timeoutNs(FrameInbox s)
 {
-    return (*s).timeoutNs;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).timeoutNs;
 }
 ;;SETTER
-static inline fn FrameInbox_setTimeoutNsRaw(FrameInbox *s, u64 v)
+static inline fn FrameInbox_setTimeoutNsRaw(FrameInbox s, u64 v)
 {
-    (*s).timeoutNs = v;
+    FrameInboxData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).timeoutNs = v;
 }
 
 /**
@@ -144,10 +180,13 @@ static fn frameInboxSleepSlice() {
 }
 
 /** Allocate and initialize a client slot, clamping its default timeout to the supported maximum. */
-static FrameInbox *frameInboxCreate(u64 timeoutNs) {
-    FrameInbox *self = (FrameInbox*) Memory_alloc(TYPE_FRAME_INBOX_SINGLETON, Vexspoke_arena(), sizeof(FrameInbox));
-    if (!self)
-        return nullptr;
+static FrameInbox frameInboxCreate(u64 timeoutNs) {
+    FrameInboxData *dataPtr = (FrameInboxData*) Memory_alloc(TYPE_FRAME_INBOX_SINGLETON, Vexspoke_arena(), sizeof(FrameInboxData));
+    if (!dataPtr)
+        return FrameInbox_zero();
+    FrameInbox self;
+    self.id = TYPE_FRAME_INBOX_SINGLETON;
+    self.pointer = dataPtr;
     FrameInbox_setStateRaw(self, FRAME_INBOX_IDLE);
     FrameInbox_setRxLen(self, 0);
     if (timeoutNs > FRAME_INBOX_POLL_MAX_NS)
@@ -159,26 +198,19 @@ static FrameInbox *frameInboxCreate(u64 timeoutNs) {
 
 /** CONSTRUCTORS */
 /** Construct a client with a zero-duration default poll timeout. */
-FrameInbox *FrameInbox_0() {
+FrameInbox FrameInbox_0() {
     return frameInboxCreate(ZERO);
 }
 
 /** Construct a client with the supplied default timeout, clamped to the maximum. */
-FrameInbox *FrameInbox_1(u64 timeoutNs) {
+FrameInbox FrameInbox_1(u64 timeoutNs) {
     return frameInboxCreate(timeoutNs);
 }
 
 /** CORE FUNCTIONS */
-/** Release the arena-backed client slot; callers must exclude concurrent polling. */
-fn FrameInbox_free(FrameInbox *self) {
-    if (!self)
-        return;
-    Memory_free(self);
-}
-
 /** Append caller-fed bytes to the fixed receive slot, rejecting empty or overflowing input. */
-bool FrameInbox_feed(FrameInbox *self, const u8 *Bytes, u32 len) {
-    if (!self || !Bytes)
+bool FrameInbox_feed(FrameInbox self, const u8 *Bytes, u32 len) {
+    if (!self.pointer || self.pointer == FREED || !Bytes)
         return false;
     if (len == 0)
         return false;
@@ -190,11 +222,11 @@ bool FrameInbox_feed(FrameInbox *self, const u8 *Bytes, u32 len) {
 }
 
 /** Wait within the capped budget for buffered bytes, then copy and consume them if the destination fits. */
-bool FrameInbox_poll(FrameInbox *self, u64 timeoutNs, u8 *dest,
+bool FrameInbox_poll(FrameInbox self, u64 timeoutNs, u8 *dest,
                    u32 destCap, u32 *outLen) {
     if (outLen)
         (*outLen) = 0;
-    if (!self || !dest || destCap == 0 || !outLen)
+    if (!self.pointer || self.pointer == FREED || !dest || destCap == 0 || !outLen)
         return false;
     if (timeoutNs > FRAME_INBOX_POLL_MAX_NS)
         timeoutNs = FRAME_INBOX_POLL_MAX_NS;
@@ -222,30 +254,30 @@ bool FrameInbox_poll(FrameInbox *self, u64 timeoutNs, u8 *dest,
 }
 
 /** Set the cancellation flag so current or future polls return without waiting further. */
-fn FrameInbox_cancel(FrameInbox *self) {
-    if (!self)
+fn FrameInbox_cancel(FrameInbox self) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     FrameInbox_setCancelledRaw(self, true);
 }
 
 /** Discard all pending receive bytes without changing connection or cancellation state. */
-fn FrameInbox_clear(FrameInbox *self) {
-    if (!self)
+fn FrameInbox_clear(FrameInbox self) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     FrameInbox_setRxLen(self, 0);
 }
 
 /** SETTERS */
 /** Replace the stored connection state when the client pointer is non-null. */
-fn FrameInbox_setState(FrameInbox *self, FrameInboxState state) {
-    if (!self)
+fn FrameInbox_setState(FrameInbox self, FrameInboxState state) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     FrameInbox_setStateRaw(self, state);
 }
 
 /** Set the default poll timeout, clamped to the maximum permitted interval. */
-fn FrameInbox_setTimeoutNs(FrameInbox *self, u64 timeoutNs) {
-    if (!self)
+fn FrameInbox_setTimeoutNs(FrameInbox self, u64 timeoutNs) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     if (timeoutNs > FRAME_INBOX_POLL_MAX_NS)
         timeoutNs = FRAME_INBOX_POLL_MAX_NS;
@@ -253,37 +285,37 @@ fn FrameInbox_setTimeoutNs(FrameInbox *self, u64 timeoutNs) {
 }
 
 /** Set or clear the poll cancellation flag. */
-fn FrameInbox_setCancelled(FrameInbox *self, bool cancelled) {
-    if (!self)
+fn FrameInbox_setCancelled(FrameInbox self, bool cancelled) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     FrameInbox_setCancelledRaw(self, cancelled);
 }
 
 /** GETTERS */
 /** Return the stored state, using CLOSED as the null-pointer default. */
-FrameInboxState FrameInbox_getState(const FrameInbox *self) {
-    if (!self)
+FrameInboxState FrameInbox_getState(FrameInbox self) {
+    if (!self.pointer || self.pointer == FREED)
         return FRAME_INBOX_CLOSED;
     return FrameInbox_state(self);
 }
 
 /** Return the stored default poll timeout, or zero for a null pointer. */
-u64 FrameInbox_getTimeoutNs(const FrameInbox *self) {
-    if (!self)
+u64 FrameInbox_getTimeoutNs(FrameInbox self) {
+    if (!self.pointer || self.pointer == FREED)
         return 0;
     return FrameInbox_timeoutNs(self);
 }
 
 /** Return the cancellation flag, treating a null client as cancelled. */
-bool FrameInbox_isCancelled(const FrameInbox *self) {
-    if (!self)
+bool FrameInbox_isCancelled(FrameInbox self) {
+    if (!self.pointer || self.pointer == FREED)
         return true;
     return FrameInbox_cancelled(self);
 }
 
 /** Return the number of buffered receive bytes, or zero for a null client. */
-u32 FrameInbox_getPending(const FrameInbox *self) {
-    if (!self)
+u32 FrameInbox_getPending(FrameInbox self) {
+    if (!self.pointer || self.pointer == FREED)
         return 0;
     return FrameInbox_rxLen(self);
 }

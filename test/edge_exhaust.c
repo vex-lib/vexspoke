@@ -216,8 +216,8 @@ static bool vsEdgeRunVector(u8 ringM, u8 keyM, u8 mouseM, u8 touchM, u8 timeM, u
 
     if(vthrM > 0u)
     {
-        Dispatch *dq = Dispatch();
-        if(!dq)
+        Dispatch dq = Dispatch();
+        if(!dq.pointer)
             return false;
         u32 hits = 0u;
         bool ok = true;
@@ -233,7 +233,7 @@ static bool vsEdgeRunVector(u8 ringM, u8 keyM, u8 mouseM, u8 touchM, u8 timeM, u
         }
         else
         {
-            if(Dispatch_post(dq, nullptr, nullptr) || Dispatch_post(nullptr, vsEdgeDispatchJob, &hits))
+            if(Dispatch_post(dq, nullptr, nullptr) || Dispatch_post(Dispatch_zero(), vsEdgeDispatchJob, &hits))
                 ok = false;
         }
         if(!Dispatch_free(dq) || !ok)
@@ -256,7 +256,8 @@ static bool vsEdgeTestPoisonSweeps()
     if(RingBuffer_push(nullptr, nullptr) || RingBuffer_pop(nullptr, nullptr))
         return false;
 
-    if(Dispatch_post(nullptr, nullptr, nullptr) || Dispatch_drain(nullptr) || Dispatch_free(nullptr))
+    Dispatch emptyDq = Dispatch_zero();
+    if(Dispatch_post(Dispatch_zero(), nullptr, nullptr) || Dispatch_drain(Dispatch_zero()) || Dispatch_free(emptyDq))
         return false;
 
     if(Key_isDown(-1) || Key_isDown(999999))

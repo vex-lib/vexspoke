@@ -2,6 +2,7 @@
 #define SECURITY_SECURE_RANDOM_H
 
 #include "vex.h"
+#include "nio/mem.h"
 
 /**
  * security/secure_random.h, OS-backed cryptographically secure randomness.
@@ -22,27 +23,36 @@
  * synchronized. One handle per thread, or one per call site.
  */
 
-typedef struct SecureRandom SecureRandom;
+;;CLASSNAME("SecureRandom")
+CLASS(SecureRandom);
+
+static inline SecureRandom SecureRandom_zero()
+{
+    SecureRandom out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
 /** New generator handle (no seed argument, entropy comes from the OS). */
-SecureRandom *SecureRandom_0();
+SecureRandom SecureRandom_0();
 #define SecureRandom(...) CONSTRUCTOR_DISPATCH(SecureRandom, __VA_ARGS__)
-fn SecureRandom_free(SecureRandom *self);
+#define SecureRandom_free(obj) Object_free(obj)
 
 /**
  * Fill dest[0..len) with cryptographically secure Bytes. Returns false when the
  * OS source is unavailable (dest untouched). len 0 is a successful no-op.
  */
-bool SecureRandom_bytes(SecureRandom *self, any dest, bytes len);
+bool SecureRandom_bytes(SecureRandom self, any dest, bytes len);
 
 /**
  * Convenience scalar draws; 0 on OS failure (prefer SecureRandom_bytes when the
  * caller must distinguish failure from a legitimate zero).
  */
-u64 SecureRandom_u64(SecureRandom *self);
-u32 SecureRandom_u32(SecureRandom *self);
+u64 SecureRandom_u64(SecureRandom self);
+u32 SecureRandom_u32(SecureRandom self);
 
 /** Telemetry: number of draws issued through this handle. */
-u64 SecureRandom_draws(const SecureRandom *self);
+u64 SecureRandom_draws(SecureRandom self);
 
 #endif

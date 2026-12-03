@@ -73,86 +73,146 @@
 
 
 ;;GETTER
-static inline bool Thread_core(const Thread *s)
+static inline bool Thread_core(Thread s)
 {
-    return (*s).core;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return false;
+
+    return (*x).core;
 }
 ;;SETTER
-static inline fn Thread_setCore(Thread *s, bool v)
+static inline fn Thread_setCore(Thread s, bool v)
 {
-    (*s).core = v;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).core = v;
 }
 ;;GETTER
-static inline Thread_Job Thread_job(const Thread *s)
+static inline Thread_Job Thread_job(Thread s)
 {
-    return (*s).job;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).job;
 }
 ;;SETTER
-static inline fn Thread_setJob(Thread *s, Thread_Job v)
+static inline fn Thread_setJob(Thread s, Thread_Job v)
 {
-    (*s).job = v;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).job = v;
 }
 ;;GETTER
-static inline thread Thread_platform(const Thread *s)
+static inline thread Thread_platform(Thread s)
 {
-    return (*s).platform;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return (thread) 0;
+
+    return (*x).platform;
 }
 ;;GETTER
-static inline thread *Thread_platformMut(Thread *s)
+static inline thread *Thread_platformMut(Thread s)
 {
-    return &(*s).platform;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).platform;
 }
 ;;GETTER
-static inline bool Thread_platformStarted(const Thread *s)
+static inline bool Thread_platformStarted(Thread s)
 {
-    return (*s).platformStarted;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return false;
+
+    return (*x).platformStarted;
 }
 ;;SETTER
-static inline fn Thread_setPlatformStarted(Thread *s, bool v)
+static inline fn Thread_setPlatformStarted(Thread s, bool v)
 {
-    (*s).platformStarted = v;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).platformStarted = v;
 }
 ;;GETTER
-static inline RingBuffer *Thread_queueMut(Thread *s)
+static inline RingBuffer *Thread_queueMut(Thread s)
 {
-    return &(*s).queue;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).queue;
 }
 ;;SETTER
-static inline fn Thread_setQueue(Thread *s, RingBuffer v)
+static inline fn Thread_setQueue(Thread s, RingBuffer v)
 {
-    (*s).queue = v;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).queue = v;
 }
 ;;GETTER
-static inline _Atomic i32 *Thread_stateMut(Thread *s)
+static inline atomic_int *Thread_stateMut(Thread s)
 {
-    return &(*s).state;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).state;
 }
 ;;GETTER
-static inline bool Thread_tickWhenIdle(const Thread *s)
+static inline bool Thread_tickWhenIdle(Thread s)
 {
-    return (*s).tickWhenIdle;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return false;
+
+    return (*x).tickWhenIdle;
 }
 ;;SETTER
-static inline fn Thread_setTickWhenIdle(Thread *s, bool v)
+static inline fn Thread_setTickWhenIdle(Thread s, bool v)
 {
-    (*s).tickWhenIdle = v;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).tickWhenIdle = v;
 }
 ;;GETTER
-static inline u64 Thread_typeId(const Thread *s)
+static inline u64 Thread_typeId(Thread s)
 {
-    return (*s).typeId;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).typeId;
 }
 ;;SETTER
-static inline fn Thread_setTypeId(Thread *s, u64 v)
+static inline fn Thread_setTypeId(Thread s, u64 v)
 {
-    (*s).typeId = v;
+    ThreadData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).typeId = v;
 }
 
 
 #define THREAD_TASK_SIZE sizeof(any)
 
 /** Central registry: handle address => 1. Legacy used Map.put(workerPtr, 1L). */
-static Map *s_workers = nullptr;
+static Map s_workers;
 
 static any platform_main(any arg);
 
@@ -161,21 +221,24 @@ static u8 *RingBuffer_slots(const RingBuffer *ring) {
     return (*ring).slots;
 }
 
-static Map *workers()
+static Map workers()
 {
-    if(!s_workers)
+    if(!s_workers.pointer)
         s_workers = HashMap(u64, u8, 16, Vexspoke_arena());
 
     return s_workers;
 }
 
-Thread *Thread_5(u64 typeId, Thread_Job job, bytes queueCapacity,
+Thread Thread_5(u64 typeId, Thread_Job job, bytes queueCapacity,
                  bool tickWhenIdle, bool core) {
     if (!job || queueCapacity == 0)
-        return nullptr;
-    Thread *t = Memory_alloc(typeId, Vexspoke_arena(), sizeof(Thread));
-    if (!t)
-        return nullptr;
+        return Thread_zero();
+    ThreadData *dataPtr = Memory_alloc(typeId, Vexspoke_arena(), sizeof(ThreadData));
+    if (!dataPtr)
+        return Thread_zero();
+    Thread t;
+    t.id = typeId;
+    t.pointer = dataPtr;
     atomic_init(Thread_stateMut(t), 0);
     Thread_setTypeId(t, typeId);
     Thread_setPlatformStarted(t, false);
@@ -184,22 +247,22 @@ Thread *Thread_5(u64 typeId, Thread_Job job, bytes queueCapacity,
     Thread_setCore(t, core);
     Thread_setQueue(t, RingBuffer(THREAD_TASK_SIZE, queueCapacity));
     if (RingBuffer_slots(Thread_queueMut(t)) == nullptr) {
-        Memory_free(t);
-        return nullptr;
+        MemoryArena_free(Vexspoke_arena(), dataPtr);
+        return Thread_zero();
     }
-    Map_put(workers(), (u64) (pointer) t, (u8) 1u);
+    Map_put(workers(), (u64) (pointer) dataPtr, (u8) 1u);
     return t;
 }
 
-bool Thread_run(Thread *self) {
-    if (!self)
+bool Thread_run(Thread self) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
     i32 expected = 0;
     if (!atomic_compare_exchange_strong(Thread_stateMut(self), &expected, 1))
         return true;
     if (Thread_platformStarted(self))
         Thread_setPlatformStarted(self, false);
-    if (pthread_create(Thread_platformMut(self), nullptr, platform_main, self) != 0) {
+    if (pthread_create(Thread_platformMut(self), nullptr, platform_main, self.pointer) != 0) {
         atomic_store(Thread_stateMut(self), 0);
         return false;
     }
@@ -207,59 +270,63 @@ bool Thread_run(Thread *self) {
     return true;
 }
 
-bool Thread_submit(Thread *self, any task) {
-    if (!self || !task)
+bool Thread_submit(Thread self, any task) {
+    if (!self.pointer || self.pointer == FREED || !task)
         return false;
     if (atomic_load(Thread_stateMut(self)) != 1)
         return false;
     return RingBuffer_push(Thread_queueMut(self), &task);
 }
 
-static fn joinPlatform(Thread *self) {
+static fn joinPlatform(Thread self) {
     if (Thread_platformStarted(self)) {
         pthread_join(Thread_platform(self), nullptr);
         Thread_setPlatformStarted(self, false);
     }
 }
 
-fn Thread_stop(Thread *self) {
-    if (!self || Thread_core(self))
+fn Thread_stop(Thread self) {
+    if (!self.pointer || self.pointer == FREED || Thread_core(self))
         return;
     atomic_store(Thread_stateMut(self), 0);
     joinPlatform(self);
 }
 
 /** force=true is the system-shutdown path: cores die too (legacy freeAllSystem). */
-static fn freeInternal(Thread *self, bool force) {
-    if (!self)
+static fn freeInternal(Thread self, bool force) {
+    if (!self.pointer || self.pointer == FREED)
         return;
     if (Thread_core(self) && !force)
         return;
     atomic_store(Thread_stateMut(self), 0);
     joinPlatform(self);
     RingBuffer_shutdown(Thread_queueMut(self));
-    Map_remove(workers(), (u64) (pointer) self);
-    Memory_free(self);
+    Map_remove(workers(), (u64) (pointer) self.pointer);
+    MemoryArena_free(Vexspoke_arena(), self.pointer);
 }
 
-fn Thread_free(Thread *self) {
+fn Thread_free(Thread self) {
     freeInternal(self, false);
 }
 
-bool Thread_isRunning(Thread *self) {
-    return self && atomic_load(Thread_stateMut(self)) == 1;
+bool Thread_isRunning(Thread self) {
+    return self.pointer && self.pointer != FREED && atomic_load(Thread_stateMut(self)) == 1;
 }
 
-RingBuffer *Thread_queue(Thread *self) {
-    return self ? Thread_queueMut(self) : nullptr;
+RingBuffer *Thread_queue(Thread self) {
+    return (self.pointer && self.pointer != FREED) ? Thread_queueMut(self) : nullptr;
 }
 
-u64 Thread_purpose(Thread *self) {
-    return self ? Thread_typeId(self) : 0;
+u64 Thread_purpose(Thread self) {
+    return (self.pointer && self.pointer != FREED) ? Thread_typeId(self) : 0;
 }
 
 static any platform_main(any arg) {
-    Thread *self = (Thread*) arg;
+    ThreadData *x = (ThreadData*) arg;
+    Thread self;
+    self.id = 0;
+    self.pointer = x;
+    self.id = Thread_typeId(self);
     while (atomic_load(Thread_stateMut(self)) == 1) {
         any task = nullptr;
         if (RingBuffer_pop(Thread_queueMut(self), &task)) {
@@ -274,39 +341,43 @@ static any platform_main(any arg) {
     return nullptr;
 }
 
-static fn walkPool(fn (*visit)(Thread *self, bool system), bool system)
+static fn walkPool(fn (*visit)(Thread self, bool system), bool system)
 {
-    Map *pool = workers();
+    Map pool = workers();
 
-    if(!pool)
+    if(!pool.pointer)
         return;
 
-    List *keys = Map_keys(pool);
+    List keys = Map_keys(pool);
 
-    if(!keys)
+    if(!keys.pointer)
         return;
 
     bytes count = List_count(keys);
 
     for(bytes i = 0; i < count; i++) {
-        Thread *t = (Thread*) (pointer) List_getAs(keys, i, u64);
+        ThreadData *td = (ThreadData*) (pointer) List_getAs(keys, i, u64);
+        Thread t;
+        t.id = 0;
+        t.pointer = td;
+        t.id = td ? Thread_typeId(t) : 0;
         visit(t, system);
     }
 
     List_free(keys);
 }
 
-static fn visitRun(Thread *self, bool system) {
+static fn visitRun(Thread self, bool system) {
     (discard)system;
     Thread_run(self);
 }
 
-static fn visitStop(Thread *self, bool system) {
+static fn visitStop(Thread self, bool system) {
     (discard)system;
     Thread_stop(self);
 }
 
-static fn visitFree(Thread *self, bool system) {
+static fn visitFree(Thread self, bool system) {
     freeInternal(self, system);
 }
 
@@ -327,7 +398,7 @@ fn Thread_freeAllSystem() {
 }
 
 bytes Thread_count() {
-    return s_workers ? Map_size(s_workers) : 0;
+    return s_workers.pointer ? Map_size(s_workers) : 0;
 }
 
 string ThreadRole_name(ThreadRole role) {

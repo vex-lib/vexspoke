@@ -66,8 +66,8 @@
 #define MAX_SYSTEM_MONITORS 16
 
 static i32         s_monitorCount = 0;
-static DisplayMonitor *s_monitors[MAX_SYSTEM_MONITORS] = {0};
-static DisplayMonitor *s_primaryMonitor = nullptr;
+static DisplayMonitor s_monitors[MAX_SYSTEM_MONITORS] = {0};
+static DisplayMonitor s_primaryMonitor = {0};
 
 static i32 s_monitorResolutionWidth = 0;
 static i32 s_monitorResolutionHeight = 0;
@@ -92,30 +92,30 @@ fn DisplayInfo_setMonitorCount(i32 val) {
     s_monitorCount = val;
 }
 
-DisplayMonitor *DisplayInfo_getPrimaryMonitor() {
+DisplayMonitor DisplayInfo_getPrimaryMonitor() {
     ensureDiscovered();
     return s_primaryMonitor;
 }
 
-fn DisplayInfo_setPrimaryMonitor(DisplayMonitor *val) {
+fn DisplayInfo_setPrimaryMonitor(DisplayMonitor val) {
     s_primaryMonitor = val;
 }
 
-DisplayMonitor *DisplayInfo_getMonitor(bytes index) {
+DisplayMonitor DisplayInfo_getMonitor(bytes index) {
     ensureDiscovered();
     if (index < (bytes)s_monitorCount && index < MAX_SYSTEM_MONITORS)
         return s_monitors[index];
-    return nullptr;
+    return DisplayMonitor_zero();
 }
 
-DisplayMonitor **DisplayInfo_getMonitors(bytes *outCount) {
+DisplayMonitor *DisplayInfo_getMonitors(bytes *outCount) {
     ensureDiscovered();
     if (outCount)
         *outCount = (bytes)s_monitorCount;
     return s_monitors;
 }
 
-fn DisplayInfo_setMonitors(DisplayMonitor **monitors, bytes count) {
+fn DisplayInfo_setMonitors(DisplayMonitor *monitors, bytes count) {
     if (count > MAX_SYSTEM_MONITORS)
         count = MAX_SYSTEM_MONITORS;
     for (bytes i = 0; i < count; i++)

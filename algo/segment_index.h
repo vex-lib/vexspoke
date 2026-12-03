@@ -88,7 +88,7 @@ typedef struct SegmentMatch {
 typedef struct SegmentIndex {
     bool active;
     u32 count;
-    ChunkedList *entries;
+    ChunkedList entries;
     VariableHashMap *postings;
 } SegmentIndex;
 

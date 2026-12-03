@@ -46,37 +46,37 @@
 ;;INCOMPLETE /** net/PollRequest lands. The queue, lifecycle, and core guard */
 ;;INCOMPLETE /** are fully live. */
 
-static Thread *s_core = nullptr;
+static Thread s_core = {0};
 
-static fn networking_job(Thread *self, any task) {
+static fn networking_job(Thread self, any task) {
     (discard)self;
     if (ComputeJob_run(task))
         return;
     (discard)task;
 }
 
-Thread *NetworkingThread_invoke() {
+Thread NetworkingThread_invoke() {
     return Thread(TYPE_THREAD_NETWORKING_SINGLETON, networking_job,
                       2048, false, false);
 }
 
-Thread *NetworkingThread_core() {
-    if (!s_core)
+Thread NetworkingThread_core() {
+    if (!s_core.pointer)
         s_core = Thread(TYPE_THREAD_NETWORKING_SINGLETON, networking_job,
                             2048, false, true);
     return s_core;
 }
 
-bool NetworkingThread_submit(Thread *w, any batch) {
+bool NetworkingThread_submit(Thread w, any batch) {
     return Thread_submit(w, batch);
 }
 
-fn NetworkingThread_stop(Thread *w) {
+fn NetworkingThread_stop(Thread w) {
     Thread_stop(w);
 }
 
-fn NetworkingThread_free(Thread *w) {
-    if (w == s_core)
+fn NetworkingThread_free(Thread w) {
+    if (w.pointer == s_core.pointer)
         return;
     Thread_free(w);
 }

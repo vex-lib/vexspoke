@@ -12,9 +12,9 @@
  * no packets arrive.
  */
 
-Thread *EventThread_invoke();
-bool EventThread_submit(Thread *w, any packet);
-fn EventThread_stop(Thread *w);
-fn EventThread_free(Thread *w);
+Thread EventThread_invoke();
+bool EventThread_submit(Thread w, any packet);
+fn EventThread_stop(Thread w);
+fn EventThread_free(Thread w);
 
 #endif

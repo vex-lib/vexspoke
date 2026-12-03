@@ -2,6 +2,7 @@
 #define DISPATCH_DISPATCH_H
 
 #include "vex.h"
+#include "nio/mem.h"
 #include "re/atomic/atomic.h"
 
 /**
@@ -31,7 +32,8 @@ typedef struct DispatchItem {
  * DispatchItem *batch        - consumer buffer, guarded by draining
  * atomic_size_t pendingCount - pending only, excludes active batch
  */
-typedef struct Dispatch {
+;;CLASSNAME("Dispatch")
+CLASS(Dispatch) {
     SpinLock lock;
     DispatchItem *items;
     bytes count;
@@ -41,9 +43,17 @@ typedef struct Dispatch {
     atomic_bool draining;
     atomic_size_t pendingCount;
     _Atomic u64 drainedCount;
-} Dispatch;
+};
 
-Dispatch *Dispatch_0();
+static inline Dispatch Dispatch_zero()
+{
+    Dispatch out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+Dispatch Dispatch_0();
 #define Dispatch() Dispatch_0()
 
 /**
@@ -51,23 +61,30 @@ Dispatch *Dispatch_0();
  * a handler. Returns false on null or active drain. Dropped jobs are not invoked
  * or disposed: the owner must arrange cleanup of borrowed contexts itself.
  */
-bool Dispatch_free(Dispatch *self);
+bool Dispatch_releaseBackingRaw(Dispatch self);
+#define Dispatch_free(obj) ({ \
+    bool _vex_df_ok = Dispatch_releaseBackingRaw(obj); \
+    if (_vex_df_ok) { \
+        (discard) Object_free(obj); \
+    } \
+    _vex_df_ok; \
+})
 
 /**
  * True transfers responsibility for delivery to the queue, not payload ownership.
  * False = invalid, contention, capacity overflow or OOM; nothing was enqueued.
  * Caller retains responsibility and may retry LATER, never spin on Thread 0.
  */
-bool Dispatch_post(Dispatch *self, DispatchFn fn, any context);
+bool Dispatch_post(Dispatch self, DispatchFn fn, any context);
 
 /**
  * True = captured batch processed (including empty); false = null or busy.
  * No allocation, no waiting for the post lock, no callback under that lock.
  */
-bool Dispatch_drain(Dispatch *self);
+bool Dispatch_drain(Dispatch self);
 
 /** Atomic telemetry snapshots; not lifetime or shutdown synchronization. */
-bytes Dispatch_pending(const Dispatch *self);
-u64 Dispatch_getDrainedCount(const Dispatch *self);
+bytes Dispatch_pending(Dispatch self);
+u64 Dispatch_getDrainedCount(Dispatch self);
 
 #endif

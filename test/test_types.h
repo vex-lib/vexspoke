@@ -23,7 +23,7 @@ typedef struct Trace {
 
 /** Deferred dispatch test job payload for dispatch_test.c. */
 typedef struct Job {
-    Dispatch *queue;
+    Dispatch queue;
     i32 id;
     i32 *next;
     i32 deliveries;

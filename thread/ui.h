@@ -11,9 +11,9 @@
  * queue. tickWhenIdle is on so components animate even with no packets.
  */
 
-Thread *UIThread_invoke();
-bool UIThread_submit(Thread *w, any packet);
-fn UIThread_stop(Thread *w);
-fn UIThread_free(Thread *w);
+Thread UIThread_invoke();
+bool UIThread_submit(Thread w, any packet);
+fn UIThread_stop(Thread w);
+fn UIThread_free(Thread w);
 
 #endif

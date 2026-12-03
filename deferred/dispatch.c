@@ -54,78 +54,148 @@ static inline fn DispatchItem_setFn(DispatchItem *s, DispatchFn v)
 }
 
 ;;GETTER
-static inline DispatchItem * Dispatch_batch(const Dispatch *s)
+static inline DispatchItem * Dispatch_batch(Dispatch s)
 {
-    return (*s).batch;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).batch;
 }
 ;;SETTER
-static inline fn Dispatch_setBatch(Dispatch *s, DispatchItem * v)
+static inline fn Dispatch_setBatch(Dispatch s, DispatchItem * v)
 {
-    (*s).batch = v;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).batch = v;
 }
 ;;GETTER
-static inline bytes Dispatch_batchCap(const Dispatch *s)
+static inline bytes Dispatch_batchCap(Dispatch s)
 {
-    return (*s).batchCap;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).batchCap;
 }
 ;;SETTER
-static inline fn Dispatch_setBatchCap(Dispatch *s, bytes v)
+static inline fn Dispatch_setBatchCap(Dispatch s, bytes v)
 {
-    (*s).batchCap = v;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).batchCap = v;
 }
 ;;GETTER
-static inline bytes Dispatch_cap(const Dispatch *s)
+static inline bytes Dispatch_cap(Dispatch s)
 {
-    return (*s).cap;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).cap;
 }
 ;;SETTER
-static inline fn Dispatch_setCap(Dispatch *s, bytes v)
+static inline fn Dispatch_setCap(Dispatch s, bytes v)
 {
-    (*s).cap = v;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).cap = v;
 }
 ;;GETTER
-static inline bytes Dispatch_count(const Dispatch *s)
+static inline bytes Dispatch_count(Dispatch s)
 {
-    return (*s).count;
-}
-;;SETTER
-static inline fn Dispatch_setCount(Dispatch *s, bytes v)
-{
-    (*s).count = v;
-}
-;;GETTER
-static inline const _Atomic u64 *Dispatch_drainedCountPtr(const Dispatch *s) { return &(*s).drainedCount; }
-;;GETTER
-static inline _Atomic u64 *Dispatch_drainedCountMut(Dispatch *s) { return &(*s).drainedCount; }
-;;GETTER
-static inline atomic_bool *Dispatch_drainingMut(Dispatch *s)
-{
-    return &(*s).draining;
-}
-;;GETTER
-static inline DispatchItem * Dispatch_items(const Dispatch *s)
-{
-    return (*s).items;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return 0;
+
+    return (*x).count;
 }
 ;;SETTER
-static inline fn Dispatch_setItems(Dispatch *s, DispatchItem * v)
+static inline fn Dispatch_setCount(Dispatch s, bytes v)
 {
-    (*s).items = v;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).count = v;
 }
 ;;GETTER
-static inline SpinLock *Dispatch_lockMut(Dispatch *s)
+static inline const au64 *Dispatch_drainedCountPtr(Dispatch s)
 {
-    return &(*s).lock;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).drainedCount;
 }
 ;;GETTER
-static inline const atomic_size_t *Dispatch_pendingCountPtr(const Dispatch *s)
+static inline au64 *Dispatch_drainedCountMut(Dispatch s)
 {
-    return &(*s).pendingCount;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).drainedCount;
 }
 ;;GETTER
-static inline atomic_size_t *Dispatch_pendingCountMut(Dispatch *s)
+static inline atomic_bool *Dispatch_drainingMut(Dispatch s)
 {
-    return &(*s).pendingCount;
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).draining;
+}
+;;GETTER
+static inline DispatchItem * Dispatch_items(Dispatch s)
+{
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return (*x).items;
+}
+;;SETTER
+static inline fn Dispatch_setItems(Dispatch s, DispatchItem * v)
+{
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return;
+
+    (*x).items = v;
+}
+;;GETTER
+static inline SpinLock *Dispatch_lockMut(Dispatch s)
+{
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).lock;
+}
+;;GETTER
+static inline const atomic_size_t *Dispatch_pendingCountPtr(Dispatch s)
+{
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).pendingCount;
+}
+;;GETTER
+static inline atomic_size_t *Dispatch_pendingCountMut(Dispatch s)
+{
+    DispatchData *x = s.pointer;
+    if(!x || x == FREED)
+        return nullptr;
+
+    return &(*x).pendingCount;
 }
 
 static any dispatchRealloc(any ptr, bytes numBytes)
@@ -136,11 +206,14 @@ static any dispatchRealloc(any ptr, bytes numBytes)
     return MemoryArena_realloc(Vexspoke_arena(), ptr, numBytes);
 }
 
-Dispatch *Dispatch_0() {
-    Dispatch *self = (Dispatch*) MemoryArena_alloc(Vexspoke_arena(), TYPE_BYTE_ARRAY, sizeof(Dispatch));
-    if (!self)
-        return nullptr;
-    memset(self, 0, sizeof(Dispatch));
+Dispatch Dispatch_0() {
+    DispatchData *dataPtr = (DispatchData*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), sizeof(DispatchData));
+    if (!dataPtr)
+        return Dispatch_zero();
+    memset(dataPtr, 0, sizeof(DispatchData));
+    Dispatch self;
+    self.id = TYPE_BYTE_ARRAY;
+    self.pointer = dataPtr;
     *Dispatch_lockMut(self) = (SpinLock) {0};
     atomic_init(Dispatch_drainingMut(self), false);
     atomic_init(Dispatch_pendingCountMut(self), 0);
@@ -148,8 +221,8 @@ Dispatch *Dispatch_0() {
     return self;
 }
 
-bool Dispatch_post(Dispatch *self, DispatchFn fn, any context) {
-    if (!self || !fn)
+bool Dispatch_post(Dispatch self, DispatchFn fn, any context) {
+    if (!self.pointer || self.pointer == FREED || !fn)
         return false;
     if (!SpinLock_tryLock(Dispatch_lockMut(self)))
         return false;
@@ -176,8 +249,8 @@ bool Dispatch_post(Dispatch *self, DispatchFn fn, any context) {
     return true;
 }
 
-bool Dispatch_drain(Dispatch *self) {
-    if (!self)
+bool Dispatch_drain(Dispatch self) {
+    if (!self.pointer || self.pointer == FREED)
         return false;
     bool expected = false;
     if (!atomic_compare_exchange_strong_explicit(Dispatch_drainingMut(self), &expected, true,
@@ -208,8 +281,9 @@ bool Dispatch_drain(Dispatch *self) {
     return true;
 }
 
-bool Dispatch_free(Dispatch *self) {
-    if (!self)
+bool Dispatch_releaseBackingRaw(Dispatch self) {
+    DispatchData *x = self.pointer;
+    if (!x || x == FREED)
         return false;
     if (atomic_load_explicit(Dispatch_drainingMut(self), memory_order_acquire))
         return false;
@@ -217,14 +291,15 @@ bool Dispatch_free(Dispatch *self) {
         fprint(stderr, "dispatch: dropping ", Dispatch_count(self), " undelivered item(s) at free");
     MemoryArena_free(Vexspoke_arena(), Dispatch_items(self));
     MemoryArena_free(Vexspoke_arena(), Dispatch_batch(self));
-    MemoryArena_free(Vexspoke_arena(), self);
+    Dispatch_setItems(self, nullptr);
+    Dispatch_setBatch(self, nullptr);
     return true;
 }
 
-bytes Dispatch_pending(const Dispatch *self) {
-    return self ? atomic_load_explicit(Dispatch_pendingCountPtr(self), memory_order_relaxed) : 0;
+bytes Dispatch_pending(Dispatch self) {
+    return (self.pointer && self.pointer != FREED) ? atomic_load_explicit(Dispatch_pendingCountPtr(self), memory_order_relaxed) : 0;
 }
 
-u64 Dispatch_getDrainedCount(const Dispatch *self) {
-    return self ? atomic_load_explicit(Dispatch_drainedCountPtr(self), memory_order_relaxed) : 0;
+u64 Dispatch_getDrainedCount(Dispatch self) {
+    return (self.pointer && self.pointer != FREED) ? atomic_load_explicit(Dispatch_drainedCountPtr(self), memory_order_relaxed) : 0;
 }

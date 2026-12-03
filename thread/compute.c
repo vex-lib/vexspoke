@@ -28,7 +28,7 @@
  *
  * STRUCT FIELDS (local to this file):
  * ----------------------------------------------------------------------------
- *   Thread *s_pool[COMPUTE_POOL_MAX];  // lazily started workers
+ *   Thread s_pool[COMPUTE_POOL_MAX];  // lazily started workers
  *   bytes s_poolCount;                // live pool size
  *   _Atomic bytes s_rr;               // round-robin cursor
  *
@@ -69,12 +69,12 @@ static inline u64 ComputeJob_tag(const ComputeJob *s)
 
 #define COMPUTE_POOL_MAX 8
 
-static Thread *s_pool[COMPUTE_POOL_MAX];
+static Thread s_pool[COMPUTE_POOL_MAX];
 static bytes s_poolCount = 0;
 static _Atomic bytes s_rr = 0;
 
 /** The one body every compute worker runs: a popped task is a ComputeJob. */
-static fn compute_job(Thread *self, any task) {
+static fn compute_job(Thread self, any task) {
     (discard) self;
     ComputeJob_run(task);
 }
@@ -95,9 +95,9 @@ bool ComputeJob_run(any task) {
     return true;
 }
 
-Thread *ComputeThread_invoke() {
-    Thread *worker = Thread(TYPE_THREAD_COMPUTE_SINGLETON, compute_job, 4096, false, false);
-    if (worker != nullptr)
+Thread ComputeThread_invoke() {
+    Thread worker = Thread(TYPE_THREAD_COMPUTE_SINGLETON, compute_job, 4096, false, false);
+    if (worker.pointer != nullptr)
         Thread_run(worker);
     return worker;
 }
@@ -108,10 +108,10 @@ bool ComputeThread_start(bytes count) {
     if (count > COMPUTE_POOL_MAX)
         count = COMPUTE_POOL_MAX;
     for (bytes i = 0; i < count; i++) {
-        if (s_pool[i] != nullptr)
+        if (s_pool[i].pointer != nullptr)
             continue;
-        Thread *worker = ComputeThread_invoke();
-        if (worker == nullptr)
+        Thread worker = ComputeThread_invoke();
+        if (worker.pointer == nullptr)
             return false;
         s_pool[i] = worker;
         if (s_poolCount < i + 1)
@@ -125,15 +125,15 @@ bool ComputeThread_submit(ComputeJob *job) {
         return false;
     bytes start = atomic_fetch_add_explicit(&s_rr, 1, memory_order_relaxed);
     for (bytes i = 0; i < s_poolCount; i++) {
-        Thread *worker = s_pool[(start + i) % s_poolCount];
-        if (worker != nullptr && Thread_submit(worker, job))
+        Thread worker = s_pool[(start + i) % s_poolCount];
+        if (worker.pointer != nullptr && Thread_submit(worker, job))
             return true;
     }
     return false;
 }
 
-bool ComputeThread_submitTo(Thread *worker, ComputeJob *job) {
-    return worker != nullptr && job != nullptr && Thread_submit(worker, job);
+bool ComputeThread_submitTo(Thread worker, ComputeJob *job) {
+    return worker.pointer != nullptr && job != nullptr && Thread_submit(worker, job);
 }
 
 fn ComputeThread_stop() {
@@ -144,7 +144,7 @@ fn ComputeThread_stop() {
 fn ComputeThread_free() {
     for (bytes i = 0; i < COMPUTE_POOL_MAX; i++) {
         Thread_free(s_pool[i]);
-        s_pool[i] = nullptr;
+        s_pool[i] = Thread_zero();
     }
     s_poolCount = 0;
 }

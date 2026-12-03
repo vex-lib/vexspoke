@@ -51,38 +51,47 @@ typedef enum ThreadRole {
 /** Stable symbolic name, e.g. "draw". Unknown and untagged roles read "none". */
 string ThreadRole_name(ThreadRole role);
 
-typedef struct Thread Thread;
+;;CLASSNAME("Thread")
+CLASS(Thread);
+
+static inline Thread Thread_zero()
+{
+    Thread out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
 
 /** Per-pass body. Runs on the worker platform thread. */
-typedef fn (*Thread_Job)(Thread *self, any task);
+typedef fn (*Thread_Job)(Thread self, any task);
 
 /**
  * Create a stopped handle. typeId stamps the block header (one of the
  * ID_THREAD_* classes); queueCapacity holds any tasks. Core handles reject
- * stop/free like legacy ROLE_CORE. nullptr on OOM/bad args.
+ * stop/free like legacy ROLE_CORE. Thread_zero() on OOM/bad args.
  */
-Thread *Thread_5(u64 typeId, Thread_Job job, bytes queueCapacity,
+Thread Thread_5(u64 typeId, Thread_Job job, bytes queueCapacity,
                  bool tickWhenIdle, bool core);
 #define Thread(...) CONSTRUCTOR_DISPATCH(Thread, __VA_ARGS__)
 
 /** Spawn the platform thread. True on success or if already running. */
-bool Thread_run(Thread *self);
+bool Thread_run(Thread self);
 
 /** Enqueue a task handle. False when stopped or the ring is full. */
-bool Thread_submit(Thread *self, any task);
+bool Thread_submit(Thread self, any task);
 
 /** Ask the loop to exit and join. No-op when already stopped. Refused on cores. */
-fn Thread_stop(Thread *self);
+fn Thread_stop(Thread self);
 
 /**
  * Stop, tear down the ring, unregister, release the block. Cores are immune
  * until shutdown calls Thread_freeAllSystem().
  */
-fn Thread_free(Thread *self);
+fn Thread_free(Thread self);
 
-bool Thread_isRunning(Thread *self);
-RingBuffer *Thread_queue(Thread *self);
-u64 Thread_purpose(Thread *self);
+bool Thread_isRunning(Thread self);
+RingBuffer *Thread_queue(Thread self);
+u64 Thread_purpose(Thread self);
 
 /** Pool-wide walkers over the central registry (legacy runAll/stopAll/freeAll). */
 fn Thread_runAll();

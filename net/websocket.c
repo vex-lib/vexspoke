@@ -702,8 +702,8 @@ static bool wsSendFrame(WebSocket *self, u8 opcode, bool fin,
             header[headerLength++] = (u8) ((value >> shift) & 0xFFu);
     }
     u8 mask[4];
-    SecureRandom *random = SecureRandom_0();
-    if (random == nullptr)
+    SecureRandom random = SecureRandom_0();
+    if (!random.pointer)
         return false;
     bool masked = SecureRandom_bytes(random, mask, sizeof(mask));
     SecureRandom_free(random);
@@ -913,8 +913,8 @@ static WebSocketMessage wsConsumeFrame(WebSocket *self) {
 /** Perform the RFC 6455 opening handshake and verify the accept hash. */
 static bool wsHandshake(WebSocket *self, const WsTarget *target) {
     u8 keyBytes[16];
-    SecureRandom *random = SecureRandom_0();
-    if (random == nullptr || !SecureRandom_bytes(random, keyBytes, sizeof(keyBytes))) {
+    SecureRandom random = SecureRandom_0();
+    if (!random.pointer || !SecureRandom_bytes(random, keyBytes, sizeof(keyBytes))) {
         SecureRandom_free(random);
         THROW("WebSocket_open: no secure random source for the client key");
         wsFail(self, "no secure random source");

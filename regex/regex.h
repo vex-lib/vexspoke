@@ -2,6 +2,7 @@
 #define REGEX_REGEX_H
 
 #include "vex.h"
+#include "nio/mem.h"
 #include "regex/charclass.h"
 #include "regex/nodelist.h"
 #include "regex/parser.h"
@@ -66,67 +67,80 @@
  * RegexCharClass *classes - classCount bitmaps (engine-arena block)
  * u32 classCount          - class bitmaps in use
  */
-typedef struct Regex {
+;;CLASSNAME("Regex")
+CLASS(Regex) {
     utf8           *pattern;
     u32        flags;
     u32        groupCount;
     RegexProgram    program;
     RegexCharClass *classes;
     u32        classCount;
-} Regex;
+};
 
-/** Compile with REGEX_DEFAULT flags. Returns nullptr (loudly) on a bad pattern. */
-Regex *Regex_1(string pattern);
+static inline Regex Regex_zero()
+{
+    Regex out;
+    out.id = 0;
+    out.pointer = nullptr;
+    return out;
+}
+
+/** Compile with REGEX_DEFAULT flags. Returns Regex_zero() (loudly) on a bad pattern. */
+Regex Regex_1(string pattern);
 
 /**
- * Compile with explicit REGEX_* flags. Returns nullptr (loudly) on a bad
+ * Compile with explicit REGEX_* flags. Returns Regex_zero() (loudly) on a bad
  * pattern; a null pattern is rejected the same way.
  */
-Regex *Regex_2(string pattern, u32 flags);
+Regex Regex_2(string pattern, u32 flags);
 /**
  * Unsupported alphabetic escapes/backreferences and repeated quantifiers
  * reject, including lazy/possessive spellings; no literal fallback is offered.
  */
 
 /** Release the compiled pattern, its program and its class bitmaps. Null-safe. */
-fn Regex_free(Regex *regex);
+fn Regex_releaseBackingRaw(Regex regex);
+#define Regex_free(obj) ({ \
+    Regex_releaseBackingRaw(obj); \
+    Object_free(obj); \
+})
 
 #define Regex(...) CONSTRUCTOR_DISPATCH(Regex, __VA_ARGS__)
 
 /** --- introspection (cheap reads of the compiled form) --- */
 
 /** The original pattern text (never null for a live Regex). */
-string Regex_pattern(const Regex *regex);
+string Regex_pattern(Regex regex);
 
 /** The REGEX_* flags this Regex was compiled with. */
-u32 Regex_flags(const Regex *regex);
+u32 Regex_flags(Regex regex);
 
 /** Capturing groups, excluding the whole-match group 0. */
-u32 Regex_groupCount(const Regex *regex);
+u32 Regex_groupCount(Regex regex);
 
 /** Compiled instruction count. */
-u32 Regex_instCount(const Regex *regex);
+u32 Regex_instCount(Regex regex);
 
 /** Character-class bitmap count. */
-u32 Regex_classCount(const Regex *regex);
+u32 Regex_classCount(Regex regex);
 
 /** --- matching (byte-oriented, allocation-bounded scratch per call) --- */
 
 /** True when the pattern matches anywhere in the NUL-terminated subject. */
-bool Regex_isMatch(const Regex *regex, string subject);
+bool Regex_isMatch(Regex regex, string subject);
 
 /**
  * True when the pattern matches and consumes the entire NUL-terminated subject.
  * End admission occurs inside the VM: a|ab fully matches ab despite the
  * shorter first branch. Ordinary search keeps first-alternative priority.
  */
-bool Regex_isFullMatch(const Regex *regex, string subject);
+bool Regex_isFullMatch(Regex regex, string subject);
 
 /**
  * Finds the first (leftmost) match in a byte span and writes its (start, end)
  * into outMatch. Returns false, writing nothing, when there is no match.
  */
-bool Regex_find(const Regex *regex, string subject, bytes length,
+bool Regex_find(Regex regex, string subject, bytes length,
                 RegexSpan *outMatch);
 
 /**
@@ -136,15 +150,15 @@ bool Regex_find(const Regex *regex, string subject, bytes length,
  * more groups than the buffer holds. Returns false, writing nothing, when
  * there is no match (the Truncation-Never-Silent clause).
  */
-bool Regex_findGroups(const Regex *regex, string subject, bytes length,
+bool Regex_findGroups(Regex regex, string subject, bytes length,
                       RegexSpan *outSpans, bytes spanCapacity, bool *outTruncated);
 
 /** --- projections (the toString Law) --- */
 
 /** "/pattern/flags" summary with the capture-group count; null-safe ("nullptr"). */
-bool Regex_toString(const Regex *regex, utf8 *dest, bytes cap, bool *outTruncated);
+bool Regex_toString(Regex regex, utf8 *dest, bytes cap, bool *outTruncated);
 
 /** A by-name dump of this class's own fields, one layer deep. */
-bool Regex_toStringStruct(const Regex *regex, utf8 *dest, bytes cap, bool *outTruncated);
+bool Regex_toStringStruct(Regex regex, utf8 *dest, bytes cap, bool *outTruncated);
 
 #endif

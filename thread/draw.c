@@ -31,7 +31,7 @@
  * ----------------------------------------------------------------------------
  *   RoleSlot {
  *     i32 role;                  // DRAW_ROLE_* tag served by this slot
- *     Thread *worker;            // backing worker thread handle
+ *     Thread worker;            // backing worker thread handle
  *   }
  *
  * FUNCTION REGISTRY:
@@ -57,15 +57,15 @@
 
 static RoleSlot s_roles[DRAW_ROLE_SLOTS];
 
-static Thread *roleWorker(i32 role) {
+static Thread roleWorker(i32 role) {
     for (i32 i = 0; i < DRAW_ROLE_SLOTS; i++) {
-        if (s_roles[i].worker && s_roles[i].role == role)
+        if (s_roles[i].worker.pointer && s_roles[i].role == role)
             return s_roles[i].worker;
     }
-    return nullptr;
+    return Thread_zero();
 }
 
-static fn draw_job(Thread *self, any task) {
+static fn draw_job(Thread self, any task) {
     (discard)self;
     if (ComputeJob_run(task))
         return;
@@ -73,25 +73,25 @@ static fn draw_job(Thread *self, any task) {
         return;
 }
 
-Thread *DrawThread_invokeRole(i32 role) {
+Thread DrawThread_invokeRole(i32 role) {
     for (i32 i = 0; i < DRAW_ROLE_SLOTS; i++) {
-        if (!s_roles[i].worker) {
+        if (!s_roles[i].worker.pointer) {
             bool core = role == DRAW_ROLE_CORE;
-            Thread *w = Thread(TYPE_THREAD_DRAW_SINGLETON, draw_job,
+            Thread w = Thread(TYPE_THREAD_DRAW_SINGLETON, draw_job,
                                    1024, false, core);
-            if (!w)
-                return nullptr;
+            if (!w.pointer)
+                return Thread_zero();
             s_roles[i].role = role;
             s_roles[i].worker = w;
             return w;
         }
     }
-    return nullptr;
+    return Thread_zero();
 }
 
 bool DrawThread_submitTo(i32 role, any task) {
-    Thread *w = roleWorker(role);
-    return w && Thread_submit(w, task);
+    Thread w = roleWorker(role);
+    return w.pointer && Thread_submit(w, task);
 }
 
 fn DrawThread_stopAll() {
@@ -102,7 +102,7 @@ fn DrawThread_stopAll() {
 fn DrawThread_freeAll() {
     for (i32 i = 0; i < DRAW_ROLE_SLOTS; i++) {
         Thread_free(s_roles[i].worker);
-        s_roles[i].worker = nullptr;
+        s_roles[i].worker = Thread_zero();
         s_roles[i].role = 0;
     }
 }

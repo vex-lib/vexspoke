@@ -11,9 +11,9 @@
  * no idle ticking.
  */
 
-Thread *ScriptingThread_invoke();
-bool ScriptingThread_submit(Thread *w, any task);
-fn ScriptingThread_stop(Thread *w);
-fn ScriptingThread_free(Thread *w);
+Thread ScriptingThread_invoke();
+bool ScriptingThread_submit(Thread w, any task);
+fn ScriptingThread_stop(Thread w);
+fn ScriptingThread_free(Thread w);
 
 #endif
