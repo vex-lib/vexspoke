@@ -134,7 +134,7 @@ Passive *Passive_2(const Passive *init, bytes count) {
 fn Passive_free(Passive *passive) {
     if (!passive)
         return;
-    Memory_free(passive);
+    Memory_freeRaw(passive);
 }
 
 u64 Passive_get(Passive *passive) {

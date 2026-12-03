@@ -87,7 +87,7 @@ fn Hkdf_expand(const u8 prk[HKDF_HASH_SIZE], const u8 *info, bytes infoLen,
         ++counter;
     }
     memset(buffer, 0, bufferBytes);
-    Memory_free(buffer);
+    Memory_freeRaw(buffer);
     memset(t, 0, sizeof t);
 }
 

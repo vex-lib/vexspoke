@@ -118,7 +118,7 @@ Variable *Variable_3(string name, VariableReadFn read, any target) {
     if (self == nullptr)
         return nullptr;
     if (!Variable_init(self, name, read, target)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
         return nullptr;
     }
     return self;
@@ -126,7 +126,7 @@ Variable *Variable_3(string name, VariableReadFn read, any target) {
 
 fn Variable_free(Variable *self) {
     if (self != nullptr)
-        Memory_free(self);
+        Memory_freeRaw(self);
 }
 
 /** CORE FUNCTIONS */

@@ -763,6 +763,6 @@ RegexCharClass *RegexParser_releaseClasses(RegexParser *parser, u32 *outCount) {
 fn RegexParser_free(RegexParser *parser) {
     RegexNodeList_free(RegexParser_nodesMut(parser));
     if (RegexParser_classes(parser))
-        Memory_free(RegexParser_classes(parser));
+        Memory_freeRaw(RegexParser_classes(parser));
     *parser = RegexParser(nullptr, 0u, false);
 }

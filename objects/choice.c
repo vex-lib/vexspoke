@@ -141,7 +141,7 @@ Choice *Choice_2(const Choice *init, bytes count) {
 fn Choice_free(Choice *choice) {
     if (!choice)
         return;
-    Memory_free(choice);
+    Memory_freeRaw(choice);
 }
 
 /** Returns the number of options, or zero for a null choice. */

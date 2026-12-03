@@ -1087,7 +1087,7 @@ fn WebSocket_close(WebSocket *self) {
         WebSocket_setFd(self, -1);
     }
     if (WebSocket_message(self) != nullptr) {
-        Memory_free(WebSocket_message(self));
+        Memory_freeRaw(WebSocket_message(self));
         WebSocket_setMessage(self, nullptr);
     }
     WebSocket_setMessageCap(self, 0u);

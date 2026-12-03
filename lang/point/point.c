@@ -96,7 +96,7 @@ Point *Point_2(i32 x, i32 y) {
 
 fn Point_free(Point *p) {
     if (p)
-        Memory_free(p);
+        Memory_freeRaw(p);
 }
 
 /** SETTERS */

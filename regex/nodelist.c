@@ -165,6 +165,6 @@ const RegexNode *RegexNodeList_at(const RegexNodeList *list, u32 index) {
 
 fn RegexNodeList_free(RegexNodeList *list) {
     if (RegexNodeList_nodes(list))
-        Memory_free(RegexNodeList_nodes(list));
+        Memory_freeRaw(RegexNodeList_nodes(list));
     *list = RegexNodeList();
 }

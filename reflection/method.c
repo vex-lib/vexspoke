@@ -118,7 +118,7 @@ Method *Method_3(string name, MethodFn invoke, any target) {
     if (self == nullptr)
         return nullptr;
     if (!Method_init(self, name, invoke, target)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
         return nullptr;
     }
     return self;
@@ -126,7 +126,7 @@ Method *Method_3(string name, MethodFn invoke, any target) {
 
 fn Method_free(Method *self) {
     if (self != nullptr)
-        Memory_free(self);
+        Memory_freeRaw(self);
 }
 
 /** CORE FUNCTIONS */

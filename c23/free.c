@@ -94,5 +94,5 @@ fn c23_free(any ptr) {
             break;
     }
 
-    Memory_free(ptr);
+    Memory_freeRaw(ptr);
 }

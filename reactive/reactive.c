@@ -301,8 +301,8 @@ static fn listFree(ReactiveObserverList **slot) {
     if (*slot == nullptr)
         return;
     if (ReactiveObserverList_items(*slot) != nullptr)
-        Memory_free(ReactiveObserverList_items(*slot));
-    Memory_free(*slot);
+        Memory_freeRaw(ReactiveObserverList_items(*slot));
+    Memory_freeRaw(*slot);
     *slot = nullptr;
 }
 
@@ -366,7 +366,7 @@ fn Reactive_free(Reactive *self) {
     if (self == nullptr)
         return;
     Reactive_shutdown(self);
-    Memory_free(self);
+    Memory_freeRaw(self);
 }
 
 /** CORE FUNCTIONS */

@@ -5190,10 +5190,10 @@ static i32 suite_equals() {
     memset(big, 0, 16);
     CHECK(!isEqual(x, big));
 
-    Memory_free(x);
-    Memory_free(y);
-    Memory_free(z);
-    Memory_free(big);
+    Memory_freeRaw(x);
+    Memory_freeRaw(y);
+    Memory_freeRaw(z);
+    Memory_freeRaw(big);
 
     CHECK(!isEquallyNamed(nullptr, "a", "b.sh"));
     CHECK(!isEquallyNamed(nullptr, nullptr, nullptr));
@@ -9486,7 +9486,7 @@ static bool search(string pattern, string subject, bool anchored,
     }
     RegexProgram_free(&program);
     if (classes)
-        Memory_free(classes);
+        Memory_freeRaw(classes);
     return hit;
 }
 
@@ -9559,7 +9559,7 @@ static fn testCaptures() {
     RegexVm_free(&vm);
     RegexProgram_free(&program);
     if (classes)
-        Memory_free(classes);
+        Memory_freeRaw(classes);
 
     program = RegexProgram();
     classes = nullptr;
@@ -9571,7 +9571,7 @@ static fn testCaptures() {
     RegexVm_free(&vm);
     RegexProgram_free(&program);
     if (classes)
-        Memory_free(classes);
+        Memory_freeRaw(classes);
 }
 
 /** Checks bounded progress on the classic catastrophic-backtracking shape. */
@@ -9613,7 +9613,7 @@ static fn s_vm_testLifecycle() {
 
     RegexProgram_free(&program);
     if (classes)
-        Memory_free(classes);
+        Memory_freeRaw(classes);
 }
 
 /** Full admission must keep alternatives alive after a premature MATCH. */
@@ -9636,7 +9636,7 @@ static fn testFullAdmission() {
         CHECK(!RegexVm_runFull(&vm, classes, "abc", 3, plain()));
         RegexVm_free(&vm);
         RegexProgram_free(&program);
-        Memory_free(classes);
+        Memory_freeRaw(classes);
     }
 }
 

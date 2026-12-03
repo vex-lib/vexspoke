@@ -313,7 +313,7 @@ static OctreeNode *OctreeNode_2(OctreeAABB bounds, u32 capacity) {
         OctreeNode_childrenMut(node)[i] = nullptr;
     OctreeNode_setItems(node, (OctreeItem*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), (bytes) capacity * sizeof(OctreeItem)));
     if (OctreeNode_items(node) == nullptr) {
-        Memory_free(node);
+        Memory_freeRaw(node);
         return nullptr;
     }
     return node;
@@ -331,10 +331,10 @@ static fn OctreeNode_free(OctreeNode *node) {
         }
     }
     if (OctreeNode_items(node) != nullptr) {
-        Memory_free(OctreeNode_items(node));
+        Memory_freeRaw(OctreeNode_items(node));
         OctreeNode_setItems(node, nullptr);
     }
-    Memory_free(node);
+    Memory_freeRaw(node);
 }
 
 static fn OctreeNode_subdivide(OctreeNode *node, u32 childCapacity) {
@@ -377,7 +377,7 @@ static bool OctreeNode_insert(Octree owner, OctreeNode *node, OctreeItem item, u
                 }
                 if (OctreeNode_items(node) != nullptr) {
                     memcpy(newItems, OctreeNode_items(node), (bytes) OctreeNode_itemCount(node) * sizeof(OctreeItem));
-                    Memory_free(OctreeNode_items(node));
+                    Memory_freeRaw(OctreeNode_items(node));
                 }
                 OctreeNode_setItems(node, newItems);
                 OctreeNode_setItemCapacity(node, newCap);

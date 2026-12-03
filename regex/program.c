@@ -360,6 +360,6 @@ const RegexInst *RegexProgram_at(const RegexProgram *program, u32 index) {
 
 fn RegexProgram_free(RegexProgram *program) {
     if (RegexProgram_insts(program))
-        Memory_free(RegexProgram_insts(program));
+        Memory_freeRaw(RegexProgram_insts(program));
     *program = RegexProgram();
 }

@@ -97,7 +97,7 @@ Global *Global_2(const Global *init, bytes count) {
 fn Global_free(Global *global) {
     if (!global)
         return;
-    Memory_free(global);
+    Memory_freeRaw(global);
 }
 
 /** Loads the atomic value with acquire ordering, or returns zero for nullptr. */

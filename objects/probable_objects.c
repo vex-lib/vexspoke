@@ -151,7 +151,7 @@ ProbableObjects *ProbableObjects_2(const ProbableObjects *init, bytes count) {
     return p;
 }
 fn ProbableObjects_free(ProbableObjects *po) {
-    Memory_free(po);
+    Memory_freeRaw(po);
 }
 
 bytes ProbableObjects_size(ProbableObjects *po) {

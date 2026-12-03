@@ -466,27 +466,27 @@ RegexVm RegexVm_2(const RegexProgram *program, u32 groupCount) {
 
 fn RegexVm_free(RegexVm *vm) {
     if (RegexVm_clistPc(vm))
-        Memory_free(RegexVm_clistPc(vm));
+        Memory_freeRaw(RegexVm_clistPc(vm));
     if (RegexVm_clistCap(vm))
-        Memory_free(RegexVm_clistCap(vm));
+        Memory_freeRaw(RegexVm_clistCap(vm));
     if (RegexVm_clistSeen(vm))
-        Memory_free(RegexVm_clistSeen(vm));
+        Memory_freeRaw(RegexVm_clistSeen(vm));
     if (RegexVm_nlistPc(vm))
-        Memory_free(RegexVm_nlistPc(vm));
+        Memory_freeRaw(RegexVm_nlistPc(vm));
     if (RegexVm_nlistCap(vm))
-        Memory_free(RegexVm_nlistCap(vm));
+        Memory_freeRaw(RegexVm_nlistCap(vm));
     if (RegexVm_nlistSeen(vm))
-        Memory_free(RegexVm_nlistSeen(vm));
+        Memory_freeRaw(RegexVm_nlistSeen(vm));
     if (RegexVm_stack(vm))
-        Memory_free(RegexVm_stack(vm));
+        Memory_freeRaw(RegexVm_stack(vm));
     if (RegexVm_caps(vm))
-        Memory_free(RegexVm_caps(vm));
+        Memory_freeRaw(RegexVm_caps(vm));
     if (RegexVm_work(vm))
-        Memory_free(RegexVm_work(vm));
+        Memory_freeRaw(RegexVm_work(vm));
     if (RegexVm_seed(vm))
-        Memory_free(RegexVm_seed(vm));
+        Memory_freeRaw(RegexVm_seed(vm));
     if (RegexVm_best(vm))
-        Memory_free(RegexVm_best(vm));
+        Memory_freeRaw(RegexVm_best(vm));
     memset(vm, 0, sizeof(RegexVm));
 }
 

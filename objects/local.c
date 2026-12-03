@@ -108,7 +108,7 @@ static bool local_grow(Local *self, u32 threadId) {
         return false;
     if (Local_slots(self)) {
         memcpy(nb, Local_slots(self), Local_slotCap(self) * sizeof(u64));
-        Memory_free(Local_slots(self));
+        Memory_freeRaw(Local_slots(self));
     }
     memset(nb + Local_slotCap(self), 0, (newCap - Local_slotCap(self)) * sizeof(u64));
     Local_setSlots(self, nb);
@@ -140,8 +140,8 @@ Local *Local_2(const Local *init, bytes count) {
             if (Local_slotCap(init)) {
                 if (!local_grow(&p[i], (u32) (Local_slotCap(init) - 1))) {
                     for (bytes f = 0; f < i; f++)
-                       Memory_free(p[f].slots);
-                    Memory_free(p);
+                       Memory_freeRaw(p[f].slots);
+                    Memory_freeRaw(p);
                     return nullptr;
                 }
                 memcpy(p[i].slots, Local_slots(init), Local_slotCap(init) * sizeof(u64));
@@ -157,8 +157,8 @@ fn Local_free(Local *local) {
     if (!local)
         return;
     if (Local_slots(local))
-        Memory_free(Local_slots(local));
-    Memory_free(local);
+        Memory_freeRaw(Local_slots(local));
+    Memory_freeRaw(local);
 }
 
 u64 Local_get(const Local *local, u32 threadId) {

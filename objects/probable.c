@@ -116,7 +116,7 @@ Probable *Probable_2(const Probable *init, bytes count) {
 }
 
 fn Probable_free(Probable *p) {
-    Memory_free(p);
+    Memory_freeRaw(p);
 }
 
 pointer Probable_object(Probable *p) {

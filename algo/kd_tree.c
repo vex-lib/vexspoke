@@ -200,7 +200,7 @@ static fn KdNode_freeRecursive(KdNode *node) {
         KdNode_freeRecursive(KdNode_left(node));
     if (KdNode_right(node) != nullptr)
         KdNode_freeRecursive(KdNode_right(node));
-    Memory_free(node);
+    Memory_freeRaw(node);
 }
 
 fn KdTree_free(KdTree *tree) {
@@ -210,7 +210,7 @@ fn KdTree_free(KdTree *tree) {
         KdNode_freeRecursive(KdTree_root(tree));
         KdTree_setRoot(tree, nullptr);
     }
-    Memory_free(tree);
+    Memory_freeRaw(tree);
 }
 
 static inline f32 distSq(const f32 a[3], const f32 b[3]) {

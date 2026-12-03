@@ -230,7 +230,7 @@ Random *Random_0() {
 }
 
 fn Random_free(Random *r) {
-    Memory_free(r);
+    Memory_freeRaw(r);
 }
 
 RandomEngine Random_engine(const Random *r) {

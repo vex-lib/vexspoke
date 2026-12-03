@@ -449,7 +449,7 @@ SegmentIndex *SegmentIndex_0() {
     if (!index)
         return nullptr;
     if (!SegmentIndex_init(index)) {
-        Memory_free(index);
+        Memory_freeRaw(index);
         return nullptr;
     }
     return index;
@@ -459,7 +459,7 @@ fn SegmentIndex_free(SegmentIndex *index) {
     if (!index)
         return;
     SegmentIndex_shutdown(index);
-    Memory_free(index);
+    Memory_freeRaw(index);
 }
 
 /** CORE FUNCTIONS */

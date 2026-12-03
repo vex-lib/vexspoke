@@ -174,7 +174,7 @@ Field *Field_4(string name, VariableReadFn read, FieldSetFn set, any target) {
     if (self == nullptr)
         return nullptr;
     if (!Field_init(self, name, read, set, target)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
         return nullptr;
     }
     return self;
@@ -182,7 +182,7 @@ Field *Field_4(string name, VariableReadFn read, FieldSetFn set, any target) {
 
 fn Field_free(Field *self) {
     if (self != nullptr)
-        Memory_free(self);
+        Memory_freeRaw(self);
 }
 
 /** CORE FUNCTIONS */

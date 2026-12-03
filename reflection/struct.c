@@ -122,7 +122,7 @@ Struct *Struct_0() {
         return nullptr;
     memset(self, 0, sizeof(*self));
     if (!ensureFields(self)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
         return nullptr;
     }
     return self;
@@ -133,7 +133,7 @@ Struct *Struct_1(string name) {
     if (self == nullptr)
         return nullptr;
     if (!Struct_init(self, name)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
         return nullptr;
     }
     return self;
@@ -145,7 +145,7 @@ fn Struct_free(Struct *self) {
     ChunkedList fields = Struct_fields(self);
     if (fields.pointer)
         ChunkedList_free(fields);
-    Memory_free(self);
+    Memory_freeRaw(self);
 }
 
 /** CORE FUNCTIONS */

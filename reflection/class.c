@@ -138,7 +138,7 @@ Class *Class_0() {
         return nullptr;
     memset(self, 0, sizeof(*self));
     if (!ensureMethods(self)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
         return nullptr;
     }
     return self;
@@ -157,7 +157,7 @@ Class *Class_3(string name, Struct *layout, ClassConstructFn construct) {
     if (self == nullptr)
         return nullptr;
     if (!Class_init(self, name, layout, construct)) {
-        Memory_free(self);
+        Memory_freeRaw(self);
         return nullptr;
     }
     return self;
@@ -169,7 +169,7 @@ fn Class_free(Class *self) {
     ChunkedList methods = Class_methods(self);
     if (methods.pointer)
         ChunkedList_free(methods);
-    Memory_free(self);
+    Memory_freeRaw(self);
 }
 
 /** CORE FUNCTIONS */

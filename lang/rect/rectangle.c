@@ -122,7 +122,7 @@ Rectangle *Rectangle_4(f32 x, f32 y, f32 width, f32 height) {
 
 fn Rectangle_free(Rectangle *r) {
     if (r)
-        Memory_free(r);
+        Memory_freeRaw(r);
 }
 
 /** SETTERS */

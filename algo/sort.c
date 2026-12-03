@@ -358,7 +358,7 @@ static bool radixSortUnsigned(any values, bytes count, bytes keySize) {
     }
     if (source != values)
         memcpy(values, source, byteCount);
-    Memory_free(temporary);
+    Memory_freeRaw(temporary);
     return true;
 }
 
@@ -383,9 +383,9 @@ bool Sort_radixSortPairsUint64(u64 *keys, any *values, bytes count) {
     any *temporaryValues = (any*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), valueBytes);
     if (temporaryKeys == nullptr || temporaryValues == nullptr) {
         if (temporaryKeys != nullptr)
-            Memory_free(temporaryKeys);
+            Memory_freeRaw(temporaryKeys);
         if (temporaryValues != nullptr)
-            Memory_free(temporaryValues);
+            Memory_freeRaw(temporaryValues);
         return false;
     }
 
@@ -423,7 +423,7 @@ bool Sort_radixSortPairsUint64(u64 *keys, any *values, bytes count) {
         memcpy(keys, sourceKeys, keyBytes);
         memcpy(values, sourceValues, valueBytes);
     }
-    Memory_free(temporaryKeys);
-    Memory_free(temporaryValues);
+    Memory_freeRaw(temporaryKeys);
+    Memory_freeRaw(temporaryValues);
     return true;
 }

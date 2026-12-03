@@ -109,7 +109,7 @@ Future *Future_2(const Future *init, bytes count) {
 fn Future_free(Future *future) {
     if (!future)
         return;
-    Memory_free(future);
+    Memory_freeRaw(future);
 }
 
 /** Reports whether the future's atomic fulfillment flag is set. */

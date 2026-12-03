@@ -130,7 +130,7 @@ DijkstraGraph *Dijkstra_1(u32 nodeCount) {
     bytes nodesBytes = (bytes) nodeCount * sizeof(DijkstraNode);
     DijkstraGraph_setNodes(graph, (DijkstraNode*) Memory_alloc(TYPE_BYTE_ARRAY, Vexspoke_arena(), nodesBytes));
     if (DijkstraGraph_nodes(graph) == nullptr) {
-        Memory_free(graph);
+        Memory_freeRaw(graph);
         return nullptr;
     }
 
@@ -149,14 +149,14 @@ fn Dijkstra_free(DijkstraGraph *graph) {
     if (DijkstraGraph_nodes(graph) != nullptr) {
         for (u32 i = 0; i < DijkstraGraph_nodeCount(graph); i++) {
             if (DijkstraGraph_nodes(graph)[i].edges != nullptr) {
-                Memory_free(DijkstraGraph_nodes(graph)[i].edges);
+                Memory_freeRaw(DijkstraGraph_nodes(graph)[i].edges);
                 DijkstraGraph_nodes(graph)[i].edges = nullptr;
             }
         }
-        Memory_free(DijkstraGraph_nodes(graph));
+        Memory_freeRaw(DijkstraGraph_nodes(graph));
         DijkstraGraph_setNodes(graph, nullptr);
     }
-    Memory_free(graph);
+    Memory_freeRaw(graph);
 }
 
 bool Dijkstra_addEdge(DijkstraGraph *graph, u32 from, u32 to, f32 weight) {
@@ -170,7 +170,7 @@ bool Dijkstra_addEdge(DijkstraGraph *graph, u32 from, u32 to, f32 weight) {
             return false;
         if (DijkstraNode_edges(node) != nullptr) {
             memcpy(newEdges, DijkstraNode_edges(node), (bytes) DijkstraNode_edgeCount(node) * sizeof(DijkstraEdge));
-            Memory_free(DijkstraNode_edges(node));
+            Memory_freeRaw(DijkstraNode_edges(node));
         }
         DijkstraNode_setEdges(node, newEdges);
         DijkstraNode_setEdgeCapacity(node, newCap);
@@ -288,13 +288,13 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
 
     if (!dist || !prev || !visited || !qItems) {
         if (dist)
-            Memory_free(dist);
+            Memory_freeRaw(dist);
         if (prev)
-            Memory_free(prev);
+            Memory_freeRaw(prev);
         if (visited)
-            Memory_free(visited);
+            Memory_freeRaw(visited);
         if (qItems)
-            Memory_free(qItems);
+            Memory_freeRaw(qItems);
         return 0;
     }
 
@@ -337,10 +337,10 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
     }
 
     if (dist[goalNode] >= DIJKSTRA_INFINITY) {
-        Memory_free(dist);
-        Memory_free(prev);
-        Memory_free(visited);
-        Memory_free(qItems);
+        Memory_freeRaw(dist);
+        Memory_freeRaw(prev);
+        Memory_freeRaw(visited);
+        Memory_freeRaw(qItems);
         return 0;
     }
 
@@ -361,9 +361,9 @@ bytes Dijkstra_shortestPath(const DijkstraGraph *graph,
     for (bytes i = 0; i < count; i++)
         outPath[i] = tempPath[pathLen - 1 - i];
 
-    Memory_free(dist);
-    Memory_free(prev);
-    Memory_free(visited);
-    Memory_free(qItems);
+    Memory_freeRaw(dist);
+    Memory_freeRaw(prev);
+    Memory_freeRaw(visited);
+    Memory_freeRaw(qItems);
     return count;
 }
