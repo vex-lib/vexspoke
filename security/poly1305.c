@@ -44,12 +44,12 @@ static inline u8 *Poly1305_bufferMut(Poly1305 *s)
 ;;GETTER
 static inline bool Poly1305_finalRaw(const Poly1305 *s)
 {
-    return (*s).final;
+    return (*s).closed;
 }
 ;;SETTER
 static inline fn Poly1305_setFinal(Poly1305 *s, bool v)
 {
-    (*s).final = v;
+    (*s).closed = v;
 }
 ;;GETTER
 static inline u32 *Poly1305_hMut(Poly1305 *s)
