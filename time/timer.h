@@ -93,6 +93,17 @@ fn Timer_setCallback(Timer *timer, TimerTickFn onTick, any userdata);
 fn Timer_setRateHz(Timer *timer, d64 rateHz);
 
 /**
+ * Enables or disables uncapped back-to-back ticking (zero inter-tick sleep
+ * while active; still parks at 0% CPU when paused or when callback returns false).
+ * @param timer    target Timer
+ * @param uncapped true for uncapped execution, false to restore rateHz pacing
+ */
+fn Timer_setUncapped(Timer *timer, bool uncapped);
+
+/** Reports whether the Timer is running in uncapped mode. */
+bool Timer_isUncapped(const Timer *timer);
+
+/**
  * Pauses or resumes the Timer's owned Clock and parks/wakes the worker thread.
  * @param timer  target Timer
  * @param paused true to pause

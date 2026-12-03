@@ -362,6 +362,9 @@ static any timerWorkerMain(any userdata)
             }
 
             u64 periodNs = Timer_periodNanosRaw(t);
+            if (periodNs == 0ULL)
+                break;
+
             u64 now = NanoTime_now();
             u64 elapsed = now > lastTickMono ? (now - lastTickMono) : 0ULL;
             if (woke || elapsed >= periodNs)
@@ -553,6 +556,28 @@ fn Timer_setRateHz(Timer *timer, d64 rateHz)
     Timer_setRateRaw(timer, clamped, periodNs);
     pthread_cond_signal(Timer_condPtr(timer));
     pthread_mutex_unlock(lock);
+}
+
+fn Timer_setUncapped(Timer *timer, bool uncapped)
+{
+    if (!timer || !Timer_syncReadyRaw(timer))
+        return;
+
+    pthread_mutex_t *lock = Timer_lockPtr(timer);
+    pthread_mutex_lock(lock);
+    d64 hz = Timer_rateHzRaw(timer);
+    u64 periodNs = uncapped ? 0ULL : timerPeriodForRate(hz);
+    Timer_setRateRaw(timer, hz, periodNs);
+    pthread_cond_signal(Timer_condPtr(timer));
+    pthread_mutex_unlock(lock);
+}
+
+bool Timer_isUncapped(const Timer *timer)
+{
+    if (!timer)
+        return false;
+
+    return Timer_periodNanosRaw(timer) == 0ULL;
 }
 
 fn Timer_setPaused(Timer *timer, bool paused)
